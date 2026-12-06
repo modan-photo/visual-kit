@@ -108,11 +108,65 @@
   color: var(--vk-text-primary);
 }
 
+.vk-root .vk-brand-mark {
+  display: inline-flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  background: transparent;
+  border: none;
+  border-radius: var(--vk-radius-none);
+  padding: 6px 2px;
+  font-family: var(--vk-font-serif);
+  font-size: var(--vk-size-brand);
+  font-weight: var(--vk-weight-regular);
+  line-height: var(--vk-lh-tight);
+  letter-spacing: var(--vk-ls-brand);
+  color: var(--vk-text-primary);
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: none;
+  transition: color 150ms ease;
+}
+
+.vk-root .vk-brand-mark:hover {
+  color: var(--vk-primary-text);
+}
+
+.vk-root .vk-brand-mark:focus-visible {
+  outline: 1px solid var(--vk-primary);
+  outline-offset: 4px;
+}
+
+.vk-root .vk-brand-mark-icon {
+  display: block;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  color: var(--vk-primary-text);
+  transition: color 150ms ease;
+}
+
+.vk-root .vk-brand-mark:hover .vk-brand-mark-icon {
+  color: var(--vk-primary-hover);
+}
+
+.vk-root .vk-brand-mark-text {
+  line-height: 1;
+  white-space: nowrap;
+}
+
 .vk-root .vk-nav-link {
   position: relative;
   display: inline-flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
   align-items: center;
   gap: 6px;
+  white-space: nowrap;
   background: transparent;
   border: none;
   padding: 6px 2px;
@@ -448,6 +502,7 @@
 
 /* Mobile Touch Target Guarantee (>= 44px) */
 @media (max-width: 767px) {
+  .vk-root .vk-brand-mark,
   .vk-root .vk-link,
   .vk-root .vk-link-subtle,
   .vk-root .vk-nav-link,

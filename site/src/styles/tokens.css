@@ -1,5 +1,6 @@
 /* ==========================================================================
-   Visual Kit Design Tokens (Gallery-like Tranquility / ARTS&SCIENCE Alignment)
+   Modan Visual Design Tokens (visual-kit .vk-root namespace)
+   Gallery-like Tranquility / ARTS&SCIENCE Alignment
    Strictly scoped under .vk-root to prevent polluting global :root or body
    in micro-frontend host environments.
    All neutral grays strictly maintain 0% saturation (R=G=B) to prevent color
@@ -77,6 +78,7 @@
 
   /* Three-Tier Positive Letter Spacing */
   --vk-ls-heading: 0.03em;
+  --vk-ls-brand: 0.05em;
   --vk-ls-section: 0.063em;
   --vk-ls-pill: 0.042em;
   --vk-ls-body: 0.05em;
@@ -85,6 +87,7 @@
   /* Desktop Type Sizes */
   --vk-size-hero: 26px;
   --vk-size-section: 21px;
+  --vk-size-brand: 18px;
   --vk-size-nav: 17px;
   --vk-size-sub: 15px;
   --vk-size-label: 14px;
@@ -183,6 +186,7 @@
   --vk-header-h: 48px;
   --vk-size-hero: 20px;
   --vk-size-section: 17px;
+  --vk-size-brand: 17px;
   --vk-size-nav: 15px;
 }
 
@@ -191,6 +195,7 @@
   .vk-root {
     --vk-size-hero: 20px;
     --vk-size-section: 17px;
+    --vk-size-brand: 17px;
     --vk-size-nav: 15px;
     --vk-container-px: 16px;
     --vk-space-l: 32px;

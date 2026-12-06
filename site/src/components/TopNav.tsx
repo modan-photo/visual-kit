@@ -1,6 +1,6 @@
 import { Moon, Sun } from "lucide-react";
+import { BrandMark } from "./BrandMark";
 import {
-  BRAND_CONFIG,
   CONTENT_NAV_MODULES,
   NAV_ICON_SIZE,
   NAV_ICON_STROKE_WIDTH,
@@ -28,7 +28,6 @@ export function TopNav({
   onToggleTheme,
   onNavigate,
 }: TopNavProps) {
-  const BrandIcon = BRAND_CONFIG.icon;
   const ToolsIcon = TOOLS_NAV_CONFIG.icon;
   const isToolsActive = activeTab === "tools";
   const isEmbedded = mode === "embedded";
@@ -47,29 +46,12 @@ export function TopNav({
         className="mx-auto flex h-full max-w-[1200px] items-center justify-between gap-4"
         style={{ paddingInline: "var(--vk-container-px)" }}
       >
-        {/* Left Brand: Minimalist Aperture mark + Serif wordmark */}
-        <button
-          type="button"
+        {/* Left Brand: Minimalist Viewfinder Mark + Serif Wordmark */}
+        <BrandMark
+          mode={mode}
+          isHomeActive={!isEmbedded && activeTab === "overview"}
           onClick={handleBrandClick}
-          aria-label={
-            isEmbedded
-              ? `${BRAND_CONFIG.label} ${BRAND_CONFIG.embeddedTooltip}`
-              : `${BRAND_CONFIG.label} ${BRAND_CONFIG.tooltip}`
-          }
-          aria-current={
-            !isEmbedded && activeTab === "overview" ? "page" : undefined
-          }
-          className="vk-nav-link shrink-0"
-          style={{ color: "var(--vk-text-primary)" }}
-        >
-          <BrandIcon
-            size={NAV_ICON_SIZE}
-            strokeWidth={NAV_ICON_STROKE_WIDTH}
-            aria-hidden="true"
-            style={{ color: "var(--vk-primary-text)" }}
-          />
-          <span>{BRAND_CONFIG.label}</span>
-        </button>
+        />
 
         {/* Center 6 Content Topic Links (Always Inline, Horizontal Scroll on Narrow Viewports) */}
         <nav

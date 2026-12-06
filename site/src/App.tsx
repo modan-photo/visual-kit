@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check } from "lucide-react";
 import { RecipeModal } from "./components/RecipeModal";
 import { TopNav } from "./components/TopNav";
+import { BRAND_CONFIG } from "./config/modules";
 import { resolveContentUrl, resolveIndexUrl } from "./lib/paths";
 import { useVisualKitRouter } from "./lib/router";
 import { KnowledgeBasePage } from "./pages/KnowledgeBasePage";
@@ -211,6 +212,54 @@ export function App({
     [assetBaseUrl, handleApplyPreset, index, onApplyPreset, showToast],
   );
 
+  // Sync document.title in standalone mode only (never mutate host title in embedded mode)
+  useEffect(() => {
+    if (mode !== "standalone" || typeof document === "undefined") {
+      return;
+    }
+
+    const brand = BRAND_CONFIG.label;
+    if (route.tab === "overview") {
+      document.title = brand;
+      return;
+    }
+
+    if (route.tab === "tools") {
+      document.title = `工具箱 — ${brand}`;
+      return;
+    }
+
+    if (route.tab === "recipes") {
+      const matchedRecipe = route.recipeId
+        ? index?.recipes.find(
+            (r) => r.preset_id.toLowerCase() === route.recipeId?.toLowerCase(),
+          )
+        : undefined;
+      document.title = matchedRecipe
+        ? `${matchedRecipe.name} — ${brand}`
+        : `参数配方库 — ${brand}`;
+      return;
+    }
+
+    if (route.tab === "kb") {
+      const matchedDoc = route.topicId
+        ? index?.docs.find(
+            (d) => d.id.toLowerCase() === route.topicId?.toLowerCase(),
+          )
+        : undefined;
+      if (matchedDoc) {
+        document.title = `${matchedDoc.title} — ${brand}`;
+        return;
+      }
+      const matchedMod = route.moduleKey
+        ? index?.modules.find((m) => m.key === route.moduleKey)
+        : undefined;
+      document.title = matchedMod
+        ? `${matchedMod.title} — ${brand}`
+        : `知识库 — ${brand}`;
+    }
+  }, [index, mode, route.moduleKey, route.recipeId, route.tab, route.topicId]);
+
   const activeNavModuleKey = useMemo(() => {
     if (route.tab === "recipes") {
       return "03-parameters-recipes";
@@ -261,7 +310,7 @@ export function App({
             }}
           >
             <span className="vk-meta-label">
-              正在加载 Visual Kit 静态内容索引…
+              正在加载 {BRAND_CONFIG.label} 静态内容索引…
             </span>
           </div>
         )}
@@ -358,8 +407,16 @@ export function App({
             className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-3"
             style={{ paddingInline: "var(--vk-container-px)" }}
           >
-            <span className="vk-meta-label font-mono">
-              visual-kit · gallery archive &amp; micro-frontend kit
+            <span
+              className="vk-meta-label"
+              style={{
+                fontFamily: "var(--vk-font-serif)",
+                fontSize: "14px",
+                letterSpacing: "0.04em",
+                color: "var(--vk-text-secondary)",
+              }}
+            >
+              © {BRAND_CONFIG.label}
             </span>
             <span className="vk-meta-label">
               {index

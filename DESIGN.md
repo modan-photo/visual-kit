@@ -1,9 +1,13 @@
-# Visual Kit Design System (`DESIGN.md`)
+# Modan Visual Design System (`DESIGN.md`)
 
-> **版本定位**：本文档是 `visual-kit`（摄影美学知识库与后期调色工具箱）的唯一视觉与交互设计规范。
+> **版本定位**：本文档是 **Modan Visual**（摄影美学知识库与后期调色工具箱）的唯一视觉与交互设计规范。
+>
+> **品牌与技术命名边界**：
+> - **对外品牌名称**：全站面向用户的界面标识、浏览器标题、页脚署名及中英文文案统一使用 **`Modan Visual`**（不强行音译；窄屏或微前端嵌入式侧栏下可收敛为极简取景框图标 + `MV` 简写，并保留 `aria-label="Modan Visual"`）。
+> - **底层技术命名**：代码仓库与包名（`visual-kit`）、CSS 作用域与令牌前缀（`.vk-root`、`--vk-*`、`data-vk-theme`、`data-vk-mode`）、微前端 Custom Element（`<visual-kit-app>`）、事件名（`vk-apply-preset`、`vk-topic-change`）及 TypeScript 契约接口（`VisualKitProps`）保持不变，以确保宿主集成稳定性。
 >
 > **核心融合原则**：
-> - **配色与隔离底座**：100% 保留 `visual-kit` 原有的 **青蓝色阶（Cyan-Teal Brand Scale）+ 0% 饱和度纯中性灰防偏色系统 + 亮/暗双模式 + 微前端 `.vk-root` 作用域隔离**。
+> - **配色与隔离底座**：100% 保留原有的 **青蓝色阶（Cyan-Teal Brand Scale）+ 0% 饱和度纯中性灰防偏色系统 + 亮/暗双模式 + 微前端 `.vk-root` 作用域隔离**。
 > - **视觉气质与排版语言**：全面对齐 **ARTS&SCIENCE** 的画廊式极简设计语言——衬线标题主导、字重上限 `500`、零阴影扁平层级、近乎无按钮的文本链接 UI（Buttonless UI）、大留白与阅读呼吸感。
 
 ---
@@ -12,7 +16,7 @@
 
 ### 设计理念：画廊般的静谧感（Gallery-like Tranquility）
 
-`visual-kit` 服务于摄影美学研究、胶片风格拆解、电影拉片与后期调色工程。界面本身不应成为视觉噪音，而应像一座光影克制、墙面纯净的当代摄影画廊：
+**Modan Visual** 服务于摄影美学研究、胶片风格拆解、电影拉片与后期调色工程。界面本身不应成为视觉噪音，而应像一座光影克制、墙面纯净的当代摄影画廊：
 
 - **内容主角化**：让摄影样片、胶片对比图、色卡与视觉原理图成为页面的绝对焦点，UI 控件与导航退居幕后，不与画面争抢注意力。
 - **零干扰校色环境**：所有背景、文字与分割线均采用 0% 饱和度纯中性灰（`R = G = B`），避免冷灰或暖灰带来的同时对比效应（Simultaneous Contrast），确保摄影师与调色师在查阅案例或使用后期工具时不产生偏色误判。
@@ -24,7 +28,7 @@
 
 ### 双运行模式适配
 
-`visual-kit` 通过 `.vk-root[data-vk-mode="..."]` 原生支持两种形态，共享同一套色彩、排版与无阴影原则，仅在空间节奏上差异化缩放：
+**Modan Visual** 通过 `.vk-root[data-vk-mode="..."]` 原生支持两种形态，共享同一套色彩、排版与无阴影原则，仅在空间节奏上差异化缩放：
 
 | 运行模式 | 属性标记 | 典型场景 | 空间策略 |
 | :--- | :--- | :--- | :--- |
@@ -40,7 +44,7 @@
 
 ### 2.1 Brand Primitives（原有青蓝色阶）
 
-完整保留 `visual-kit` 品牌青蓝色阶（Cyan-Teal）：
+完整保留 **Modan Visual**（`vk-` 命名空间）品牌青蓝色阶（Cyan-Teal）：
 
 | Token | Hex | 角色定位 |
 | :--- | :--- | :--- |
@@ -168,7 +172,7 @@
 
 ## 3. Typography Rules（排版体系，全面对齐 ARTS&SCIENCE）
 
-排版是画廊氛围的核心骨架。`visual-kit` 摒弃互联网产品常见的“超大黑体加粗 + 负字距”视觉冲击路线，转而通过**古典衬线体主导、克制的字号级差、宽舒的正向字距与轻盈字重**建立沉静的策展级阅读体验。
+排版是画廊氛围的核心骨架。**Modan Visual** 摒弃互联网产品常见的“超大黑体加粗 + 负字距”视觉冲击路线，转而通过**古典衬线体主导、克制的字号级差、宽舒的正向字距与轻盈字重**建立沉静的策展级阅读体验。
 
 ### 3.1 字体栈（Font Stacks）
 
@@ -186,6 +190,7 @@
 | :--- | :--- | :---: | :---: | :---: | :---: | :--- |
 | **Hero / 页面主标题** | 衬线栈 (`--vk-font-serif`) | `26px` | `400` | `1.3` | `0.03em` | 首页主标、文档 Frontmatter `title`、模块页主标题 |
 | **Section Title（模块标题）** | 衬线栈 (`--vk-font-serif`) | `21px` | `400` | `1.5` | `0.063em` | 页面分区标题、Markdown `<h2>` 章节标题 |
+| **Brand Wordmark（品牌标识）** | 衬线栈 (`--vk-font-serif`) | `18px` | `400` | `1.3` | `0.05em` | 顶栏 `Modan Visual` 标识（配 `16px` 细线取景框图标；窄屏/嵌入态收敛为 `17px` 简写 `MV`） |
 | **Nav Link（顶栏/目录主导航）** | 衬线栈 (`--vk-font-serif`) | `17px` | `400` | `1.3` | `0.03em` | 顶部主导航项、侧栏一级模块标题 |
 | **Sub Link（二级链接/文档列表）** | 衬线栈 (`--vk-font-serif`) | `15px` | `400` | `1.3` | `0.03em` | 二级目录、页脚链接、相关文档跳转、Markdown `<h3>` |
 | **Section / Module Label** | 衬线栈 (`--vk-font-serif`) | `14px` | `400` | `1.3` | `0.15em` | 大写分类眉标（如 `THEORY`、`STYLE DNA`、`RECIPE`、`CASE STUDY`、`SOP`），配合 `text-transform: uppercase` |
@@ -251,7 +256,7 @@
 
 ### 4.5 顶部导航栏与浮层（Header & Modal）
 
-- **Top Navigation**：高度固定（Standalone `64px` / Embedded `48px`），背景 `--vk-bg-base`，底边 `1px solid var(--vk-border-default)`，**无阴影**；左侧品牌标识与主导航优先采用 `17px` 衬线纯文本链接（或极简线性图标），当前路由仅以 `--vk-primary-text` + `1px` 极细指示线标示。
+- **Top Navigation**：高度固定（Standalone `64px` / Embedded `48px`），背景 `--vk-bg-base`，底边 `1px solid var(--vk-border-default)`，**无阴影**；左侧品牌标识 `Modan Visual` 采用 `18px` 衬线字重 `400`、`letter-spacing: 0.05em` 搭配 `16px × 16px` 极细线取景框 SVG（`strokeWidth={1.25}`，无底色无阴影，Hover 柔和过渡至 `--vk-primary-text`，窄屏/嵌入态自动收敛为图标 + `MV`），主导航采用 `17px` 衬线纯文本链接，当前路由仅以 `--vk-primary-text` + `1px` 极细指示线标示。
 - **Modal / Drawer（如配方详情弹窗）**：表面使用 `--vk-bg-elevated` + `1px solid var(--vk-border-default)`、`border-radius: 0px`、`box-shadow: none`，依靠低透明纯黑中性遮罩（亮色 `rgba(17, 17, 17, 0.32)` / 暗色 `rgba(0, 0, 0, 0.64)`）实现视觉前景分离。
 
 ---
@@ -282,7 +287,7 @@
 
 ### Level 0：`box-shadow: none`（全局绝对扁平）
 
-`visual-kit` 采用与 ARTS&SCIENCE 一致的**零投影平面架构**——如同翻阅一本印在哑光艺术纸上的摄影集，所有元素处于同一物理平面：
+**Modan Visual** 采用与 ARTS&SCIENCE 一致的**零投影平面架构**——如同翻阅一本印在哑光艺术纸上的摄影集，所有元素处于同一物理平面：
 
 - **全站禁止任何 `box-shadow` 与 `drop-shadow`**：包括但不限于导航栏、卡片、弹窗、下拉菜单、Tooltip、图片框与交互按钮。
 - **层级构建的四项纯平面手段**：
@@ -339,7 +344,7 @@
 
 ### 8.3 微前端嵌入模式（`mode="embedded"`）约定
 
-当 `visual-kit` 以侧边栏面板嵌入宿主应用（常见容器宽 `320px – 480px`，挂载 `.vk-root[data-vk-mode="embedded"]`）时，优先依据容器上下文而非整页视口布局：
+当 **Modan Visual**（微前端组件 `<visual-kit-app>`）以侧边栏面板嵌入宿主应用（常见容器宽 `320px – 480px`，挂载 `.vk-root[data-vk-mode="embedded"]`）时，优先依据容器上下文而非整页视口布局：
 
 1. **强制单列流式排布**：无论宿主窗口多宽，侧边栏内文档列表、案例画廊与配方清单均收拢为**单列**，避免窄栏挤压变形。
 2. **间距按比例收紧**：自动切换为 Embedded Spacing Scale（`XS: 6px`、`S: 12px`、`M: 16px`、`L: 24px`、`XL: 40px`），取消独立站首屏的大幅上下留白。
@@ -355,7 +360,9 @@
 ### 9.1 Quick Reference（速查卡片）
 
 ```yaml
-design_system: visual-kit (Gallery-like Tranquility / ARTS&SCIENCE x Cyan-Teal Neutral System)
+brand_name: "Modan Visual"
+technical_namespace: "visual-kit / .vk-root / --vk-*"
+design_system: Modan Visual (Gallery-like Tranquility / ARTS&SCIENCE x Cyan-Teal Neutral System)
 scope:
   root_selector: ".vk-root"
   themes: '.vk-root[data-vk-theme="light" | "dark"]'
@@ -429,7 +436,7 @@ components_and_depth:
 > 复制以下提示词给开发 Agent，即可按本规范生成风格高度一致的页面或组件：
 
 ```markdown
-请严格依据仓库根目录的 `DESIGN.md` 设计系统规范，为 `visual-kit` 实现 `06-case-studies`（经典电影与摄影案例拉片画廊页）组件：
+请严格依据仓库根目录的 `DESIGN.md` 设计系统规范，为 **Modan Visual**（代码命名空间 `visual-kit` / `.vk-root`）实现 `06-case-studies`（经典电影与摄影案例拉片画廊页）组件：
 
 1. **氛围与布局**：
    - 保持 ARTS&SCIENCE 式的画廊静谧感与大留白；顶部以 `14px` 大写衬线眉标 `CASE STUDIES`（`letter-spacing: 0.15em`）搭配 `26px` 衬线主标题（weight `400`、`line-height: 1.3`、`letter-spacing: 0.03em`），首屏下方保留 `XL (80px)` 间距。

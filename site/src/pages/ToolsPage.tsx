@@ -16,7 +16,7 @@ const TOOL_SLOTS = [
     type: "preset-data",
     status: "规划中 · 预留挂载点",
     description:
-      "解析 Lightroom (.xmp) 与 Capture One (.costyle) 原始调色文件，归一化为 visual-kit 标准 JSON Schema 配方并校验字段完整性。",
+      "解析 Lightroom (.xmp) 与 Capture One (.costyle) 原始调色文件，归一化为 Modan Visual 标准 JSON Schema 配方并校验字段完整性。",
     relatedTopicId: "ENG-OUT-001",
     relatedTopicLabel: "导出交付与标准参数契约",
   },

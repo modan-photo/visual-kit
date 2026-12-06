@@ -1,5 +1,4 @@
 import {
-  Aperture,
   BookOpen,
   Camera,
   Cpu,
@@ -24,10 +23,10 @@ export interface NavModuleConfig {
 }
 
 export const BRAND_CONFIG = {
-  label: "visual-kit",
+  label: "Modan Visual",
+  shortLabel: "MV",
   tooltip: "返回首页",
   embeddedTooltip: "返回知识库默认视图",
-  icon: Aperture,
 } as const;
 
 export const CONTENT_NAV_MODULES: readonly NavModuleConfig[] = [
