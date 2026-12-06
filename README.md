@@ -1,4 +1,4 @@
-# visual-kit
+# Visual Kit
 
 `visual-kit` 是一个**视觉美学与后期调色知识沉淀 + 工具转化**一体化仓库。一方面以结构化方式积累色彩科学、影调理论、风格 DNA、排障 SOP 与经典案例；另一方面将可算法化、可交互化、可数据化的知识点转化为配套工具与应用。
 
@@ -18,7 +18,8 @@
 │   ├── 04-troubleshooting-sop/    # 画面诊断、题材 SOP 与前期到后期工作流
 │   ├── 05-engineering-output/     # 色彩管理、导出规格与交付工程规范
 │   ├── 06-case-studies/           # 电影、摄影与绘画艺术的拉片与视觉拆解
-│   └── assets/                    # 统一静态图片资源目录（cases / film / diagrams）
+│   ├── 07-gear-and-hardware/      # 摄影设备科普、光学滤镜、控光与校色硬件指南
+│   └── assets/                    # 统一静态图片资源目录（cases / film / diagrams / gear）
 └── tools/                         # 衍生工具与微前端应用（按独立子目录演进）
 ```
 
@@ -32,11 +33,11 @@
   - 文档：`color-harmony-basics.md`、`kodak-portra-400.md`
   - 图片：`case-blade-runner-2049-palette.jpg`、`diagram-s-curve-contrast.png`
   - 配方文件：`preset-001.json`
-- 文档与配方的逻辑 `id`（Markdown Frontmatter `id` 或 JSON `meta.id`）采用全局唯一且不可变的规范编码（如 `TH-COL-001`、`DNA-FILM-001`、`SOP-DGN-001`、`CASE-CINE-001`、`PRESET_001`），与物理文件名解耦。
+- 文档与配方的逻辑 `id`（Markdown Frontmatter `id` 或 JSON `meta.id`）采用全局唯一且不可变的规范编码（如 `TH-COL-001`、`DNA-FILM-001`、`SOP-DGN-001`、`CASE-CINE-001`、`GEAR-BODY-001`、`PRESET_001`），与物理文件名解耦。
 
 ## 图文分离规范
 
-- 所有视觉参考图、胶片样片与原理示意图统一存放在 `content/assets/` 对应子目录（`cases/`、`film/`、`diagrams/`）中，**禁止**将图片直接散落在知识文档目录内。
+- 所有视觉参考图、胶片样片、原理示意图与设备对比图统一存放在 `content/assets/` 对应子目录（`cases/`、`film/`、`diagrams/`、`gear/`）中，**禁止**将图片直接散落在知识文档目录内。
 - 正文引用图片时，统一使用指向 `content/assets/...` 的标准相对路径，**禁止**使用绝对路径或外链图床，例如：
 
   ```markdown
@@ -49,7 +50,7 @@
 
 ```yaml
 ---
-id: "" # 全局唯一且不可变，如 TH-COL-001 | DNA-FILM-001 | SOP-DGN-001 | CASE-CINE-001
+id: "" # 全局唯一且不可变，如 TH-COL-001 | DNA-FILM-001 | SOP-DGN-001 | CASE-CINE-001 | GEAR-BODY-001
 title: ""
 summary: "" # 一句话摘要，供侧边栏卡片或全文检索结果展示
 module: ""
