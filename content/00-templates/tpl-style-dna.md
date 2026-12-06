@@ -10,7 +10,7 @@ target_feature: ""
 linked_recipes: [] # 关联 content/03-parameters-recipes/recipes/ 下的标准预设 ID 或文件名（触发 onApplyPreset）
 ---
 
-# {{title}}
+<!-- 标题约定：主标题以 Frontmatter 的 title 为唯一来源，正文不写 # 一级标题；可在首个 ## 章节前可选填写简短导语或概要段落。 -->
 
 ## 视觉特征拆解
 

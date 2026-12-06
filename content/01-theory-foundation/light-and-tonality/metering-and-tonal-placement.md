@@ -10,8 +10,6 @@ target_feature: "曝光参数等效换算与 EV 模拟器"
 linked_recipes: []
 ---
 
-# 测光与影调定位
-
 ## 核心原理
 
 机内反射式测光表（Reflected-Light Meter）仅能响应场景反射进入镜头的光量，它并不知道被摄体在真实视觉中应当呈现为洁白的雪地还是深色织物，因此测光建议值必须结合创作意图进行人为诠释与影调定位（Tonal Placement）。

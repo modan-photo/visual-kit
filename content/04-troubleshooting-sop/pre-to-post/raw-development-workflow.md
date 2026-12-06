@@ -10,8 +10,6 @@ target_feature: "RAW 中性基底初始化预设与检查清单"
 linked_recipes: ["PRESET_001"]
 ---
 
-# 可重复的 RAW 后期处理流程 SOP
-
 ## 症状识别（When）
 
 - 拿到 RAW 文件后直接套用重风格预设，导致人物肤色发黄发绿、中性白墙严重偏色却不知从何调起。

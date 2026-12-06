@@ -63,7 +63,7 @@ linked_recipes: [] # 关联 content/03-parameters-recipes/recipes/ 下的标准�
 ```
 
 - `id`：全局唯一且不可变的标识符（如 `TH-COL-001`、`SOP-DGN-001`、`CASE-CINE-001`），作为微前端路由定位键（对应宿主传入的 `activeTopic`）。
-- `title`：文档标题。
+- `title`：文档主标题的**唯一数据源**。正文不再重复书写 `#` 一级标题（由渲染器或卡片组件统一读取 `title` 展示）；正文章节标题从 `##` 开始，允许在首个 `##` 章节前撰写导语或背景概要段落。
 - `summary`：一句话摘要，供微前端侧边栏卡片或全文检索结果展示。
 - `module`：所属模块路径（如 `01-theory-foundation/color-science`）。
 - `status`：文档维护状态（默认 `draft`）。

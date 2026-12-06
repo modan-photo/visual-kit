@@ -10,8 +10,6 @@ target_feature: "景深、超焦距与等效视角交互计算器"
 linked_recipes: []
 ---
 
-# 焦距与视角
-
 ## 核心原理
 
 焦距（Focal Length）是镜头的固有光学物理属性，而最终画面覆盖的视角（Angle of View）同时取决于焦距与传感器实际记录的成像面积。

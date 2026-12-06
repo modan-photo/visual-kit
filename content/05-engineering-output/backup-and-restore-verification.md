@@ -10,8 +10,6 @@ target_feature: ""
 linked_recipes: []
 ---
 
-# 资产备份策略与恢复验证 SOP
-
 ## 症状识别（When）
 
 - 定期备份了 Lightroom 目录（Catalog），硬盘损坏后才绝望发现目录里只有缩略图和参数，几十 GB 的原始 RAW 照片一份未存。

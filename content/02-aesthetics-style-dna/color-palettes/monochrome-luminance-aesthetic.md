@@ -10,8 +10,6 @@ target_feature: "RGB 通道混合器实时黑白预览"
 linked_recipes: []
 ---
 
-# 黑白影调与通道映射美学
-
 ## 视觉特征拆解
 
 黑白摄影（Black & White / Monochrome）是一种主动的视觉表达选择——通过**明度（Luminance）、纹理（Texture）与几何形状（Shape）**重新组织画面秩序，而非自动赋予作品“严肃性”或“纪实真实感”的捷径。

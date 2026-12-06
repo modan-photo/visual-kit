@@ -10,8 +10,6 @@ target_feature: ""
 linked_recipes: []
 ---
 
-# 构图：组织注意力层级
-
 ## 核心原理
 
 构图（Composition）的核心任务是在画框内有意识地组织主体、空间、边缘、形状与影调，从而建立清晰的**视觉注意力层级（Hierarchy of Attention）**。
