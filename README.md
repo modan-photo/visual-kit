@@ -20,7 +20,8 @@
 │   ├── 06-case-studies/           # 电影、摄影与绘画艺术的拉片与视觉拆解
 │   ├── 07-gear-and-hardware/      # 摄影设备科普、光学滤镜、控光与校色硬件指南
 │   └── assets/                    # 统一静态图片资源目录（cases / film / diagrams / gear）
-└── tools/                         # 衍生工具与微前端应用（按独立子目录演进）
+├── site/                          # 前端站点与微前端子模块工程（React + TypeScript + Vite + Tailwind CSS v4）
+└── tools/                         # 衍生工具与核心算法模块（按独立子目录演进）
 ```
 
 - **`content/`（纯静态内容与参数资产）**：仅包含 Markdown 文档、JSON Schema/配方与静态媒体资源，不混入任何前端构建产物或业务代码。
@@ -88,3 +89,55 @@ linked_recipes: [] # 关联 content/03-parameters-recipes/recipes/ 下的标准�
 4. **`tools/` 演进约定**：`tools/` 目录当前保持干净，不预先初始化脚手架；后续按需按职责分层创建独立子目录：
    - `tools/core/`：无前端框架依赖的核心逻辑层（纯 TypeScript 参数 Schema 校验、预设解析/转换器、WebGL/Shader 调色引擎等）。
    - `tools/kb-app/`：支持「独立运行预览」与「微前端子应用 / 侧边面板」双入口的视图应用层。
+
+## 前端开发与构建（`site/`）
+
+前端工程收敛在 `site/` 目录下，默认作为**独立项目**维护与构建，同时支持构建为自包含的**微前端 ESM 子模块**嵌入其他宿主工程（默认启用 Shadow DOM 样式隔离）。
+
+### 安装依赖
+
+```bash
+cd site
+npm install
+```
+
+### 独立运行与构建（默认模式）
+
+```bash
+cd site
+npm run dev        # 启动本地开发服务器（入口：site/src/entry-standalone.tsx）
+npm run typecheck  # 执行 TypeScript 类型检查（tsc --noEmit）
+npm run build      # 构建独立静态站点到 site/dist/standalone/
+npm run preview    # 本地预览 site/dist/standalone/ 构建产物
+```
+
+### 微前端 / 子模块构建与嵌入
+
+```bash
+cd site
+npm run build:micro  # 构建自包含 ESM 与类型声明到 site/dist/micro/
+```
+
+宿主工程将本仓库作为子模块（如 Git Submodule / Workspace / 本地依赖 `"visual-kit": "file:./submodules/visual-kit/site"`）引入后，可通过以下任一方式挂载（无需额外引入独立 CSS）：
+
+```ts
+// 方式 A：命令式 API（使用预构建产物，自带 TypeScript 类型）
+import { mount, unmount } from 'visual-kit';
+
+mount(container, {
+  assetBaseUrl: '/assets/visual-kit',
+  activeTopic: 'TH-COL-001',
+});
+
+unmount(container);
+```
+
+```html
+<!-- 方式 B：Web Component（宿主中执行 import 'visual-kit' 完成注册） -->
+<visual-kit-app
+  asset-base-url="/assets/visual-kit"
+  active-topic="TH-COL-001"
+></visual-kit-app>
+```
+
+> 若宿主工程本身基于 Vite / TypeScript 并希望直接源码联调，可改用 `import { mount, unmount } from 'visual-kit/source'`。

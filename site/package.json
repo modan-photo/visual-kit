@@ -1,0 +1,48 @@
+{
+  "name": "visual-kit",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "main": "./dist/micro/visual-kit.js",
+  "module": "./dist/micro/visual-kit.js",
+  "types": "./dist/micro/entry-micro.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/micro/entry-micro.d.ts",
+      "import": "./dist/micro/visual-kit.js"
+    },
+    "./micro": {
+      "types": "./dist/micro/entry-micro.d.ts",
+      "import": "./dist/micro/visual-kit.js"
+    },
+    "./source": {
+      "types": "./src/entry-micro.tsx",
+      "import": "./src/entry-micro.tsx"
+    },
+    "./contract": {
+      "types": "./src/types/contract.ts",
+      "import": "./src/types/contract.ts"
+    }
+  },
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "build:micro": "tsc --noEmit && vite build --mode micro && tsc -p tsconfig.micro.json"
+  },
+  "dependencies": {
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.0.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "tailwindcss": "^4.0.0",
+    "typescript": "^5.7.0",
+    "vite": "^6.0.0"
+  }
+}
