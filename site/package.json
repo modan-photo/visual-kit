@@ -25,15 +25,22 @@
     }
   },
   "scripts": {
+    "build:content": "node scripts/build-content-index.ts",
+    "predev": "npm run build:content",
     "dev": "vite",
     "typecheck": "tsc --noEmit",
+    "prebuild": "npm run build:content",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
+    "prebuild:micro": "npm run build:content",
     "build:micro": "tsc --noEmit && vite build --mode micro && tsc -p tsconfig.micro.json"
   },
   "dependencies": {
+    "lucide-react": "^1.88.0",
     "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+    "react-dom": "^19.0.0",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.0.0",

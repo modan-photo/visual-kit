@@ -1,0 +1,200 @@
+/* ==========================================================================
+   Visual Kit Design Tokens (Gallery-like Tranquility / ARTS&SCIENCE Alignment)
+   Strictly scoped under .vk-root to prevent polluting global :root or body
+   in micro-frontend host environments.
+   All neutral grays strictly maintain 0% saturation (R=G=B) to prevent color
+   cast during photography and color-grading inspection.
+   Zero shadows globally (Level 0 flat elevation). Max font-weight: 500.
+   ========================================================================== */
+
+.vk-root,
+.vk-root[data-vk-theme="light"] {
+  /* Brand Cyan-Teal Scale (Preserved 100%) */
+  --vk-brand-50: #f1fafa;
+  --vk-brand-100: #dbf2f2;
+  --vk-brand-200: #bbe5e6;
+  --vk-brand-300: #85ced1;
+  --vk-brand-400: #56b4ba;
+  --vk-brand-500: #3b989f;
+  --vk-brand-600: #337d87;
+  --vk-brand-700: #2f666f;
+  --vk-brand-800: #2e555c;
+  --vk-brand-900: #2a484f;
+  --vk-brand-950: #172f35;
+
+  /* Light Theme (Default) - 0% Saturation Neutral Grays (R=G=B) */
+  --vk-bg-base: #ffffff;
+  --vk-bg-surface: #f8f8f8;
+  --vk-bg-elevated: #ffffff;
+  --vk-bg: var(--vk-bg-base);
+  --vk-surface: var(--vk-bg-surface);
+  --vk-elevated: var(--vk-bg-elevated);
+  --vk-header-bg: #ffffff;
+  --vk-code-bg: #f8f8f8;
+  --vk-scrim: rgba(17, 17, 17, 0.32);
+
+  --vk-text-primary: #171717;
+  --vk-text-secondary: #525252;
+  --vk-text-muted: #737373;
+  --vk-text: var(--vk-text-primary);
+  --vk-text-subtle: var(--vk-text-muted);
+
+  --vk-border-default: #e5e5e5;
+  --vk-border-strong: #d4d4d4;
+  --vk-border: var(--vk-border-default);
+
+  /* Semantic Interactive Tokens (Restrained Cyan-Teal Accents) */
+  --vk-primary: var(--vk-brand-600);
+  --vk-primary-hover: var(--vk-brand-700);
+  --vk-primary-subtle: var(--vk-brand-50);
+  --vk-primary-soft: var(--vk-brand-50);
+  --vk-primary-border: var(--vk-brand-200);
+  --vk-primary-text: var(--vk-brand-600);
+
+  /* Color-Proofing Neutral Gray Reference Canvas */
+  --vk-canvas-proof: #808080;
+
+  /* Low-Noise Functional Status Colors */
+  --vk-status-success: #2e7d5b;
+  --vk-status-warning: #b87314;
+  --vk-status-danger: #c43e3e;
+
+  /* Typography Stacks (ARTS&SCIENCE Gallery System) */
+  --vk-font-serif:
+    "EB Garamond", Georgia, "Songti SC", "Noto Serif SC", serif;
+  --vk-font-sans:
+    "Nunito Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", serif;
+  --vk-font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* Typography Weights (Strict Cap at 500) */
+  --vk-weight-regular: 400;
+  --vk-weight-medium: 500;
+
+  /* Two-Tier Line Heights (+ Section Title 1.5) */
+  --vk-lh-tight: 1.3;
+  --vk-lh-section: 1.5;
+  --vk-lh-body: 1.8;
+
+  /* Three-Tier Positive Letter Spacing */
+  --vk-ls-heading: 0.03em;
+  --vk-ls-section: 0.063em;
+  --vk-ls-pill: 0.042em;
+  --vk-ls-body: 0.05em;
+  --vk-ls-label: 0.15em;
+
+  /* Desktop Type Sizes */
+  --vk-size-hero: 26px;
+  --vk-size-section: 21px;
+  --vk-size-nav: 17px;
+  --vk-size-sub: 15px;
+  --vk-size-label: 14px;
+  --vk-size-item: 15px;
+  --vk-size-body: 14px;
+  --vk-size-meta: 13px;
+  --vk-size-pill: 14px;
+
+  /* Flat Level-0 Elevation & Minimal Radii */
+  --vk-radius-none: 0px;
+  --vk-radius-pill: 60px;
+
+  /* Standalone Spacing Scale (Gallery Rhythm) */
+  --vk-space-xs: 8px;
+  --vk-space-s: 16px;
+  --vk-space-m: 24px;
+  --vk-space-l: 40px;
+  --vk-space-xl: 80px;
+  --vk-container-px: 24px;
+  --vk-pane-gap: 40px;
+  --vk-header-h: 64px;
+
+  color-scheme: light;
+  background-color: var(--vk-bg-base);
+  color: var(--vk-text-primary);
+  font-family: var(--vk-font-sans);
+  font-weight: var(--vk-weight-regular);
+  font-size: var(--vk-size-body);
+  line-height: var(--vk-lh-body);
+  letter-spacing: var(--vk-ls-body);
+  font-feature-settings: normal;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.vk-root[data-vk-theme="dark"] {
+  /* Dark Theme - 0% Saturation Neutral Grays (R=G=B) */
+  --vk-bg-base: #111111;
+  --vk-bg-surface: #171717;
+  --vk-bg-elevated: #1e1e1e;
+  --vk-bg: var(--vk-bg-base);
+  --vk-surface: var(--vk-bg-surface);
+  --vk-elevated: var(--vk-bg-elevated);
+  --vk-header-bg: #111111;
+  --vk-code-bg: #171717;
+  --vk-scrim: rgba(0, 0, 0, 0.64);
+
+  --vk-text-primary: #ededed;
+  --vk-text-secondary: #a3a3a3;
+  --vk-text-muted: #737373;
+  --vk-text: var(--vk-text-primary);
+  --vk-text-subtle: var(--vk-text-muted);
+
+  --vk-border-default: #262626;
+  --vk-border-strong: #3a3a3a;
+  --vk-border: var(--vk-border-default);
+
+  /* Semantic Interactive Tokens */
+  --vk-primary: var(--vk-brand-400);
+  --vk-primary-hover: var(--vk-brand-300);
+  --vk-primary-subtle: var(--vk-brand-950);
+  --vk-primary-soft: var(--vk-brand-950);
+  --vk-primary-border: var(--vk-brand-800);
+  --vk-primary-text: var(--vk-brand-400);
+
+  /* Color-Proofing Neutral Gray Reference Canvas */
+  --vk-canvas-proof: #777777;
+
+  /* Low-Noise Functional Status Colors */
+  --vk-status-success: #4fb384;
+  --vk-status-warning: #e0a243;
+  --vk-status-danger: #e66a6a;
+
+  color-scheme: dark;
+}
+
+.vk-root[data-vk-mode="standalone"] {
+  --vk-space-xs: 8px;
+  --vk-space-s: 16px;
+  --vk-space-m: 24px;
+  --vk-space-l: 40px;
+  --vk-space-xl: 80px;
+  --vk-container-px: 24px;
+  --vk-pane-gap: 40px;
+  --vk-header-h: 64px;
+}
+
+.vk-root[data-vk-mode="embedded"] {
+  --vk-space-xs: 6px;
+  --vk-space-s: 12px;
+  --vk-space-m: 16px;
+  --vk-space-l: 24px;
+  --vk-space-xl: 40px;
+  --vk-container-px: 16px;
+  --vk-pane-gap: 20px;
+  --vk-header-h: 48px;
+  --vk-size-hero: 20px;
+  --vk-size-section: 17px;
+  --vk-size-nav: 15px;
+}
+
+/* Mobile Responsive Scale (<= 767px: Serif headings scaled to 70-80%) */
+@media (max-width: 767px) {
+  .vk-root {
+    --vk-size-hero: 20px;
+    --vk-size-section: 17px;
+    --vk-size-nav: 15px;
+    --vk-container-px: 16px;
+    --vk-space-l: 32px;
+    --vk-space-xl: 48px;
+    --vk-pane-gap: 24px;
+  }
+}

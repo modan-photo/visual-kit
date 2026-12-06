@@ -26,6 +26,7 @@ export default defineConfig(({ mode }) => {
           build: {
             outDir: "dist/micro",
             emptyOutDir: true,
+            copyPublicDir: false,
             lib: {
               entry: fileURLToPath(
                 new URL("./src/entry-micro.tsx", import.meta.url),

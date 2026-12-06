@@ -2,9 +2,13 @@ import { StrictMode } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import microStyles from "./index.css?inline";
 import { App } from "./App";
-import type { VisualKitProps } from "./types/contract";
+import type { VisualKitProps, VisualKitTheme } from "./types/contract";
 
-export type { VisualKitProps } from "./types/contract";
+export type {
+  VisualKitMode,
+  VisualKitProps,
+  VisualKitTheme,
+} from "./types/contract";
 
 export interface MountOptions {
   /** Use Shadow DOM to isolate styles from the host application (default: true). */
@@ -120,11 +124,20 @@ export function unmount(container: HTMLElement): void {
   instances.delete(container);
 }
 
+function normalizeTheme(raw: string | null): VisualKitTheme | undefined {
+  if (raw === "light" || raw === "dark") {
+    return raw;
+  }
+  return undefined;
+}
+
 export class VisualKitElement extends HTMLElement {
   private root: Root | null = null;
+  private _onTopicChange?: (topicId: string) => void;
+  private _onApplyPreset?: (preset: Record<string, unknown>) => void;
 
   static get observedAttributes(): string[] {
-    return ["asset-base-url", "active-topic"];
+    return ["asset-base-url", "active-topic", "theme"];
   }
 
   get assetBaseUrl(): string | undefined {
@@ -151,6 +164,42 @@ export class VisualKitElement extends HTMLElement {
     }
   }
 
+  get theme(): VisualKitTheme | undefined {
+    return normalizeTheme(this.getAttribute("theme"));
+  }
+
+  set theme(value: VisualKitTheme | undefined) {
+    if (value == null) {
+      this.removeAttribute("theme");
+    } else {
+      this.setAttribute("theme", value);
+    }
+  }
+
+  get onTopicChange(): ((topicId: string) => void) | undefined {
+    return this._onTopicChange;
+  }
+
+  set onTopicChange(fn: ((topicId: string) => void) | undefined) {
+    this._onTopicChange = fn;
+    if (this.isConnected && this.root) {
+      this.render();
+    }
+  }
+
+  get onApplyPreset(): ((preset: Record<string, unknown>) => void) | undefined {
+    return this._onApplyPreset;
+  }
+
+  set onApplyPreset(
+    fn: ((preset: Record<string, unknown>) => void) | undefined,
+  ) {
+    this._onApplyPreset = fn;
+    if (this.isConnected && this.root) {
+      this.render();
+    }
+  }
+
   connectedCallback(): void {
     if (!this.root) {
       const target = createShadowMountTarget(this);
@@ -170,6 +219,28 @@ export class VisualKitElement extends HTMLElement {
     this.root = null;
   }
 
+  private handleTopicChange = (topicId: string): void => {
+    this._onTopicChange?.(topicId);
+    this.dispatchEvent(
+      new CustomEvent("vk-topic-change", {
+        detail: { topicId },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  };
+
+  private handleApplyPreset = (preset: Record<string, unknown>): void => {
+    this._onApplyPreset?.(preset);
+    this.dispatchEvent(
+      new CustomEvent("vk-apply-preset", {
+        detail: preset,
+        bubbles: true,
+        composed: true,
+      }),
+    );
+  };
+
   private render(): void {
     if (!this.root) {
       return;
@@ -177,8 +248,11 @@ export class VisualKitElement extends HTMLElement {
 
     renderApp(this.root, {
       mode: "embedded",
+      theme: this.theme,
       assetBaseUrl: this.assetBaseUrl,
       activeTopic: this.activeTopic,
+      onTopicChange: this.handleTopicChange,
+      onApplyPreset: this.handleApplyPreset,
     });
   }
 }
