@@ -17,17 +17,20 @@
 ├── vite.config.ts                 # 独立站点（dist/standalone）与微前端（dist/micro）双模式构建配置
 ├── index.html
 ├── content/                       # 纯静态数据源（Markdown / JSON / 媒体资源）
-│   ├── 00-templates/              # 标准化 Markdown 文档模板
+│   ├── 00-templates/              # 标准化文档模板（含 tpl-prompt.md / tpl-skill-meta.json / meta-prompt-ingest.md）
 │   ├── 01-theory-foundation/      # 底层视觉与色彩理论
 │   ├── 02-aesthetics-style-dna/   # 胶片乳剂、色彩搭配与光影物理风格基因库
 │   ├── 03-parameters-recipes/     # 参数 Schema、原始预设与标准化调色配方（JSON）
+│   │   ├── recipes/               # 标准化调色配方（JSON）
+│   │   ├── prompts/               # 参数化提示词模板（<kebab-case>.md，遵循 tpl-prompt.md）
+│   │   └── skills/<skill-name>/   # Agent Skill 包：SKILL.md + skill.meta.json（+ 可选 references/、scripts/）
 │   ├── 04-troubleshooting-sop/    # 画面诊断、题材 SOP 与前期到后期工作流
 │   ├── 05-engineering-output/     # 色彩管理、导出规格与交付工程规范
 │   ├── 06-case-studies/           # 电影、摄影与绘画艺术的拉片与视觉拆解
 │   ├── 07-gear-and-hardware/      # 摄影设备科普、光学滤镜、控光与校色硬件指南
 │   └── assets/                    # 统一静态图片资源目录（cases / film / diagrams / gear）
 ├── scripts/
-│   └── build-content-index.ts     # 扫描 ./content/ 生成 public/content-index.json 并同步静态内容
+│   └── build-content-index.ts     # 扫描 ./content/ 生成 public/content-index.json（docs / recipes / prompts / skills）并同步静态内容
 ├── public/                        # 静态公共资源（构建期生成 content-index.json 与 content/，不入库）
 └── src/
     ├── entry-standalone.tsx       # 独立站点入口
@@ -35,7 +38,7 @@
     ├── core/
     │   └── content-tool-bridge.ts # content/ ↔ src/tools/ 基于 ID 的双向关联与上下文装配桥梁
     ├── tools/                     # 衍生工具与核心算法模块（按需分层演进）
-    │   ├── types.ts               # ToolManifest / ToolViewProps / ToolLaunchContext 统一契约
+    │   ├── types.ts               # ToolManifest / ToolViewProps / ToolLaunchContext 统一契约 + PromptTemplateMeta / SkillAssetMeta / AssetSource
     │   ├── registry.ts            # 轻量工具注册表（React.lazy 按需注册）
     │   ├── shared/                # （按需扩展）无框架依赖公共算法与引擎层
     │   └── modules/<tool-id>/     # （按需扩展）独立工具切片（入口 View.tsx）
@@ -79,7 +82,7 @@ summary: "" # 一句话摘要，供侧边栏卡片或全文检索结果展示
 module: ""
 status: draft # draft | review | published | archived
 tags: []
-feature_potential: none # none | ui-helper | shader-algo | preset-data
+feature_potential: none # none | ui-helper | shader-algo | preset-data | ai-workflow
 target_feature: ""
 linked_recipes: [] # 关联 content/03-parameters-recipes/recipes/ 下的标准预设 ID 或文件名
 linked_tools: [] # 关联 src/tools/registry.ts 中的工具 id，如 [squint-test, preset-compare]
@@ -97,9 +100,54 @@ linked_tools: [] # 关联 src/tools/registry.ts 中的工具 id，如 [squint-te
   - `ui-helper`：可转化为可视化辅助控件或交互组件
   - `shader-algo`：可转化为着色器/图像处理算法
   - `preset-data`：可转化为结构化参数/预设数据
+  - `ai-workflow`：可转化为参数化提示词或 Agent Skill（见下文「AI 视觉工作流资产规范」）
 - `target_feature`：若 `feature_potential` 非 `none`，填写对应的目标功能名并同步登记到 [FEATURE-BACKLOG.md](./FEATURE-BACKLOG.md)。
 - `linked_recipes`：关联 `content/03-parameters-recipes/recipes/` 下的标准预设 ID 或文件名，用于在点击案例/风格时触发预设应用回调。
 - `linked_tools`：关联 `src/tools/registry.ts` 中注册的工具 `id` 列表（如 `[squint-test, preset-compare]`），用于与工具注册表建立双向索引。
+
+## AI 视觉工作流资产规范（Prompt / Skill）
+
+`content/03-parameters-recipes/` 下的 `prompts/` 与 `skills/` 用于沉淀可复用的 AI 视觉工作流资产，由构建脚本单独索引为 `content-index.json` 的 `prompts` / `skills` 数组（不计入知识文档 `docs`），供 `ai-workflow` 类工具（`prompt-studio`、`skill-studio`、`recipe-verifier`）消费。
+
+### Prompt：`prompts/<kebab-case>.md`
+
+- 严格遵循 [`tpl-prompt.md`](./content/00-templates/tpl-prompt.md)：Frontmatter 含 `id`（如 `PRM-POSTER-001`）、`title`、`summary`、`module: 03-parameters-recipes`、`category`（`image-editing` | `image-generation` | `style-analysis` | `diagnosis`）、`status`（`draft` | `verified` | `archived`）、`tags`、`linked_tools: [prompt-studio]`、`source` 与 `variables`。
+- `variables` 为参数槽位数组，每项含 `key`（snake_case）、`label`、`type`（`select` | `text` | `number` | `tags`）、`default`，按需含 `options`（`select` 必填）/ `min` / `max`（`number`）；`tags` 默认值为字符串数组，渲染时以「、」连接。
+- 正文去除 HTML 注释后即为 Prompt 模板本体，以 `{{variable_key}}` 占位；正文占位符与 `variables` 声明必须一一对应（构建脚本会对不一致项输出警告）。
+
+### Skill：`skills/<skill-name>/`
+
+```text
+skills/<skill-name>/
+├── SKILL.md          # 纯净的 Agent 规范：Frontmatter 仅含 name / description，正文为执行步骤
+├── skill.meta.json   # visual-kit 定制清单（遵循 tpl-skill-meta.json）
+├── references/       # （可选）按需查阅的参考资料
+└── scripts/          # （可选）确定性计算脚本
+```
+
+- `SKILL.md` 不写入任何 visual-kit 管理字段；`id`（如 `SKL-XXX-001`）、`version`、`tags`、`source`、`variables`、`knowledge_slots`（可挂载的 `content/` 文档：`key` / `label` / `default_doc_ids` / `allowed_modules`）与 `optional_scripts`（可选随包脚本：`id` / `label` / `path` / `default_enabled`）全部归 [`tpl-skill-meta.json`](./content/00-templates/tpl-skill-meta.json) 规范的 `skill.meta.json`。
+- `skill.meta.json` 的 `name` 必须与目录名及 `SKILL.md` 的 `name` 一致（kebab-case）；拆解原则为「推理归 Prompt、计算归 Script」。
+- 构建期 `prompts/*.md` 与 `skills/` 下所有文件（含脚本）会原样同步到 `public/content/`，前端可通过索引中的 `path` 直接读取模板正文或打包；`__pycache__/`、`*.pyc`、`.DS_Store`、`Thumbs.db` 等缓存/临时文件会被自动过滤，不进入索引与同步产物。
+
+### `source` 来源追踪字段
+
+所有 Prompt 与 Skill 均通过结构化 `source` 对象记录出处，子字段均可选填，未知信息保留空字符串，**禁止臆造**：
+
+```yaml
+source:
+  type: collected   # original（原创）| collected（收集原文）| adapted（基于他人改编）
+  platform: ""      # 如 Xiaohongshu / X / GitHub / Midjourney / Internal
+  author: ""        # 原作者名称或账号
+  url: ""           # 原始链接
+  collected_at: ""  # 收集日期 YYYY-MM-DD
+  note: ""          # 来源补充说明或改编记录
+```
+
+### 入库流程
+
+1. 复制 [`meta-prompt-ingest.md`](./content/00-templates/meta-prompt-ingest.md) 中对应的元提示词给外部 AI，生成参数化 Prompt 或 Skill 骨架；
+2. 人工复核骨架、默认值与 `source` 后落库到 `prompts/` 或 `skills/<skill-name>/`；
+3. 运行 `npm run build:content`，确认输出 `0 warnings`。
 
 ## `content/` 与 `src/tools/` 双向关联规范
 

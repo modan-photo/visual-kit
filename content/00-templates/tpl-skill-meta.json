@@ -1,0 +1,21 @@
+{
+  "id": "SKL-000",
+  "name": "",
+  "title": "",
+  "summary": "",
+  "version": "1.0.0",
+  "status": "draft",
+  "tags": [],
+  "linked_tools": ["skill-studio"],
+  "source": {
+    "type": "original",
+    "platform": "",
+    "author": "",
+    "url": "",
+    "collected_at": "",
+    "note": ""
+  },
+  "variables": [],
+  "knowledge_slots": [],
+  "optional_scripts": []
+}

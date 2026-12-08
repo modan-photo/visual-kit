@@ -1,6 +1,10 @@
 import type { ComponentType, LazyExoticComponent } from "react";
 
-export type ToolCategory = "ui-helper" | "shader-algo" | "preset-data";
+export type ToolCategory =
+  | "ui-helper"
+  | "shader-algo"
+  | "preset-data"
+  | "ai-workflow";
 
 export type ToolStatus = "planned" | "beta" | "stable";
 
@@ -29,4 +33,118 @@ export interface ToolManifest {
   supportsEmbed?: boolean;
   relatedDocIds?: string[];
   component: LazyExoticComponent<ComponentType<ToolViewProps>>;
+}
+
+/* -------------------------------------------------------------------------- */
+/* AI Workflow assets: content/03-parameters-recipes/{prompts,skills}/         */
+/* -------------------------------------------------------------------------- */
+
+/** How an asset entered the repository. */
+export type AssetSourceType = "original" | "collected" | "adapted";
+
+/** Structured provenance record shared by prompt templates and skills. */
+export interface AssetSource {
+  type: AssetSourceType;
+  /** e.g. Xiaohongshu / X / GitHub / Midjourney / Internal */
+  platform: string;
+  author: string;
+  url: string;
+  /** YYYY-MM-DD */
+  collected_at: string;
+  note: string;
+}
+
+export type PromptVariableType = "select" | "text" | "number" | "tags";
+
+interface PromptVariableBase {
+  key: string;
+  label: string;
+}
+
+export interface PromptSelectVariable extends PromptVariableBase {
+  type: "select";
+  default: string;
+  options: string[];
+}
+
+export interface PromptTextVariable extends PromptVariableBase {
+  type: "text";
+  default: string;
+}
+
+export interface PromptNumberVariable extends PromptVariableBase {
+  type: "number";
+  default: number;
+  min?: number;
+  max?: number;
+}
+
+/** Rendered by joining items with "、". */
+export interface PromptTagsVariable extends PromptVariableBase {
+  type: "tags";
+  default: string[];
+  options?: string[];
+}
+
+/** Parameter slot referenced as `{{key}}` in a prompt body or SKILL.md. */
+export type PromptVariable =
+  | PromptSelectVariable
+  | PromptTextVariable
+  | PromptNumberVariable
+  | PromptTagsVariable;
+
+export type PromptCategory =
+  | "image-editing"
+  | "image-generation"
+  | "style-analysis"
+  | "diagnosis";
+
+export type AiAssetStatus = "draft" | "verified" | "archived";
+
+/** Frontmatter contract of `content/03-parameters-recipes/prompts/*.md` (see `tpl-prompt.md`). */
+export interface PromptTemplateMeta {
+  id: string;
+  title: string;
+  summary: string;
+  module: string;
+  category: PromptCategory | string;
+  status: AiAssetStatus | string;
+  tags: string[];
+  linked_tools: string[];
+  source: AssetSource;
+  variables: PromptVariable[];
+}
+
+/** Mountable `content/` knowledge for a skill package. */
+export interface SkillKnowledgeSlot {
+  key: string;
+  label: string;
+  default_doc_ids: string[];
+  allowed_modules: string[];
+}
+
+/** Script that can be toggled into a skill package. */
+export interface SkillOptionalScript {
+  id: string;
+  label: string;
+  /** Relative to the skill directory, e.g. `scripts/measure.py`. */
+  path: string;
+  default_enabled: boolean;
+}
+
+/** Contract of `content/03-parameters-recipes/skills/<name>/skill.meta.json` (see `tpl-skill-meta.json`). */
+export interface SkillAssetMeta {
+  id: string;
+  /** kebab-case, must match SKILL.md `name` and the directory name. */
+  name: string;
+  title: string;
+  summary: string;
+  version: string;
+  status: AiAssetStatus | string;
+  tags: string[];
+  linked_tools: string[];
+  source: AssetSource;
+  variables: PromptVariable[];
+  knowledge_slots: SkillKnowledgeSlot[];
+  optional_scripts: SkillOptionalScript[];
 }

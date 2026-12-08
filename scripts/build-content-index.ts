@@ -29,6 +29,77 @@ interface ContentRecipeItem {
   path: string;
 }
 
+type AssetSourceType = "original" | "collected" | "adapted";
+
+interface AssetSource {
+  type: AssetSourceType;
+  platform: string;
+  author: string;
+  url: string;
+  collected_at: string;
+  note: string;
+}
+
+type PromptVariableType = "select" | "text" | "number" | "tags";
+
+interface PromptVariable {
+  key: string;
+  label: string;
+  type: PromptVariableType;
+  default: string | number | string[];
+  options?: string[];
+  min?: number;
+  max?: number;
+}
+
+interface ContentPromptItem {
+  id: string;
+  title: string;
+  summary: string;
+  module: string;
+  category: string;
+  status: string;
+  tags: string[];
+  linked_tools: string[];
+  source: AssetSource;
+  variables: PromptVariable[];
+  path: string;
+}
+
+interface SkillKnowledgeSlot {
+  key: string;
+  label: string;
+  default_doc_ids: string[];
+  allowed_modules: string[];
+}
+
+interface SkillOptionalScript {
+  id: string;
+  label: string;
+  path: string;
+  default_enabled: boolean;
+}
+
+interface ContentSkillItem {
+  id: string;
+  name: string;
+  title: string;
+  summary: string;
+  version: string;
+  status: string;
+  tags: string[];
+  linked_tools: string[];
+  source: AssetSource;
+  variables: PromptVariable[];
+  knowledge_slots: SkillKnowledgeSlot[];
+  optional_scripts: SkillOptionalScript[];
+  dir: string;
+  path: string;
+  skill_md_path: string | null;
+  reference_files: string[];
+  script_files: string[];
+}
+
 interface ContentModuleMeta {
   key: string;
   title: string;
@@ -41,9 +112,13 @@ interface ContentIndex {
   generatedAt: string;
   totalDocs: number;
   totalRecipes: number;
+  totalPrompts: number;
+  totalSkills: number;
   modules: ContentModuleMeta[];
   docs: ContentDocItem[];
   recipes: ContentRecipeItem[];
+  prompts: ContentPromptItem[];
+  skills: ContentSkillItem[];
 }
 
 const KNOWN_MODULES: Array<Omit<ContentModuleMeta, "docCount">> = [
@@ -93,6 +168,24 @@ const sourceContentDir = path.join(repoRoot, "content");
 const publicDir = path.join(repoRoot, "public");
 const targetContentDir = path.join(publicDir, "content");
 const targetIndexPath = path.join(publicDir, "content-index.json");
+
+/** AI workflow asset roots (relative to `content/`), indexed separately from knowledge docs. */
+const PROMPTS_REL_DIR = "03-parameters-recipes/prompts";
+const SKILLS_REL_DIR = "03-parameters-recipes/skills";
+const AI_WORKFLOW_PREFIXES = [`${PROMPTS_REL_DIR}/`, `${SKILLS_REL_DIR}/`];
+
+const SOURCE_TYPES: readonly AssetSourceType[] = ["original", "collected", "adapted"];
+const VARIABLE_TYPES: readonly PromptVariableType[] = ["select", "text", "number", "tags"];
+const PROMPT_CATEGORIES = ["image-editing", "image-generation", "style-analysis", "diagnosis"];
+const AI_ASSET_STATUSES = ["draft", "verified", "archived"];
+
+const buildIssues: string[] = [];
+
+function reportIssue(scope: string, message: string): void {
+  const line = `${scope}: ${message}`;
+  buildIssues.push(line);
+  console.warn(`[build-content-index] ${line}`);
+}
 
 function toPosixPath(p: string): string {
   return p.split(path.sep).join("/");
@@ -321,6 +414,10 @@ function buildDocsIndex(): ContentDocItem[] {
     if (relPosix.startsWith("00-templates/")) {
       continue;
     }
+    // Prompt templates and skill packages are indexed by buildPromptsIndex / buildSkillsIndex.
+    if (AI_WORKFLOW_PREFIXES.some((prefix) => relPosix.startsWith(prefix))) {
+      continue;
+    }
 
     const raw = fs.readFileSync(fullPath, "utf8");
     const fm = parseFrontmatter(raw);
@@ -439,6 +536,697 @@ function buildRecipesIndex(): ContentRecipeItem[] {
   return recipes;
 }
 
+/* -------------------------------------------------------------------------- */
+/* Minimal YAML subset parser (nested maps / sequences / flow collections)    */
+/* Used for AI workflow frontmatter (source objects, variables arrays).       */
+/* -------------------------------------------------------------------------- */
+
+type YamlValue = string | number | boolean | null | YamlValue[] | YamlMap;
+interface YamlMap {
+  [key: string]: YamlValue;
+}
+
+interface YamlLine {
+  raw: string;
+  text: string;
+  indent: number;
+  lineNo: number;
+}
+
+function parseYamlScalar(raw: string): YamlValue {
+  const trimmed = raw.trim();
+  if (
+    (trimmed.startsWith('"') && trimmed.endsWith('"') && trimmed.length >= 2) ||
+    (trimmed.startsWith("'") && trimmed.endsWith("'") && trimmed.length >= 2)
+  ) {
+    return unquoteScalar(trimmed);
+  }
+  if (trimmed === "" || trimmed === "~" || trimmed === "null") return null;
+  if (trimmed === "true") return true;
+  if (trimmed === "false") return false;
+  if (/^[-+]?(\d+(\.\d*)?|\.\d+)([eE][-+]?\d+)?$/.test(trimmed)) {
+    return Number(trimmed);
+  }
+  return trimmed;
+}
+
+function parseYamlFlow(text: string, lineNo: number): YamlValue {
+  let i = 0;
+  const fail = (message: string): never => {
+    throw new Error(`YAML line ${lineNo}: ${message} in "${text}"`);
+  };
+  const ws = (): void => {
+    while (i < text.length && /\s/.test(text[i])) i += 1;
+  };
+
+  const scalarToken = (isKey: boolean): YamlValue => {
+    ws();
+    const quote = text[i];
+    if (quote === '"' || quote === "'") {
+      let j = i + 1;
+      while (j < text.length) {
+        if (quote === '"' && text[j] === "\\") {
+          j += 2;
+          continue;
+        }
+        if (text[j] === quote) {
+          if (quote === "'" && text[j + 1] === "'") {
+            j += 2;
+            continue;
+          }
+          break;
+        }
+        j += 1;
+      }
+      if (j >= text.length) fail("unterminated string");
+      const token = text.slice(i, j + 1);
+      i = j + 1;
+      return unquoteScalar(token);
+    }
+    let j = i;
+    while (j < text.length) {
+      const c = text[j];
+      if (c === "," || c === "]" || c === "}") break;
+      if (isKey && c === ":") break;
+      j += 1;
+    }
+    const token = text.slice(i, j);
+    i = j;
+    return parseYamlScalar(token);
+  };
+
+  const value = (): YamlValue => {
+    ws();
+    const ch = text[i];
+    if (ch === "[") {
+      i += 1;
+      const arr: YamlValue[] = [];
+      ws();
+      if (text[i] === "]") {
+        i += 1;
+        return arr;
+      }
+      for (;;) {
+        arr.push(value());
+        ws();
+        if (text[i] === ",") {
+          i += 1;
+          ws();
+          if (text[i] === "]") {
+            i += 1;
+            return arr;
+          }
+          continue;
+        }
+        if (text[i] === "]") {
+          i += 1;
+          return arr;
+        }
+        return fail("expected ',' or ']'");
+      }
+    }
+    if (ch === "{") {
+      i += 1;
+      const map: YamlMap = {};
+      ws();
+      if (text[i] === "}") {
+        i += 1;
+        return map;
+      }
+      for (;;) {
+        const key = scalarToken(true);
+        ws();
+        if (text[i] !== ":") fail("expected ':' in flow mapping");
+        i += 1;
+        ws();
+        map[String(key)] =
+          text[i] === "," || text[i] === "}" ? null : value();
+        ws();
+        if (text[i] === ",") {
+          i += 1;
+          ws();
+          if (text[i] === "}") {
+            i += 1;
+            return map;
+          }
+          continue;
+        }
+        if (text[i] === "}") {
+          i += 1;
+          return map;
+        }
+        return fail("expected ',' or '}'");
+      }
+    }
+    return scalarToken(false);
+  };
+
+  const result = value();
+  ws();
+  if (i < text.length) fail("unexpected trailing characters");
+  return result;
+}
+
+function parseYaml(source: string): YamlValue {
+  const lines: YamlLine[] = source.split(/\r?\n/).map((raw, idx) => ({
+    raw,
+    text: stripInlineComment(raw),
+    indent: raw.length - raw.trimStart().length,
+    lineNo: idx + 1,
+  }));
+  let pos = 0;
+
+  const fail = (line: YamlLine, message: string): never => {
+    throw new Error(`YAML line ${line.lineNo}: ${message}`);
+  };
+  const skipBlank = (): void => {
+    while (pos < lines.length && !lines[pos].text) pos += 1;
+  };
+  const isSeqItem = (text: string): boolean =>
+    text === "-" || text.startsWith("- ");
+  const matchKey = (text: string): { key: string; rest: string } | null => {
+    if (/^["'[{]/.test(text)) return null;
+    const m = text.match(/^([^\s:][^:]*?)\s*:(?:\s+(.*))?$/);
+    return m ? { key: m[1].trim(), rest: (m[2] ?? "").trim() } : null;
+  };
+  const inlineValue = (text: string, line: YamlLine): YamlValue =>
+    text.startsWith("[") || text.startsWith("{")
+      ? parseYamlFlow(text, line.lineNo)
+      : parseYamlScalar(text);
+
+  const parseBlockScalar = (indicator: string, parentIndent: number): string => {
+    const collected: string[] = [];
+    let blockIndent = -1;
+    while (pos < lines.length) {
+      const line = lines[pos];
+      const blank = line.raw.trim() === "";
+      if (!blank && line.indent <= parentIndent) break;
+      if (!blank && blockIndent < 0) blockIndent = line.indent;
+      collected.push(blank ? "" : line.raw.slice(Math.max(blockIndent, 0)));
+      pos += 1;
+    }
+    while (collected.length && collected[collected.length - 1] === "") collected.pop();
+    return indicator.startsWith(">")
+      ? collected.join(" ").replace(/\s+/g, " ").trim()
+      : collected.join("\n");
+  };
+
+  const parseBlock = (indent: number): YamlValue => {
+    skipBlank();
+    if (pos >= lines.length || lines[pos].indent < indent) return null;
+    const line = lines[pos];
+    return isSeqItem(line.text) ? parseSeq(line.indent) : parseMap(line.indent);
+  };
+
+  const parseValueAfterKey = (rest: string, indent: number, line: YamlLine): YamlValue => {
+    if (rest === "") {
+      skipBlank();
+      const next = lines[pos];
+      if (!next) return null;
+      if (next.indent > indent) return parseBlock(next.indent);
+      if (next.indent === indent && isSeqItem(next.text)) return parseSeq(indent);
+      return null;
+    }
+    if (/^[|>][-+]?$/.test(rest)) {
+      return parseBlockScalar(rest, indent);
+    }
+    return inlineValue(rest, line);
+  };
+
+  function parseMap(indent: number): YamlMap {
+    const map: YamlMap = {};
+    for (;;) {
+      skipBlank();
+      if (pos >= lines.length) break;
+      const line = lines[pos];
+      if (line.indent < indent) break;
+      if (line.indent > indent) fail(line, "unexpected indentation");
+      if (isSeqItem(line.text)) break;
+      const kv = matchKey(line.text);
+      if (!kv) return fail(line, `expected "key: value", got "${line.text}"`);
+      pos += 1;
+      map[kv.key] = parseValueAfterKey(kv.rest, indent, line);
+    }
+    return map;
+  }
+
+  function parseSeq(indent: number): YamlValue[] {
+    const arr: YamlValue[] = [];
+    for (;;) {
+      skipBlank();
+      if (pos >= lines.length) break;
+      const line = lines[pos];
+      if (line.indent < indent) break;
+      if (line.indent > indent) fail(line, "unexpected indentation in sequence");
+      if (!isSeqItem(line.text)) break;
+
+      const after = line.text.slice(1).trimStart();
+      if (!after) {
+        pos += 1;
+        skipBlank();
+        const next = lines[pos];
+        arr.push(next && next.indent > indent ? parseBlock(next.indent) : null);
+        continue;
+      }
+
+      const childIndent = indent + (line.text.length - after.length);
+      if (isSeqItem(after) || matchKey(after)) {
+        // Re-read the remainder of "- " as the first line of a nested block.
+        lines[pos] = { ...line, text: after, indent: childIndent };
+        arr.push(parseBlock(childIndent));
+      } else {
+        pos += 1;
+        arr.push(inlineValue(after, line));
+      }
+    }
+    return arr;
+  }
+
+  const result = parseBlock(0);
+  skipBlank();
+  if (pos < lines.length) fail(lines[pos], "unexpected content");
+  return result;
+}
+
+function splitFrontmatter(markdown: string): { frontmatter: string | null; body: string } {
+  const normalized = markdown.replace(/^\uFEFF/, "");
+  const match = normalized.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+  if (!match) return { frontmatter: null, body: normalized };
+  return { frontmatter: match[1], body: normalized.slice(match[0].length) };
+}
+
+/* -------------------------------------------------------------------------- */
+/* AI workflow asset normalization                                             */
+/* -------------------------------------------------------------------------- */
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function toStr(value: unknown, fallback = ""): string {
+  if (typeof value === "string") return value.trim();
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  return fallback;
+}
+
+function toStrArray(value: unknown): string[] {
+  if (Array.isArray(value)) return value.map((item) => toStr(item)).filter(Boolean);
+  const single = toStr(value);
+  return single ? [single] : [];
+}
+
+function toNum(value: unknown): number | undefined {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value === "string" && value.trim() && Number.isFinite(Number(value))) {
+    return Number(value);
+  }
+  return undefined;
+}
+
+function normalizeSource(raw: unknown, scope: string): AssetSource {
+  if (raw === undefined || raw === null) {
+    reportIssue(scope, "missing `source`; defaulting source.type to \"original\"");
+  } else if (!isPlainObject(raw)) {
+    reportIssue(scope, "`source` must be an object");
+  }
+  const src = isPlainObject(raw) ? raw : {};
+  const rawType = toStr(src.type);
+  const isKnownType = (SOURCE_TYPES as readonly string[]).includes(rawType);
+  if (rawType && !isKnownType) {
+    reportIssue(scope, `unknown source.type "${rawType}" (expected ${SOURCE_TYPES.join(" | ")})`);
+  }
+  const collectedAt = toStr(src.collected_at);
+  if (collectedAt && !/^\d{4}-\d{2}-\d{2}$/.test(collectedAt)) {
+    reportIssue(scope, `source.collected_at "${collectedAt}" should be YYYY-MM-DD`);
+  }
+  return {
+    type: isKnownType ? (rawType as AssetSourceType) : "original",
+    platform: toStr(src.platform),
+    author: toStr(src.author),
+    url: toStr(src.url),
+    collected_at: collectedAt,
+    note: toStr(src.note),
+  };
+}
+
+function normalizeVariables(raw: unknown, scope: string): PromptVariable[] {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw)) {
+    reportIssue(scope, "`variables` must be an array");
+    return [];
+  }
+
+  const seen = new Set<string>();
+  const variables: PromptVariable[] = [];
+
+  raw.forEach((item: unknown, idx) => {
+    if (!isPlainObject(item)) {
+      reportIssue(scope, `variables[${idx}] must be an object`);
+      return;
+    }
+    const key = toStr(item.key);
+    if (!/^[A-Za-z][A-Za-z0-9_]*$/.test(key)) {
+      reportIssue(scope, `variables[${idx}] has invalid key "${key}"`);
+      return;
+    }
+    if (seen.has(key)) {
+      reportIssue(scope, `duplicate variable key "${key}"`);
+      return;
+    }
+    seen.add(key);
+
+    const rawType = toStr(item.type, "text");
+    let type: PromptVariableType = "text";
+    if ((VARIABLE_TYPES as readonly string[]).includes(rawType)) {
+      type = rawType as PromptVariableType;
+    } else {
+      reportIssue(scope, `variable "${key}" has unknown type "${rawType}"; treated as text`);
+    }
+    const label = toStr(item.label, key) || key;
+    const options = toStrArray(item.options);
+    const variable: PromptVariable = { key, label, type, default: "" };
+
+    if (type === "select") {
+      variable.default = toStr(item.default, options[0] ?? "");
+      variable.options = options;
+      if (options.length === 0) {
+        reportIssue(scope, `select variable "${key}" has no options`);
+      } else if (!options.includes(variable.default)) {
+        reportIssue(scope, `select variable "${key}" default "${variable.default}" is not in options`);
+      }
+    } else if (type === "number") {
+      const min = toNum(item.min);
+      const max = toNum(item.max);
+      const def = toNum(item.default);
+      if (item.default !== undefined && item.default !== null && def === undefined) {
+        reportIssue(scope, `number variable "${key}" default is not numeric`);
+      }
+      const value = def ?? min ?? 0;
+      variable.default = value;
+      if (min !== undefined) variable.min = min;
+      if (max !== undefined) variable.max = max;
+      if (min !== undefined && max !== undefined && min > max) {
+        reportIssue(scope, `number variable "${key}" has min > max`);
+      }
+      if ((min !== undefined && value < min) || (max !== undefined && value > max)) {
+        reportIssue(scope, `number variable "${key}" default is out of range`);
+      }
+    } else if (type === "tags") {
+      variable.default = Array.isArray(item.default)
+        ? toStrArray(item.default)
+        : toStr(item.default)
+            .split(/[,，、]/)
+            .map((s) => s.trim())
+            .filter(Boolean);
+      if (options.length) variable.options = options;
+    } else {
+      variable.default = Array.isArray(item.default)
+        ? toStrArray(item.default).join("、")
+        : toStr(item.default);
+    }
+
+    variables.push(variable);
+  });
+
+  return variables;
+}
+
+/** Collect `{{key}}` placeholders outside HTML comments. */
+function extractPlaceholders(text: string): Set<string> {
+  const stripped = text.replace(/<!--[\s\S]*?-->/g, "");
+  const keys = new Set<string>();
+  const pattern = /\{\{\s*([A-Za-z][A-Za-z0-9_]*)\s*\}\}/g;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(stripped)) !== null) {
+    keys.add(match[1]);
+  }
+  return keys;
+}
+
+function checkPlaceholderConsistency(
+  body: string,
+  variables: PromptVariable[],
+  scope: string,
+): void {
+  const used = extractPlaceholders(body);
+  const declared = new Set(variables.map((v) => v.key));
+  for (const key of used) {
+    if (!declared.has(key)) reportIssue(scope, `placeholder {{${key}}} is not declared in variables`);
+  }
+  for (const key of declared) {
+    if (!used.has(key)) reportIssue(scope, `variable "${key}" is declared but never used in the body`);
+  }
+}
+
+function buildPromptsIndex(): ContentPromptItem[] {
+  const promptsDir = path.join(sourceContentDir, ...PROMPTS_REL_DIR.split("/"));
+  if (!fs.existsSync(promptsDir)) {
+    return [];
+  }
+
+  const files = fs
+    .readdirSync(promptsDir, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && entry.name.toLowerCase().endsWith(".md"))
+    .map((entry) => path.join(promptsDir, entry.name))
+    .sort((a, b) => a.localeCompare(b));
+
+  const prompts: ContentPromptItem[] = [];
+
+  for (const fullPath of files) {
+    const relPosix = toPosixPath(path.relative(sourceContentDir, fullPath));
+    const fallbackId = path.basename(fullPath, ".md");
+    const { frontmatter, body } = splitFrontmatter(fs.readFileSync(fullPath, "utf8"));
+
+    if (frontmatter === null) {
+      reportIssue(relPosix, "missing YAML frontmatter; skipped");
+      continue;
+    }
+
+    let parsed: YamlValue;
+    try {
+      parsed = parseYaml(frontmatter);
+    } catch (error) {
+      reportIssue(relPosix, `failed to parse frontmatter (${(error as Error).message}); skipped`);
+      continue;
+    }
+    const fm: Record<string, unknown> = isPlainObject(parsed) ? parsed : {};
+
+    const category = toStr(fm.category);
+    if (!PROMPT_CATEGORIES.includes(category)) {
+      reportIssue(relPosix, `category "${category}" should be one of ${PROMPT_CATEGORIES.join(" | ")}`);
+    }
+    const status = toStr(fm.status, "draft") || "draft";
+    if (!AI_ASSET_STATUSES.includes(status)) {
+      reportIssue(relPosix, `status "${status}" should be one of ${AI_ASSET_STATUSES.join(" | ")}`);
+    }
+
+    const variables = normalizeVariables(fm.variables, relPosix);
+    checkPlaceholderConsistency(body, variables, relPosix);
+
+    prompts.push({
+      id: toStr(fm.id, fallbackId) || fallbackId,
+      title: toStr(fm.title, fallbackId) || fallbackId,
+      summary: toStr(fm.summary),
+      module: toStr(fm.module, "03-parameters-recipes") || "03-parameters-recipes",
+      category,
+      status,
+      tags: toStrArray(fm.tags),
+      linked_tools: fm.linked_tools === undefined ? ["prompt-studio"] : toStrArray(fm.linked_tools),
+      source: normalizeSource(fm.source, relPosix),
+      variables,
+      path: relPosix,
+    });
+  }
+
+  prompts.sort((a, b) => a.id.localeCompare(b.id));
+  return prompts;
+}
+
+function normalizeKnowledgeSlots(raw: unknown, scope: string): SkillKnowledgeSlot[] {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw)) {
+    reportIssue(scope, "`knowledge_slots` must be an array");
+    return [];
+  }
+  const slots: SkillKnowledgeSlot[] = [];
+  raw.forEach((item: unknown, idx) => {
+    const key = isPlainObject(item) ? toStr(item.key) : "";
+    if (!isPlainObject(item) || !key) {
+      reportIssue(scope, `knowledge_slots[${idx}] must be an object with a key`);
+      return;
+    }
+    slots.push({
+      key,
+      label: toStr(item.label, key) || key,
+      default_doc_ids: toStrArray(item.default_doc_ids),
+      allowed_modules: toStrArray(item.allowed_modules),
+    });
+  });
+  return slots;
+}
+
+function normalizeOptionalScripts(
+  raw: unknown,
+  skillDir: string,
+  scope: string,
+): SkillOptionalScript[] {
+  if (raw === undefined || raw === null) return [];
+  if (!Array.isArray(raw)) {
+    reportIssue(scope, "`optional_scripts` must be an array");
+    return [];
+  }
+  const scripts: SkillOptionalScript[] = [];
+  raw.forEach((item: unknown, idx) => {
+    const scriptPath = isPlainObject(item) ? toPosixPath(toStr(item.path)) : "";
+    if (!isPlainObject(item) || !scriptPath) {
+      reportIssue(scope, `optional_scripts[${idx}] must be an object with a path`);
+      return;
+    }
+    if (!fs.existsSync(path.join(skillDir, ...scriptPath.split("/")))) {
+      reportIssue(scope, `optional script "${scriptPath}" does not exist`);
+    }
+    const id = toStr(item.id, path.basename(scriptPath)) || path.basename(scriptPath);
+    scripts.push({
+      id,
+      label: toStr(item.label, id) || id,
+      path: scriptPath,
+      default_enabled: item.default_enabled === true,
+    });
+  });
+  return scripts;
+}
+
+/** OS / editor / interpreter artifacts that must never be indexed or synced. */
+const JUNK_DIR_NAMES = new Set(["__pycache__", ".ipynb_checkpoints", ".pytest_cache", "node_modules", ".git"]);
+const JUNK_FILE_NAMES = new Set([".ds_store", "thumbs.db", "desktop.ini"]);
+const JUNK_FILE_PATTERN = /(\.pyc|\.pyo|\.swp|\.swo|~)$|^\._|^~\$/i;
+
+function isJunkPath(relPosix: string): boolean {
+  const segments = relPosix.split("/");
+  const fileName = segments[segments.length - 1] ?? "";
+  return (
+    segments.slice(0, -1).some((segment) => JUNK_DIR_NAMES.has(segment)) ||
+    JUNK_FILE_NAMES.has(fileName.toLowerCase()) ||
+    JUNK_FILE_PATTERN.test(fileName)
+  );
+}
+
+function listRelativeFiles(dir: string): string[] {
+  return walkFiles(dir)
+    .map((file) => toPosixPath(path.relative(sourceContentDir, file)))
+    .filter((rel) => !isJunkPath(rel))
+    .sort((a, b) => a.localeCompare(b));
+}
+
+function buildSkillsIndex(): ContentSkillItem[] {
+  const skillsDir = path.join(sourceContentDir, ...SKILLS_REL_DIR.split("/"));
+  if (!fs.existsSync(skillsDir)) {
+    return [];
+  }
+
+  const skillDirs = fs
+    .readdirSync(skillsDir, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(skillsDir, entry.name))
+    .sort((a, b) => a.localeCompare(b));
+
+  const skills: ContentSkillItem[] = [];
+
+  for (const skillDir of skillDirs) {
+    const dirName = path.basename(skillDir);
+    const dirRel = toPosixPath(path.relative(sourceContentDir, skillDir));
+    const metaPath = path.join(skillDir, "skill.meta.json");
+    const metaRel = `${dirRel}/skill.meta.json`;
+
+    if (!fs.existsSync(metaPath)) {
+      reportIssue(dirRel, "missing skill.meta.json; skipped");
+      continue;
+    }
+
+    let meta: Record<string, unknown>;
+    try {
+      const parsed: unknown = JSON.parse(
+        fs.readFileSync(metaPath, "utf8").replace(/^\uFEFF/, ""),
+      );
+      if (!isPlainObject(parsed)) throw new Error("root must be an object");
+      meta = parsed;
+    } catch (error) {
+      reportIssue(metaRel, `failed to parse (${(error as Error).message}); skipped`);
+      continue;
+    }
+
+    const name = toStr(meta.name, dirName) || dirName;
+    if (name !== dirName) {
+      reportIssue(metaRel, `name "${name}" should match directory name "${dirName}"`);
+    }
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(name)) {
+      reportIssue(metaRel, `name "${name}" should be kebab-case`);
+    }
+    const status = toStr(meta.status, "draft") || "draft";
+    if (!AI_ASSET_STATUSES.includes(status)) {
+      reportIssue(metaRel, `status "${status}" should be one of ${AI_ASSET_STATUSES.join(" | ")}`);
+    }
+
+    const variables = normalizeVariables(meta.variables, metaRel);
+
+    const skillMdPath = path.join(skillDir, "SKILL.md");
+    let skillMdRel: string | null = null;
+    if (fs.existsSync(skillMdPath)) {
+      skillMdRel = `${dirRel}/SKILL.md`;
+      const skillMd = fs.readFileSync(skillMdPath, "utf8");
+      const skillFm = parseFrontmatter(skillMd);
+      const mdName = asString(skillFm.name);
+      if (mdName !== name) {
+        reportIssue(skillMdRel, `frontmatter name "${mdName}" should equal "${name}"`);
+      }
+      if (!asString(skillFm.description)) {
+        reportIssue(skillMdRel, "frontmatter `description` is required");
+      }
+      checkPlaceholderConsistency(splitFrontmatter(skillMd).body, variables, skillMdRel);
+    } else {
+      reportIssue(dirRel, "missing SKILL.md");
+    }
+
+    skills.push({
+      id: toStr(meta.id, dirName) || dirName,
+      name,
+      title: toStr(meta.title, name) || name,
+      summary: toStr(meta.summary),
+      version: toStr(meta.version, "1.0.0") || "1.0.0",
+      status,
+      tags: toStrArray(meta.tags),
+      linked_tools:
+        meta.linked_tools === undefined ? ["skill-studio"] : toStrArray(meta.linked_tools),
+      source: normalizeSource(meta.source, metaRel),
+      variables,
+      knowledge_slots: normalizeKnowledgeSlots(meta.knowledge_slots, metaRel),
+      optional_scripts: normalizeOptionalScripts(meta.optional_scripts, skillDir, metaRel),
+      dir: dirRel,
+      path: metaRel,
+      skill_md_path: skillMdRel,
+      reference_files: listRelativeFiles(path.join(skillDir, "references")),
+      script_files: listRelativeFiles(path.join(skillDir, "scripts")),
+    });
+  }
+
+  skills.sort((a, b) => a.id.localeCompare(b.id));
+  return skills;
+}
+
+function checkDuplicateIds(groups: Array<{ kind: string; items: Array<{ id: string; path: string }> }>): void {
+  const seen = new Map<string, string>();
+  for (const group of groups) {
+    for (const item of group.items) {
+      const previous = seen.get(item.id);
+      if (previous) {
+        reportIssue(item.path, `duplicate id "${item.id}" (already used by ${previous})`);
+      } else {
+        seen.set(item.id, item.path);
+      }
+    }
+  }
+}
+
 function buildModulesMeta(docs: ContentDocItem[]): ContentModuleMeta[] {
   const countMap = new Map<string, number>();
   for (const doc of docs) {
@@ -486,23 +1274,26 @@ function syncStaticContent(): {
   const allFiles = walkFiles(sourceContentDir);
   for (const fullPath of allFiles) {
     const relPosix = toPosixPath(path.relative(sourceContentDir, fullPath));
-    if (relPosix.startsWith("00-templates/")) {
+    if (relPosix.startsWith("00-templates/") || isJunkPath(relPosix)) {
       continue;
     }
 
+    // prompts/*.md are synced as Markdown so prompt-studio can fetch template bodies via `path`.
     const lower = relPosix.toLowerCase();
     const isAsset = relPosix.startsWith("assets/");
     const isMarkdown = lower.endsWith(".md");
     const isJson = lower.endsWith(".json");
+    // Skill packages keep their scripts/ and references/ files (any extension) for downstream packaging.
+    const isSkillFile = relPosix.startsWith(`${SKILLS_REL_DIR}/`);
 
-    if (!isAsset && !isMarkdown && !isJson) {
+    if (!isAsset && !isMarkdown && !isJson && !isSkillFile) {
       continue;
     }
 
     const destPath = path.join(targetContentDir, relPosix);
     copyFileEnsured(fullPath, destPath);
 
-    if (isAsset) {
+    if (isAsset || (isSkillFile && !isMarkdown && !isJson)) {
       copiedAssets += 1;
     } else if (isMarkdown) {
       copiedMarkdown += 1;
@@ -529,16 +1320,28 @@ function main(): void {
 
   const docs = buildDocsIndex();
   const recipes = buildRecipesIndex();
+  const prompts = buildPromptsIndex();
+  const skills = buildSkillsIndex();
   const modules = buildModulesMeta(docs);
   const syncStats = syncStaticContent();
+
+  checkDuplicateIds([
+    { kind: "docs", items: docs },
+    { kind: "prompts", items: prompts },
+    { kind: "skills", items: skills },
+  ]);
 
   const index: ContentIndex = {
     generatedAt: new Date().toISOString(),
     totalDocs: docs.length,
     totalRecipes: recipes.length,
+    totalPrompts: prompts.length,
+    totalSkills: skills.length,
     modules,
     docs,
     recipes,
+    prompts,
+    skills,
   };
 
   fs.writeFileSync(
@@ -548,8 +1351,10 @@ function main(): void {
   );
 
   console.log(
-    `[build-content-index] Indexed ${docs.length} docs, ${recipes.length} recipes across ${modules.length} modules ` +
-      `(synced ${syncStats.copiedMarkdown} md, ${syncStats.copiedJson} json, ${syncStats.copiedAssets} assets).`,
+    `[build-content-index] Indexed ${docs.length} docs, ${recipes.length} recipes, ` +
+      `${prompts.length} prompts, ${skills.length} skills across ${modules.length} modules ` +
+      `(synced ${syncStats.copiedMarkdown} md, ${syncStats.copiedJson} json, ${syncStats.copiedAssets} assets; ` +
+      `${buildIssues.length} warnings).`,
   );
 }
 

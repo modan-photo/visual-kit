@@ -1,4 +1,11 @@
-export type FeaturePotential = "none" | "ui-helper" | "shader-algo" | "preset-data";
+import type { PromptTemplateMeta, SkillAssetMeta } from "../tools/types";
+
+export type FeaturePotential =
+  | "none"
+  | "ui-helper"
+  | "shader-algo"
+  | "preset-data"
+  | "ai-workflow";
 
 export interface ContentDocItem {
   id: string;
@@ -27,6 +34,26 @@ export interface ContentRecipeItem {
   path: string;
 }
 
+/** Indexed prompt template (`content/03-parameters-recipes/prompts/*.md`). */
+export interface ContentPromptItem extends PromptTemplateMeta {
+  /** Path relative to `content/`, e.g. `03-parameters-recipes/prompts/poster-split-50-50.md`. */
+  path: string;
+}
+
+/** Indexed skill package (`content/03-parameters-recipes/skills/<name>/`). */
+export interface ContentSkillItem extends SkillAssetMeta {
+  /** Skill directory relative to `content/`. */
+  dir: string;
+  /** `skill.meta.json` path relative to `content/`. */
+  path: string;
+  /** `SKILL.md` path relative to `content/`, or null when missing. */
+  skill_md_path: string | null;
+  /** Files under `references/`, relative to `content/`. */
+  reference_files: string[];
+  /** Files under `scripts/`, relative to `content/`. */
+  script_files: string[];
+}
+
 export interface ContentModuleMeta {
   key: string;
   title: string;
@@ -39,7 +66,11 @@ export interface ContentIndex {
   generatedAt: string;
   totalDocs: number;
   totalRecipes: number;
+  totalPrompts: number;
+  totalSkills: number;
   modules: ContentModuleMeta[];
   docs: ContentDocItem[];
   recipes: ContentRecipeItem[];
+  prompts: ContentPromptItem[];
+  skills: ContentSkillItem[];
 }

@@ -1,0 +1,164 @@
+---
+id: TPL-META-INGEST-001
+title: "入库元提示词：Prompt 参数化与 Skill 骨架生成"
+summary: "两段可直接复制给外部 AI 的标准化元提示词，用于把原始 Prompt 转为 prompts/*.md 参数化模板，以及把视觉工作流拆解为 SKILL.md + skill.meta.json。"
+module: 00-templates
+status: draft
+tags: [ai-workflow, prompt, skill, ingest]
+---
+
+<!-- 本文档位于 00-templates/，不参与内容索引。使用方式：复制对应代码块全文到外部 AI 对话中，替换末尾「输入」区块后发送；产出物按指引落库后运行 npm run build:content 校验。 -->
+
+## 使用约定
+
+| 元提示词 | 输入 | 产出 | 落库位置 |
+| :--- | :--- | :--- | :--- |
+| 一：原始 Prompt → 参数化模板 | 原始 Prompt 文本 + 来源信息 | 符合 `tpl-prompt.md` 的完整 Markdown | `content/03-parameters-recipes/prompts/<kebab-case>.md` |
+| 二：视觉工作流 → Skill 骨架 | 工作流描述 / 操作步骤 + 来源信息 | `SKILL.md` + `skill.meta.json`（+ 可选 `references/`、`scripts/`） | `content/03-parameters-recipes/skills/<skill-name>/` |
+
+- 产出物入库前需人工复核：骨架是否被改写、变量默认值能否还原原文语义、`source` 是否如实填写。
+- `source` 未知的字段保留空字符串 `""`，**禁止**由 AI 臆造作者、链接或日期。
+
+## 元提示词一：原始 Prompt → 标准参数化模板
+
+````text
+你是「visual-kit」提示词资产入库助手。请把我在文末提供的【原始 Prompt】转换为一个符合 tpl-prompt.md 规范的参数化模板 Markdown 文件。
+
+# 一、拆分骨架与槽位
+1. 不可变骨架：决定任务类型、处理对象、输出结构、处理流程与硬性约束的句子（例如“为每张照片单独出图”“不要合并照片”“上部/下部”的结构描述）必须保持原文语序与措辞，不得改写、润色、翻译或删减。
+2. 可变审美槽位：画幅比例、分割布局、调色倾向、媒介/材质、颜色数量、文案提示、主体描述、氛围词、负面词等用户会按审美偏好替换的片段，抽离为 {{variable_key}} 占位符，占位符直接嵌入原句位置。
+3. 一致性：正文中每个 {{key}} 必须在 variables 中有且仅有一个声明；variables 中声明的每个 key 必须在正文中至少出现一次。
+
+# 二、变量规范（variables）
+每个变量包含 key、label、type、default，按需包含 options / min / max：
+- key：snake_case 英文，语义化（如 aspect_ratio、art_medium、negative）。
+- label：简短中文标签。
+- type：
+  - select：有限离散候选，必须提供 options（3~6 项），且 default 必须属于 options；
+  - number：数值，必须提供 min / max，default 落在区间内；
+  - tags：多个并列词，default 为字符串数组（渲染时以「、」连接）；
+  - text：其余自由文本。
+- default：用全部默认值渲染后，文本必须与原始 Prompt 语义等价。
+
+# 三、元数据（YAML Frontmatter）
+- id：PRM-<主题大写缩写>-<三位序号>（如 PRM-POSTER-002）；若我未指定序号，填 PRM-<主题>-XXX 并在文末提醒我确认全局唯一。
+- title：中文名称；summary：一句话说明适用场景与产出效果。
+- module：固定为 03-parameters-recipes。
+- category：从 image-editing | image-generation | style-analysis | diagnosis 中选择一个最贴切的值。
+- status：draft；linked_tools：[prompt-studio]；tags：3~6 个 kebab-case 英文标签。
+- source：根据我提供的来源信息填写——
+  - type：original（我原创）| collected（收集原文，未改动）| adapted（在他人作品基础上改编）；
+  - platform / author / url / collected_at（YYYY-MM-DD）/ note：未知时保留空字符串 ""，禁止臆造；若为 adapted，在 note 中简述改编点。
+- 含冒号、#、方括号等特殊字符的 YAML 字符串一律使用双引号。
+
+# 四、正文
+Frontmatter 之后先写一段 HTML 注释形式的使用说明（2~4 行：适用的模型/输入、关键变量的调节建议），然后直接写参数化后的 Prompt 骨架。除该 HTML 注释外，正文不得包含标题、解释文字或代码块包裹。
+
+# 五、输出格式
+1. 将完整文件内容放在一个 ```markdown 代码块中输出，结构如下：
+---
+id: PRM-XXX-000
+title: ""
+summary: ""
+module: 03-parameters-recipes
+category: image-editing
+status: draft
+tags: []
+linked_tools: [prompt-studio]
+source:
+  type: collected
+  platform: ""
+  author: ""
+  url: ""
+  collected_at: ""
+  note: ""
+variables:
+  - key: example_key
+    label: 示例
+    type: select
+    default: "A"
+    options: ["A", "B", "C"]
+---
+
+<!-- 使用说明 -->
+
+（参数化后的 Prompt 骨架）
+
+2. 代码块之后另起一行，以「⚠️ 来源待补全：」列出 source 中仍为空的字段名，提醒我补全；若全部已填写则写「✅ 来源字段完整」。
+3. 不要输出其他解释。
+
+# 输入
+- 来源信息（可选）：类型=；平台=；作者=；链接=；收集日期=；备注=
+- 建议文件名（可选）：
+- 原始 Prompt：
+<<<
+（在此粘贴原始 Prompt）
+>>>
+````
+
+## 元提示词二：修图 / 视觉工作流 → 标准 Skill 骨架
+
+````text
+你是「visual-kit」Agent Skill 架构师。请把我在文末描述的【修图 / 视觉工作流】拆解为一个可被 Agent 加载执行的标准 Skill，分别输出纯净的 SKILL.md 与符合 tpl-skill-meta.json 的定制清单 skill.meta.json。
+
+# 一、拆解原则：推理归 Prompt，计算归 Script
+1. 推理（写入 SKILL.md 的执行步骤）：需要视觉判断、审美取舍、意图理解、方案选择、结果评估的环节，以清晰的祈使句指令描述“看什么、依据什么标准、如何决策”。
+2. 计算（拆为 scripts/ 下的脚本）：确定性、可重复、可量化的环节——像素/直方图统计、色彩空间转换、尺寸裁切与缩放、批量重命名、EXIF/元数据读写、格式转换、参数文件生成等，一律交给脚本，禁止让模型“心算”。
+3. 知识（放入 references/）：篇幅较长、按需查阅的参考资料（评判标准、参数对照表、风格说明），SKILL.md 中只写“何时去读哪个文件”。
+4. 每个执行步骤必须标注 [推理] 或 [脚本]；脚本步骤写明调用命令、输入与输出文件。
+
+# 二、SKILL.md 规范（保持纯净）
+- YAML Frontmatter 仅包含两个字段：
+  - name：kebab-case 技能名，与目录名一致；
+  - description：第三人称，说明“做什么 + 何时触发（触发关键词/场景）”，不超过 1024 字符。
+- 禁止在 SKILL.md 中写入 id、version、tags、source 等 visual-kit 管理字段（这些全部归 skill.meta.json）。
+- 正文章节：## 概述 / ## 输入 / ## 执行步骤（编号列表，逐步标注 [推理] 或 [脚本]）/ ## 输出格式 / ## 异常与回退。
+- 可定制参数在正文中以 {{variable_key}} 占位，并在 skill.meta.json 的 variables 中声明（同 tpl-prompt.md 参数槽位规范）。
+- 引用可挂载知识时，使用 references/<slot_key>/ 路径描述（打包时由 skill-studio 将所选文档放入该目录）。
+
+# 三、skill.meta.json 规范
+严格输出合法 JSON（无注释、无尾逗号），字段如下：
+{
+  "id": "SKL-<主题大写缩写>-<三位序号>",
+  "name": "<与 SKILL.md name 一致>",
+  "title": "<中文/英文展示名称>",
+  "summary": "<一句话说明>",
+  "version": "1.0.0",
+  "status": "draft",
+  "tags": ["<kebab-case 标签>"],
+  "linked_tools": ["skill-studio"],
+  "source": { "type": "original | collected | adapted", "platform": "", "author": "", "url": "", "collected_at": "YYYY-MM-DD", "note": "" },
+  "variables": [
+    { "key": "snake_case", "label": "中文标签", "type": "select | text | number | tags", "default": "...", "options": ["仅 select 必填"], "min": 0, "max": 0 }
+  ],
+  "knowledge_slots": [
+    { "key": "snake_case", "label": "中文标签", "default_doc_ids": ["visual-kit 文档 id，如 TH-COL-001"], "allowed_modules": ["如 01-theory-foundation"] }
+  ],
+  "optional_scripts": [
+    { "id": "kebab-case", "label": "中文标签", "path": "scripts/<file>", "default_enabled": true }
+  ]
+}
+- source：未知字段保留空字符串 ""，禁止臆造作者、链接或日期；type 为 adapted 时在 note 中简述改编点。
+- optional_scripts.path 必须与第四部分输出的脚本路径一一对应；SKILL.md 中引用的必需脚本也须列入并设 default_enabled: true。
+- variables 中每个 key 必须在 SKILL.md 正文中出现，反之亦然。
+
+# 四、输出格式（依次输出，不要额外解释）
+1. 目录树：
+skills/<skill-name>/
+├── SKILL.md
+├── skill.meta.json
+├── references/   （如有）
+└── scripts/      （如有）
+2. ```markdown 代码块：完整 SKILL.md。
+3. ```json 代码块：完整 skill.meta.json。
+4. 每个脚本一个代码块：首行注释写明相对路径、用途、命令行签名与输入/输出约定；优先 Python 3 标准库，必要时仅使用 Pillow / numpy。
+5. 最后另起一行，以「⚠️ 来源待补全：」列出 source 中仍为空的字段名；若全部已填写则写「✅ 来源字段完整」。
+
+# 输入
+- 来源信息（可选）：类型=；平台=；作者=；链接=；收集日期=；备注=
+- 期望技能名（可选，kebab-case）：
+- 工作流描述 / 操作步骤：
+<<<
+（在此粘贴修图或视觉工作流的描述、截图说明或步骤清单）
+>>>
+````

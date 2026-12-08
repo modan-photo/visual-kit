@@ -16,3 +16,13 @@
 | P2 | `05-engineering-output` | 交付规格约定（`ENG-OUT-001`） | 导出交付规格校验与配置生成器 | `preset-data` | 待开发 |
 | P2 | `05-engineering-output` | 多机位防冲突命名规范（`ENG-OUT-002`） | 多机位防冲突文件命名模板生成器 | `ui-helper` | 待开发 |
 | P2 | `05-engineering-output` | 参数化模板变量引擎（提炼自 `photo-base/docs/image-prompts.md`） | 提示词与配方参数化变量渲染校验器（`{{var}}` 替换与非法值拦截） | `ui-helper` | 待开发 |
+
+## AI 视觉工作流（`ai-workflow`）
+
+阶段一（已完成）：Prompt / Skill 落库规范、`source` 来源追踪字段、模板（`tpl-prompt.md` / `tpl-skill-meta.json`）、入库元提示词、`content-index.json` 的 `prompts` / `skills` 索引与 TypeScript 契约。以下工具在后续阶段落地到 `src/tools/modules/<tool-id>/`。
+
+| 优先级 | 来源模块 | 知识点 | 目标工具/功能 | 类型 | 状态 |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| P1 | `03-parameters-recipes/prompts` | 参数化提示词模板（`PRM-POSTER-001` 等，`variables` 槽位 + `{{key}}` 骨架） | `prompt-studio`：参数化提示词工作台（按 `variables` 生成表单、实时渲染 Prompt、展示 `source` 出处并一键复制） | `ai-workflow` | 待开发（阶段二） |
+| P1 | `03-parameters-recipes/skills` | Agent Skill 资产（`SKILL.md` + `skill.meta.json`，含 `knowledge_slots` / `optional_scripts`） | `skill-studio`：Skill 定制与打包台（变量替换、挂载 `content/` 知识文档、勾选脚本并以 JSZip 导出 Skill 包） | `ai-workflow` | 待开发（阶段三） |
+| P2 | `03-parameters-recipes/prompts` · `skills` | Prompt / Skill 产出效果的可复现评估 | `recipe-verifier`：Agent 产出验效台（对照参考图与验收清单比对 Agent 产出，回写 `status: verified`） | `ai-workflow` | 待开发 |
