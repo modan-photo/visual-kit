@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Check } from "lucide-react";
+import { ArrowRight, Check, SlidersHorizontal } from "lucide-react";
 import { extractRecipeMetrics } from "../components/RecipeModal";
+import type { Locale } from "../config/modules";
 import { resolveContentUrl } from "../lib/paths";
 import type { ContentIndex, ContentRecipeItem } from "../types/content";
 import type { VisualKitMode } from "../types/contract";
@@ -8,6 +9,7 @@ import type { VisualKitMode } from "../types/contract";
 interface RecipesPageProps {
   index: ContentIndex;
   mode: VisualKitMode;
+  locale: Locale;
   assetBaseUrl?: string;
   selectedRecipeId?: string;
   onSelectRecipe: (recipeId: string) => void;
@@ -52,6 +54,7 @@ function deriveRecipeSwatches(preset?: Record<string, unknown>): string[] {
 export function RecipesPage({
   index,
   mode,
+  locale,
   assetBaseUrl,
   selectedRecipeId,
   onSelectRecipe,
@@ -59,6 +62,7 @@ export function RecipesPage({
   onInspectModal,
 }: RecipesPageProps) {
   const isEmbedded = mode === "embedded";
+  const isEn = locale === "en";
   const [activeCategory, setActiveCategory] = useState<string>("ALL");
   const [loadedPresets, setLoadedPresets] = useState<
     Record<string, Record<string, unknown>>
@@ -88,7 +92,6 @@ export function RecipesPage({
     visibleRecipes[0] ??
     null;
 
-  // Fetch recipe JSONs so tonal previews and parameter summaries display smoothly
   useEffect(() => {
     let cancelled = false;
     for (const recipe of index.recipes) {
@@ -132,317 +135,337 @@ export function RecipesPage({
   };
 
   return (
-    <div>
-      {/* Gallery Header & Frameless Recipe Cards (Surface: --vk-bg-base) */}
+    <div className="vk-container py-6 md:py-8">
+      {/* Header Band */}
       <section
-        style={{
-          backgroundColor: "var(--vk-bg-base)",
-          paddingTop: "var(--vk-space-l)",
-          paddingBottom: "var(--vk-space-xl)",
-        }}
+        className="border-b pb-6"
+        style={{ borderColor: "var(--vk-border-default)" }}
       >
-        <div
-          className="mx-auto max-w-[1200px]"
-          style={{ paddingInline: "var(--vk-container-px)" }}
-        >
-          <div className="mb-8 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div>
-              <p className="vk-module-label">STANDARDIZED RECIPES</p>
-              <h1 className="vk-hero-title mt-2">标准调色配方库</h1>
-            </div>
-            <p className="vk-body-text max-w-md">
-              来自{" "}
-              <code className="font-mono">
-                content/03-parameters-recipes/recipes/
-              </code>{" "}
-              的结构化 JSON 预设，可检视影调色彩摘要或通过{" "}
-              <code className="font-mono">onApplyPreset</code> 回传宿主引擎。
-            </p>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="vk-eyebrow">STANDARDIZED RECIPES · 03</p>
+            <h1 className="vk-title-xl mt-2">
+              {isEn ? "Standardized Color Recipes" : "标准调色配方库"}
+            </h1>
           </div>
-
-          {/* Borderless 60px Pill Filter Row */}
-          {categories.length > 0 && (
-            <div
-              role="group"
-              aria-label="配方分类筛选"
-              className="mb-10 flex flex-wrap items-center gap-2"
-            >
-              <button
-                type="button"
-                onClick={() => setActiveCategory("ALL")}
-                data-active={activeCategory === "ALL" ? "true" : "false"}
-                className="vk-pill-filter"
-              >
-                全部配方
-              </button>
-              {categories.map((category) => (
-                <button
-                  key={category}
-                  type="button"
-                  onClick={() => setActiveCategory(category)}
-                  data-active={activeCategory === category ? "true" : "false"}
-                  className="vk-pill-filter"
-                >
-                  {category}
-                </button>
-              ))}
-            </div>
-          )}
-
-          {visibleRecipes.length === 0 ? (
-            <div className="py-12 text-center">
-              <p className="vk-module-label">EMPTY ARCHIVE</p>
-              <h2 className="vk-section-title mt-3">暂未收录标准配方</h2>
-              <p className="vk-body-text mt-2">
-                在{" "}
-                <code className="font-mono">
+          <p className="vk-deck max-w-md">
+            {isEn ? (
+              <>
+                Structured JSON presets from{" "}
+                <code className="vk-inline-code">
                   content/03-parameters-recipes/recipes/
                 </code>{" "}
-                添加 JSON 配方后重新构建索引即可自动呈现。
-              </p>
-            </div>
-          ) : (
-            <div
-              className={
-                isEmbedded
-                  ? "grid grid-cols-1 gap-y-8"
-                  : "grid grid-cols-1 gap-x-8 gap-y-10 sm:grid-cols-2 lg:grid-cols-3"
-              }
-            >
-              {visibleRecipes.map((recipe) => {
-                const isSelected = activeRecipe?.preset_id === recipe.preset_id;
-                const swatches = deriveRecipeSwatches(
-                  loadedPresets[recipe.preset_id],
-                );
-                const isApplied = appliedId === recipe.preset_id;
+                inspected on 18% neutral gray proofing swatches.
+              </>
+            ) : (
+              <>
+                来自{" "}
+                <code className="vk-inline-code">
+                  content/03-parameters-recipes/recipes/
+                </code>{" "}
+                的结构化 JSON 预设，全部色阶预览均衬于 18% 中性灰防偏色画布。
+              </>
+            )}
+          </p>
+        </div>
 
-                return (
-                  <article key={recipe.preset_id} className="flex flex-col">
+        {/* Sharp 0px Category Filter Rules */}
+        {categories.length > 0 && (
+          <div
+            role="group"
+            aria-label={isEn ? "Filter recipes by category" : "配方分类筛选"}
+            className="mt-5 flex flex-wrap items-center gap-2"
+          >
+            <button
+              type="button"
+              onClick={() => setActiveCategory("ALL")}
+              data-active={activeCategory === "ALL" ? "true" : "false"}
+              className="vk-tag-rule"
+            >
+              {isEn ? "ALL RECIPES" : "全部配方"}
+            </button>
+            {categories.map((category) => (
+              <button
+                key={category}
+                type="button"
+                onClick={() => setActiveCategory(category)}
+                data-active={activeCategory === category ? "true" : "false"}
+                className="vk-tag-rule"
+              >
+                {category}
+              </button>
+            ))}
+          </div>
+        )}
+      </section>
+
+      {/* Recipes Broadsheet Grid */}
+      <section className="py-6">
+        {visibleRecipes.length === 0 ? (
+          <div className="py-10">
+            <p className="vk-eyebrow">EMPTY ARCHIVE</p>
+            <h2 className="vk-title-md mt-2">
+              {isEn ? "No recipes filed yet" : "暂未收录标准配方"}
+            </h2>
+            <p className="vk-deck mt-2">
+              {isEn
+                ? "Add JSON presets under content/03-parameters-recipes/recipes/ and rebuild the content index."
+                : "在 content/03-parameters-recipes/recipes/ 添加 JSON 配方后重新构建索引即可自动呈现。"}
+            </p>
+          </div>
+        ) : (
+          <div
+            className={
+              isEmbedded
+                ? "grid grid-cols-1 gap-6"
+                : "grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3"
+            }
+          >
+            {visibleRecipes.map((recipe) => {
+              const isSelected = activeRecipe?.preset_id === recipe.preset_id;
+              const swatches = deriveRecipeSwatches(
+                loadedPresets[recipe.preset_id],
+              );
+              const isApplied = appliedId === recipe.preset_id;
+
+              return (
+                <article
+                  key={recipe.preset_id}
+                  className="flex flex-col border-t pt-4"
+                  style={{
+                    borderColor: isSelected
+                      ? "var(--vk-text-primary)"
+                      : "var(--vk-border-default)",
+                  }}
+                >
+                  <button
+                    type="button"
+                    onClick={() => onSelectRecipe(recipe.preset_id)}
+                    className="vk-editorial-card gap-2"
+                  >
+                    {/* Neutral-Gray Proofing Swatch Strip (--vk-canvas-proof) */}
+                    <div className="vk-proof-frame relative w-full">
+                      <div className="grid aspect-[16/9] w-full grid-cols-5">
+                        {swatches.map((tone, idx) => (
+                          <span
+                            key={`${recipe.preset_id}-${idx}`}
+                            aria-hidden="true"
+                            style={{ backgroundColor: tone }}
+                          />
+                        ))}
+                      </div>
+                      <span
+                        className="vk-tool-badge absolute right-2.5 bottom-2.5"
+                        aria-hidden="true"
+                      >
+                        <SlidersHorizontal size={12} strokeWidth={1.75} />
+                      </span>
+                    </div>
+
+                    <div className="mt-1 flex w-full items-center justify-between gap-2">
+                      <span className="vk-eyebrow font-mono">
+                        {recipe.category || "RECIPE"}
+                      </span>
+                      <span className="vk-meta font-mono">
+                        {recipe.preset_id}
+                      </span>
+                    </div>
+
+                    <h2 className="vk-title-sm vk-editorial-card-title">
+                      {recipe.name}
+                    </h2>
+
+                    {recipe.description && (
+                      <p className="vk-deck line-clamp-2 text-[14px]">
+                        {recipe.description}
+                      </p>
+                    )}
+                  </button>
+
+                  {/* Sharp Monochrome Action Row (Zero Yellow Buttons) */}
+                  <div className="mt-4 flex flex-wrap items-center gap-3">
                     <button
                       type="button"
-                      onClick={() => onSelectRecipe(recipe.preset_id)}
-                      className="vk-gallery-card w-full"
+                      onClick={() => handleApply(recipe)}
+                      className="vk-action-btn"
+                      style={
+                        isApplied
+                          ? {
+                              borderColor: "var(--vk-status-success)",
+                              color: "var(--vk-status-success)",
+                            }
+                          : undefined
+                      }
                     >
-                      {/* Large Neutral-Gray Proofing Swatch Preview (0px radius) */}
-                      <div className="vk-gallery-media vk-proof-frame w-full">
-                        <div className="grid aspect-[16/9] w-full grid-cols-5">
-                          {swatches.map((tone, idx) => (
-                            <span
-                              key={`${recipe.preset_id}-${idx}`}
-                              aria-hidden="true"
-                              style={{ backgroundColor: tone }}
-                            />
-                          ))}
-                        </div>
-                      </div>
-
-                      {/* 13px Category & Preset ID Meta */}
-                      <div className="vk-meta-label mt-3 flex items-center justify-between gap-2 font-mono">
-                        <span>{recipe.preset_id}</span>
-                        <span>{recipe.category || "RECIPE"}</span>
-                      </div>
-
-                      {/* 15px Weight 500 Recipe Title */}
-                      <h2
-                        className="vk-item-title vk-gallery-card-title mt-1.5 transition-colors"
-                        style={
-                          isSelected
-                            ? { color: "var(--vk-primary-text)" }
-                            : undefined
-                        }
-                      >
-                        {recipe.name}
-                      </h2>
-
-                      {recipe.description && (
-                        <p className="vk-body-text mt-1 line-clamp-2">
-                          {recipe.description}
-                        </p>
+                      {isApplied ? (
+                        <>
+                          <Check
+                            size={13}
+                            strokeWidth={1.6}
+                            aria-hidden="true"
+                          />
+                          <span>{isEn ? "APPLIED" : "已应用预设"}</span>
+                        </>
+                      ) : (
+                        <>
+                          <span>{isEn ? "APPLY PRESET" : "应用预设"}</span>
+                          <ArrowRight
+                            size={13}
+                            strokeWidth={1.6}
+                            aria-hidden="true"
+                          />
+                        </>
                       )}
                     </button>
 
-                    {/* Buttonless Plain Text Action Row */}
-                    <div className="mt-3 flex flex-wrap items-center gap-6">
-                      <button
-                        type="button"
-                        onClick={() => handleApply(recipe)}
-                        className="vk-link vk-link-accent"
-                        style={
-                          isApplied
-                            ? { color: "var(--vk-status-success)" }
-                            : undefined
-                        }
-                      >
-                        {isApplied ? (
-                          <>
-                            <Check
-                              size={13}
-                              strokeWidth={1.5}
-                              aria-hidden="true"
-                            />
-                            <span>已应用预设</span>
-                          </>
-                        ) : (
-                          <>
-                            <span>应用预设</span>
-                            <ArrowRight
-                              size={13}
-                              strokeWidth={1.35}
-                              aria-hidden="true"
-                            />
-                          </>
-                        )}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => onInspectModal(recipe.preset_id)}
-                        className="vk-link-subtle"
-                      >
-                        检视 JSON
-                      </button>
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          )}
-        </div>
+                    <button
+                      type="button"
+                      onClick={() => onInspectModal(recipe.preset_id)}
+                      className="vk-action-link"
+                    >
+                      {isEn ? "INSPECT JSON" : "检视 JSON"}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
       </section>
 
-      {/* Active Recipe Inspector Band (Alternating Surface: --vk-bg-surface) */}
+      {/* Active Recipe Inspector Band (Margin White Featured Surface) */}
       {activeRecipe && (
         <section
-          aria-label="当前选中配方参数详情"
-          className="vk-section-space border-t"
+          aria-label={isEn ? "Active recipe inspector" : "当前选中配方参数详情"}
+          className="mt-6 border p-5 md:p-6"
           style={{
-            backgroundColor: "var(--vk-bg-surface)",
+            backgroundColor: "var(--vk-bg-featured)",
             borderColor: "var(--vk-border-default)",
           }}
         >
           <div
-            className="mx-auto max-w-[1200px]"
-            style={{ paddingInline: "var(--vk-container-px)" }}
+            className="flex flex-wrap items-end justify-between gap-4 border-b pb-5"
+            style={{ borderColor: "var(--vk-border-default)" }}
           >
-            <div
-              className="flex flex-wrap items-end justify-between gap-4 border-b pb-6"
-              style={{ borderColor: "var(--vk-border-default)" }}
-            >
-              <div>
-                <div className="flex flex-wrap items-center gap-3">
-                  <span
-                    className="vk-module-label"
-                    style={{ color: "var(--vk-primary-text)" }}
-                  >
-                    RECIPE INSPECTOR
-                  </span>
-                  <span className="vk-meta-label font-mono">
-                    {activeRecipe.preset_id}
-                  </span>
-                  {activeRecipe.category && (
-                    <span className="vk-meta-label">
-                      {activeRecipe.category}
+            <div>
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="vk-eyebrow">RECIPE INSPECTOR</span>
+                <span aria-hidden="true" className="vk-pipe-sep">
+                  |
+                </span>
+                <span className="vk-meta font-mono">
+                  {activeRecipe.preset_id}
+                </span>
+                {activeRecipe.category && (
+                  <>
+                    <span aria-hidden="true" className="vk-pipe-sep">
+                      |
                     </span>
-                  )}
-                </div>
-                <h2 className="vk-section-title mt-2">{activeRecipe.name}</h2>
-                {activeRecipe.description && (
-                  <p className="vk-body-text mt-2 max-w-2xl">
-                    {activeRecipe.description}
-                  </p>
+                    <span className="vk-meta">{activeRecipe.category}</span>
+                  </>
                 )}
               </div>
-
-              <button
-                type="button"
-                onClick={() => handleApply(activeRecipe)}
-                className="vk-link vk-link-accent"
-                style={
-                  appliedId === activeRecipe.preset_id
-                    ? { color: "var(--vk-status-success)" }
-                    : undefined
-                }
-              >
-                {appliedId === activeRecipe.preset_id ? (
-                  <>
-                    <Check size={14} strokeWidth={1.5} aria-hidden="true" />
-                    <span>已回传宿主</span>
-                  </>
-                ) : (
-                  <>
-                    <span>应用此预设</span>
-                    <ArrowRight
-                      size={14}
-                      strokeWidth={1.35}
-                      aria-hidden="true"
-                    />
-                  </>
-                )}
-              </button>
+              <h2 className="vk-title-md mt-2">{activeRecipe.name}</h2>
+              {activeRecipe.description && (
+                <p className="vk-deck mt-1.5 max-w-2xl">
+                  {activeRecipe.description}
+                </p>
+              )}
             </div>
 
-            {activeMetrics && (
-              <div
-                className={
-                  isEmbedded
-                    ? "mt-8 grid grid-cols-1 gap-6"
-                    : "mt-8 grid grid-cols-1 gap-8 md:grid-cols-3"
-                }
-              >
-                {[
-                  { title: "LIGHT · 光影参数", items: activeMetrics.light },
-                  { title: "COLOR · 色彩参数", items: activeMetrics.color },
-                  {
-                    title: "FINISHING · 质感导出",
-                    items: activeMetrics.finishing,
-                  },
-                ].map((group) => (
-                  <div
-                    key={group.title}
-                    className="p-5"
-                    style={{ backgroundColor: "var(--vk-bg-base)" }}
-                  >
-                    <h3 className="vk-meta-label mb-4">{group.title}</h3>
-                    <dl className="space-y-2.5">
-                      {group.items.map((metric) => (
-                        <div
-                          key={metric.label}
-                          className="flex items-baseline justify-between gap-2 border-b pb-2 last:border-b-0 last:pb-0"
-                          style={{ borderColor: "var(--vk-border-default)" }}
+            <button
+              type="button"
+              onClick={() => handleApply(activeRecipe)}
+              className="vk-action-btn"
+              style={
+                appliedId === activeRecipe.preset_id
+                  ? {
+                      borderColor: "var(--vk-status-success)",
+                      color: "var(--vk-status-success)",
+                    }
+                  : undefined
+              }
+            >
+              {appliedId === activeRecipe.preset_id ? (
+                <>
+                  <Check size={14} strokeWidth={1.6} aria-hidden="true" />
+                  <span>{isEn ? "DISPATCHED" : "已回传宿主"}</span>
+                </>
+              ) : (
+                <>
+                  <span>{isEn ? "APPLY PRESET" : "应用此预设"}</span>
+                  <ArrowRight size={14} strokeWidth={1.6} aria-hidden="true" />
+                </>
+              )}
+            </button>
+          </div>
+
+          {activeMetrics && (
+            <div
+              className={
+                isEmbedded
+                  ? "mt-6 grid grid-cols-1 gap-4"
+                  : "mt-6 grid grid-cols-1 gap-4 md:grid-cols-3"
+              }
+            >
+              {[
+                { title: "LIGHT · 光影参数", items: activeMetrics.light },
+                { title: "COLOR · 色彩参数", items: activeMetrics.color },
+                {
+                  title: "FINISHING · 质感导出",
+                  items: activeMetrics.finishing,
+                },
+              ].map((group) => (
+                <div
+                  key={group.title}
+                  className="border p-4"
+                  style={{
+                    backgroundColor: "var(--vk-bg-surface)",
+                    borderColor: "var(--vk-border-default)",
+                  }}
+                >
+                  <h3 className="vk-eyebrow mb-3">{group.title}</h3>
+                  <dl className="space-y-2">
+                    {group.items.map((metric) => (
+                      <div
+                        key={metric.label}
+                        className="flex items-baseline justify-between gap-2 border-b pb-1.5 last:border-b-0 last:pb-0"
+                        style={{ borderColor: "var(--vk-border-default)" }}
+                      >
+                        <dt className="vk-meta">{metric.label}</dt>
+                        <dd
+                          className="font-mono text-[13px] font-medium"
+                          style={{ color: "var(--vk-text-primary)" }}
                         >
-                          <dt className="vk-meta-label">{metric.label}</dt>
-                          <dd
-                            className="font-mono text-[13px] font-medium"
-                            style={{ color: "var(--vk-text-primary)" }}
-                          >
-                            {metric.value}
-                          </dd>
-                        </div>
-                      ))}
-                    </dl>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="mt-8">
-              <div className="vk-meta-label mb-3 font-mono">
-                原始 JSON 配方 · {activeRecipe.path}
-              </div>
-              <pre
-                className="max-h-[420px] overflow-auto border p-5 font-mono text-[13px] leading-[1.7] tracking-normal"
-                style={{
-                  backgroundColor: "var(--vk-bg-base)",
-                  borderColor: "var(--vk-border-default)",
-                  color: "var(--vk-text-primary)",
-                  borderRadius: "var(--vk-radius-none)",
-                }}
-              >
-                {activeJson
-                  ? JSON.stringify(activeJson, null, 2)
-                  : "正在加载配方 JSON…"}
-              </pre>
+                          {metric.value}
+                        </dd>
+                      </div>
+                    ))}
+                  </dl>
+                </div>
+              ))}
             </div>
+          )}
+
+          <div className="mt-6">
+            <div className="vk-meta mb-2 font-mono">
+              {isEn ? "RAW JSON" : "原始 JSON 配方"} · {activeRecipe.path}
+            </div>
+            <pre
+              className="max-h-[400px] overflow-auto border p-4 font-mono text-[13px] leading-[1.65]"
+              style={{
+                backgroundColor: "var(--vk-bg-surface)",
+                borderColor: "var(--vk-border-default)",
+                color: "var(--vk-text-primary)",
+                borderRadius: "var(--vk-radius-none)",
+              }}
+            >
+              {activeJson
+                ? JSON.stringify(activeJson, null, 2)
+                : isEn
+                  ? "Loading recipe JSON…"
+                  : "正在加载配方 JSON…"}
+            </pre>
           </div>
         </section>
       )}

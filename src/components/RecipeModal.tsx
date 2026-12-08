@@ -1,9 +1,11 @@
 import { useEffect, useState } from "react";
 import { ArrowRight, Check, Copy, X } from "lucide-react";
+import type { Locale } from "../config/modules";
 
 interface RecipeModalProps {
   preset: Record<string, unknown> | null;
   presetLabel?: string;
+  locale?: Locale;
   onClose: () => void;
   onApplyPreset?: (preset: Record<string, unknown>) => void;
 }
@@ -104,11 +106,13 @@ export function extractRecipeMetrics(preset: Record<string, unknown>): {
 export function RecipeModal({
   preset,
   presetLabel,
+  locale = "zh",
   onClose,
   onApplyPreset,
 }: RecipeModalProps) {
   const [copied, setCopied] = useState(false);
   const [applied, setApplied] = useState(false);
+  const isEn = locale === "en";
 
   useEffect(() => {
     if (!preset) return;
@@ -151,7 +155,7 @@ export function RecipeModal({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={`配方预览 ${name}`}
+      aria-label={`${isEn ? "Recipe preview" : "配方预览"} ${name}`}
       className="fixed inset-0 z-50 flex items-center justify-center p-4"
       style={{ backgroundColor: "var(--vk-scrim)" }}
       onClick={onClose}
@@ -159,62 +163,44 @@ export function RecipeModal({
       <div
         className="flex max-h-[86vh] w-full max-w-3xl flex-col overflow-hidden border"
         style={{
-          backgroundColor: "var(--vk-bg-elevated)",
-          borderColor: "var(--vk-border-default)",
+          backgroundColor: "var(--vk-bg-surface)",
+          borderColor: "var(--vk-border-strong)",
           borderRadius: "var(--vk-radius-none)",
         }}
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div
-          className="flex items-start justify-between gap-4 border-b"
-          style={{
-            borderColor: "var(--vk-border-default)",
-            padding: "var(--vk-space-m)",
-          }}
+          className="flex items-start justify-between gap-4 border-b p-5"
+          style={{ borderColor: "var(--vk-border-default)" }}
         >
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-3">
-              <span
-                className="vk-module-label"
-                style={{ color: "var(--vk-primary-text)" }}
-              >
-                RECIPE
-              </span>
-              <span className="vk-meta-label font-mono">{id}</span>
+              <span className="vk-eyebrow">RECIPE</span>
+              <span className="vk-meta font-mono">{id}</span>
               {typeof preset.schema_version === "string" && (
-                <span className="vk-meta-label font-mono">
+                <span className="vk-meta font-mono">
                   v{preset.schema_version}
                 </span>
               )}
             </div>
-            <h2 className="vk-section-title mt-2">{name}</h2>
-            {description && (
-              <p className="vk-body-text mt-1.5">{description}</p>
-            )}
+            <h2 className="vk-title-md mt-2">{name}</h2>
+            {description && <p className="vk-deck mt-1.5">{description}</p>}
           </div>
 
           <button
             type="button"
             onClick={onClose}
-            aria-label="关闭配方弹窗"
-            className="vk-link-subtle vk-touch-target shrink-0 px-1"
+            aria-label={isEn ? "Close modal" : "关闭配方弹窗"}
+            className="vk-utility-icon-btn vk-icon-touch shrink-0"
           >
-            <X size={16} strokeWidth={1.35} aria-hidden="true" />
+            <X size={16} strokeWidth={1.5} aria-hidden="true" />
           </button>
         </div>
 
         {/* Scrollable body */}
-        <div
-          className="flex-1 overflow-y-auto"
-          style={{
-            padding: "var(--vk-space-m)",
-            display: "flex",
-            flexDirection: "column",
-            gap: "var(--vk-space-m)",
-          }}
-        >
-          {/* Parameter summary grids on surface contrast */}
+        <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-5">
+          {/* Parameter summary grids on Margin White featured surface */}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {[
               { title: "LIGHT · 光影基线", items: metrics.light },
@@ -223,19 +209,21 @@ export function RecipeModal({
             ].map((group) => (
               <div
                 key={group.title}
+                className="border p-4"
                 style={{
-                  backgroundColor: "var(--vk-bg-surface)",
-                  padding: "var(--vk-space-s)",
+                  backgroundColor: "var(--vk-bg-featured)",
+                  borderColor: "var(--vk-border-default)",
                 }}
               >
-                <div className="vk-meta-label mb-3">{group.title}</div>
+                <div className="vk-eyebrow mb-3">{group.title}</div>
                 <dl className="space-y-2">
                   {group.items.map((item) => (
                     <div
                       key={item.label}
-                      className="flex items-baseline justify-between gap-2"
+                      className="flex items-baseline justify-between gap-2 border-b pb-1.5 last:border-b-0 last:pb-0"
+                      style={{ borderColor: "var(--vk-border-default)" }}
                     >
-                      <dt className="vk-meta-label">{item.label}</dt>
+                      <dt className="vk-meta">{item.label}</dt>
                       <dd
                         className="font-mono text-[13px] font-medium"
                         style={{ color: "var(--vk-text-primary)" }}
@@ -252,32 +240,34 @@ export function RecipeModal({
           {/* Raw JSON */}
           <div>
             <div className="mb-2 flex items-center justify-between gap-3">
-              <span className="vk-meta-label">标准配方原始 JSON</span>
+              <span className="vk-eyebrow">
+                {isEn ? "STANDARDIZED RECIPE JSON" : "标准配方原始 JSON"}
+              </span>
               <button
                 type="button"
                 onClick={handleCopy}
-                className="vk-link-subtle"
+                className="vk-action-link"
                 style={
                   copied ? { color: "var(--vk-status-success)" } : undefined
                 }
               >
                 {copied ? (
                   <>
-                    <Check size={13} strokeWidth={1.5} aria-hidden="true" />
-                    <span>已复制</span>
+                    <Check size={13} strokeWidth={1.6} aria-hidden="true" />
+                    <span>{isEn ? "COPIED" : "已复制"}</span>
                   </>
                 ) : (
                   <>
-                    <Copy size={13} strokeWidth={1.5} aria-hidden="true" />
-                    <span>复制 JSON</span>
+                    <Copy size={13} strokeWidth={1.6} aria-hidden="true" />
+                    <span>{isEn ? "COPY JSON" : "复制 JSON"}</span>
                   </>
                 )}
               </button>
             </div>
             <pre
-              className="max-h-72 overflow-auto border p-4 font-mono text-[13px] leading-[1.7] tracking-normal"
+              className="max-h-72 overflow-auto border p-4 font-mono text-[13px] leading-[1.65]"
               style={{
-                backgroundColor: "var(--vk-code-bg)",
+                backgroundColor: "var(--vk-bg-base)",
                 borderColor: "var(--vk-border-default)",
                 color: "var(--vk-text-primary)",
                 borderRadius: "var(--vk-radius-none)",
@@ -288,44 +278,52 @@ export function RecipeModal({
           </div>
         </div>
 
-        {/* Footer buttonless actions */}
+        {/* Footer actions (Zero Yellow Buttons — Monochrome Sharp Rule Button) */}
         <div
-          className="flex flex-wrap items-center justify-between gap-4 border-t"
+          className="flex flex-wrap items-center justify-between gap-4 border-t px-5 py-3.5"
           style={{
             borderColor: "var(--vk-border-default)",
-            backgroundColor: "var(--vk-bg-surface)",
-            padding: "var(--vk-space-s) var(--vk-space-m)",
+            backgroundColor: "var(--vk-bg-base)",
           }}
         >
           <span
-            className="vk-meta-label"
+            className="vk-meta"
             style={applied ? { color: "var(--vk-status-success)" } : undefined}
           >
             {applied
-              ? "已触发 onApplyPreset 预设回传事件。"
-              : "将标准参数对象传递给宿主调色引擎。"}
+              ? isEn
+                ? "Triggered onApplyPreset callback."
+                : "已触发 onApplyPreset 预设回传事件。"
+              : isEn
+                ? "Pass standardized JSON preset to host grading engine."
+                : "将标准参数对象传递给宿主调色引擎。"}
           </span>
-          <div className="flex items-center gap-6">
-            <button type="button" onClick={onClose} className="vk-link-subtle">
-              关闭
+          <div className="flex items-center gap-4">
+            <button type="button" onClick={onClose} className="vk-action-link">
+              {isEn ? "CLOSE" : "关闭"}
             </button>
             <button
               type="button"
               onClick={handleApply}
-              className="vk-link vk-link-accent"
+              className="vk-action-btn"
               style={
-                applied ? { color: "var(--vk-status-success)" } : undefined
+                applied
+                  ? {
+                      borderColor: "var(--vk-status-success)",
+                      color: "var(--vk-status-success)",
+                    }
+                  : undefined
               }
             >
               {applied ? (
                 <>
-                  <Check size={14} strokeWidth={1.5} aria-hidden="true" />
-                  <span>已应用预设</span>
+                  <Check size={14} strokeWidth={1.6} aria-hidden="true" />
+                  <span>{isEn ? "APPLIED" : "已应用预设"}</span>
                 </>
               ) : (
                 <>
-                  <span>应用预设</span>
-                  <ArrowRight size={14} strokeWidth={1.35} aria-hidden="true" />
+                  <span>{isEn ? "APPLY PRESET" : "应用预设"}</span>
+                  <ArrowRight size={14} strokeWidth={1.6} aria-hidden="true" />
                 </>
               )}
             </button>

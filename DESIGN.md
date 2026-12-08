@@ -3,6 +3,7 @@
 > **版本定位**：本文档是 **Modan Visual**（摄影美学知识库、标准化调色配方库与后期工具箱）的唯一视觉与交互设计规范。
 >
 > **品牌与工程命名边界**：
+>
 > - **对外品牌名称**：全站面向用户的期刊报头、浏览器标题、页脚署名及中英文文案统一使用 **`Modan Visual`**（报头大写呈现为 `MODAN VISUAL`；窄屏或微前端嵌入式侧栏下可收敛为极简取景框图标 + `MV`，并保留 `aria-label="Modan Visual"`）。
 > - **底层技术命名与双入口契约**：代码仓库与包名（`visual-kit`）、双入口架构（`src/entry-standalone.tsx` 与 `src/entry-micro.tsx`）、CSS 作用域与令牌前缀（`.vk-root`、`--vk-*`、`[data-vk-theme="light" | "dark"]`、`[data-vk-mode="standalone" | "embedded"]`）、微前端 Custom Element（`<visual-kit-app>`）、事件名（`vk-apply-preset`、`vk-topic-change`）及 TypeScript 契约接口（`VisualKitProps`）全部保持不变。
 > - **根目录工程结构**：所有样式与组件路径均以仓库根目录为基准（如 `index.html`、`src/styles/tokens.css`、`src/index.css`、`src/tools/registry.ts`、`src/core/content-tool-bridge.ts`、`content/`）。
@@ -11,17 +12,17 @@
 
 ## 1. Visual Theme & Atmosphere（视觉主题与氛围）
 
-### 设计理念：暖米纸高质量大报 / 策展型视觉期刊（Quality Broadsheet on Cream Paper）
+### 设计理念：纯白零偏色高质量大报 / 策展型视觉期刊（Editorial Broadsheet on Pure White & Achromatic Neutrals）
 
 **Modan Visual** 以当代高质量印刷大报与策展型摄影期刊为视觉隐喻：界面本身不是花哨的 SaaS 仪表盘，而是一份每一栏都经过严格编排的摄影美学与调色工程刊物——克制、致密、信息密度高而不杂乱，让读者在浏览理论、拆解电影拉片、检索配方与启动工具时，始终感受到出版物般的秩序与权威。
 
-- **近乎单色的印刷编辑美学**：主画面由纯黑油墨（`#000000`）、多层次暖白纸面（`#fdfcf3` / `#ffffff` / `#fdfbe4`）、`1px` 印刷栏线（`#d9d9d9`）构成；全站仅保留一枚**信号黄（`#ffc500`）**作为稀缺强视觉锚点。
-- **紧凑结构与零阴影秩序**：摒弃卡片悬浮阴影与多余装饰，依靠 4 级暖白/浅灰纸面层级、出版物式三栏/四栏网格与 `1px` 细线构筑清晰的阅读动线。
-- **编辑阅读与专业校色的物理隔离**：暖米新闻纸底色（`#fdfcf3`）专属于文字排版与期刊浏览体验；一旦进入摄影样片精审、前后对比视图或 WebGL 调色画布，必须强制切换至 0% 饱和度中性灰（`--vk-canvas-proof`），避免暖底色引发同时对比效应（Simultaneous Contrast）导致偏色误判。
+- **纯白与 0% 饱和度中性灰的印刷编辑美学**：主画面由纯黑油墨（`#000000`）、纯白主底与多层次 0% 饱和度纯中性灰表面（`#ffffff` / `#f8f8f8` / `#f4f4f4` / `#ebebeb`）、`1px` 中性栏线（`#e0e0e0`）构成；全站仅保留一枚**信号黄（`#ffc500`）**作为稀缺强视觉锚点。
+- **紧凑结构与零阴影秩序**：摒弃卡片悬浮阴影与多余装饰，依靠 4 级纯白/中性灰纸面层级、出版物式三栏/四栏网格与 `1px` 细线构筑清晰的阅读动线。
+- **全站零偏色与 18% 灰专业校色**：亮/暗双模式所有背景与表面色严格保持 0% 饱和度（`R = G = B`），彻底去除任何偏黄或偏冷干扰；进入摄影样片精审、前后对比视图或 WebGL 调色画布时，叠加 18% 灰标准观片背板（`--vk-canvas-proof`），确保色温、白平衡与胶片色彩还原的客观准确。
 
 ### 气质关键词
 
-`暖米新闻纸` · `大报编辑部` · `纯黑油墨` · `一色一钮` · `零阴影栏线` · `严格排版二分`
+`纯白零偏色` · `大报编辑部` · `纯黑油墨` · `一色一钮` · `零阴影栏线` · `严格排版二分`
 
 ### 双运行模式适配
 
@@ -39,34 +40,34 @@
 > **作用域铁律（微前端安全红线）**：
 > 所有 CSS Custom Properties **必须严格收敛在 `.vk-root` 及 `.vk-root[data-vk-theme="light" | "dark"]` 作用域内**（并配合 Shadow DOM 隔离），**严禁向宿主全局 `:root`、`html` 或 `body` 写入任何变量或样式重置**。
 
-### 2.1 亮色模式（`[data-vk-theme="light"]`，默认）
+### 2.1 亮色模式（`[data-vk-theme="light"]`，默认 — 纯白 + 0% 饱和度中性灰层级）
 
 | 语义角色 | 色值 | Token 映射 | 用途说明 |
 | :--- | :---: | :--- | :--- |
-| **Newsprint Cream（新闻纸米白）** | `#fdfcf3` | `--vk-bg-base` / `--vk-newsprint-cream` | 页面主画布（Level 0），区别于冷白 SaaS 网站的印刷质感来源 |
-| **Broadsheet White（大报纯白）** | `#ffffff` | `--vk-bg-surface` / `--vk-broadsheet-white` | 顶部工具栏、独立卡片表面、深色块上的反白文字（Level 1） |
-| **Margin White（边栏暖白）** | `#fdfbe4` | `--vk-bg-featured` / `--vk-margin-white` | 次级高亮/精选表面（Level 2），专用于右侧常驻工具栏卡片与大师专栏底色 |
-| **Pull Quote Gray（引文浅灰）** | `#e7e7e7` | `--vk-bg-recessed` / `--vk-pull-quote-gray` | 退后型辅助面板、圆形大师头像底色、代码/参数退后块（Level 3） |
-| **Folio Black（版面黑墨）** | `#000000` | `--vk-text-primary` / `--vk-folio-black` | 主标题、正文、分类导航、图标、实心强调栏（如 `MODAN STUDIO` 顶条） |
-| **Charcoal（暖炭黑）** | `#211d1c` | `--vk-border-strong` / `--vk-charcoal` | 按钮描边与装饰性深色外框 |
-| **Rule Gray（栏线灰）** | `#d9d9d9` | `--vk-border-default` / `--vk-rule-gray` | 所有 `1px` 分栏线、区块分割线与输入框边框 |
-| **Caption Gray（图注灰）** | `#6e6e6e` | `--vk-text-secondary` / `--vk-caption-gray` | 摘要（Deck）、元数据、阅读时长、作者与参数标注 |
-| **Mute Gray（弱化灰）** | `#b3b3b3` | `--vk-text-muted` / `--vk-mute-gray` | 三级提示文本、禁用态、弱导航辅助 |
+| **Pure White Canvas（纯白主画布）** | `#ffffff` | `--vk-bg-base` | 页面主画布（Level 0），零色偏、最利于摄影样片与色卡还原 |
+| **Subtle Neutral Surface（极浅中性灰）** | `#f8f8f8` | `--vk-bg-surface` | 顶部工具栏、独立卡片或浮层表面微弱区分（Level 1，0% 饱和度） |
+| **Featured Neutral（浅中性灰精选面）** | `#f4f4f4` | `--vk-bg-featured` | 次级高亮/精选表面（Level 2），专用于右侧常驻 `MODAN STUDIO` 工具栏卡片、参数块与专栏底色 |
+| **Recessed Gray（退后中性灰）** | `#ebebeb` | `--vk-bg-recessed` | 退后型辅助面板、圆形大师头像底色、行内代码底衬（Level 3） |
+| **Folio Black（版面黑墨）** | `#000000` | `--vk-text-primary` | 主标题、正文、分类导航、图标、实心强调栏（如 `MODAN STUDIO` 顶条） |
+| **Charcoal（深炭黑）** | `#211d1c` | `--vk-border-strong` | 按钮描边与装饰性深色外框 |
+| **Rule Gray（中性栏线灰）** | `#e0e0e0` | `--vk-border-default` | 所有 `1px` 分栏线、区块分割线与输入框边框 |
+| **Caption Gray（图注灰）** | `#6e6e6e` | `--vk-text-secondary` | 摘要（Deck）、元数据、阅读时长、作者与参数标注 |
+| **Mute Gray（弱化灰）** | `#b3b3b3` | `--vk-text-muted` | 三级提示文本、禁用态、弱导航辅助 |
 | **Signal Yellow（信号黄）** | `#ffc500` | `--vk-accent-signal` / `--vk-signal-yellow` | **全站唯一强彩色**：仅限顶栏唯一主操作按钮、常驻工具侧栏标识、工具/配方关联角标及编辑插画填充；严禁泛滥 |
 | **Desk Blue（编辑蓝）** | `#64d5ff` | `--vk-accent-illustration` / `--vk-desk-blue` | **仅限**平面编辑原理插画内部点缀，严禁用于任何 UI 控件、按钮或链接 |
-| **Proofing Canvas（检视中性灰）** | `#808080` | `--vk-canvas-proof` | 摄影校色/预览画布专用 0% 饱和度中性灰（18% 灰基准），隔离暖米纸偏色干扰 |
+| **Proofing Canvas（检视中性灰）** | `#808080` | `--vk-canvas-proof` | 摄影校色/预览画布专用 0% 饱和度中性灰（18% 灰标准观片基准） |
 
 ### 2.2 暗色模式（`[data-vk-theme="dark"]`，适配 WebGL 调色预览与暗色宿主嵌入）
 
-暗色模式延续单色印刷期刊逻辑，同时以 0% 饱和度纯暗灰作为防偏色底座，确保在暗色宿主或调色预览场景下零色偏干扰：
+暗色模式延续单色印刷期刊逻辑，全部表面与文字均采用 0% 饱和度纯中性灰，彻底去除微暖偏移：
 
 | 语义角色 | 色值 | Token 映射 | 用途说明 |
 | :--- | :---: | :--- | :--- |
 | **Dark Folio Base（暗房主画布）** | `#121212` | `--vk-bg-base` | 页面主画布（Level 0，0% 饱和度中性暗灰） |
 | **Dark Surface（暗色卡片面）** | `#1a1a1a` | `--vk-bg-surface` | 顶部工具栏、独立卡片与浮层表面（Level 1） |
-| **Dark Margin（微暖精选面）** | `#21201a` | `--vk-bg-featured` | 右侧常驻 `MODAN STUDIO` 工具栏与大师专栏底色（Level 2，极微暖暗调） |
+| **Dark Featured（暗色精选面）** | `#202020` | `--vk-bg-featured` | 右侧常驻 `MODAN STUDIO` 工具栏与大师专栏底色（Level 2，0% 饱和度） |
 | **Dark Recessed（退后辅助面）** | `#262626` | `--vk-bg-recessed` | 退后型辅助面板、头像底衬、代码块（Level 3） |
-| **Ink Light（纸白主文字）** | `#f2f0e6` | `--vk-text-primary` | 主标题、正文、分类导航与主要图标 |
+| **Ink Light（纯白灰主文字）** | `#f2f2f2` | `--vk-text-primary` | 主标题、正文、分类导航与主要图标（0% 饱和度，无偏黄） |
 | **Caption Dark（暗色图注灰）** | `#9e9e9e` | `--vk-text-secondary` | 摘要、元数据、阅读时长与参数标注 |
 | **Mute Dark（暗色弱化灰）** | `#6e6e6e` | `--vk-text-muted` | 三级辅助文本、禁用态 |
 | **Rule Dark（暗色栏线）** | `#2e2e2e` | `--vk-border-default` | 所有 `1px` 分栏线、分割线与输入框边框 |
@@ -85,7 +86,7 @@
 
 ### 2.4 摄影防偏色检视画布铁律（Proofing Canvas Contract）
 
-由于亮色模式主画布 `#fdfcf3` 带有暖米纸色调，为防止人眼在评估照片白平衡、肤色或胶片偏色时产生蓝偏错觉，所有以下场景**必须**在容器层显式包裹 `--vk-canvas-proof`（亮色 `#808080` / 暗色 `#777777`，0% 饱和度 `R = G = B`）：
+虽然全站主画布与表面已严格采用纯白与 0% 饱和度中性灰（`R = G = B`），但纯白高亮度周边仍可能压低人眼对照片暗部影调的感知。因此，所有以下专业观片与校色场景**必须**在容器层显式包裹 18% 标准中性灰 `--vk-canvas-proof`（亮色 `#808080` / 暗色 `#777777`）：
 
 1. 调色前后对比滑块（Before / After Compare）与样片精审大图；
 2. 案例拆解中的 `dominant_palette` 检视色卡与胶片样片对比框；
@@ -95,16 +96,16 @@
 
 **全站彻底拒绝 `box-shadow` 与 `drop-shadow`**。一切空间层级与信息分组仅通过以下两种印刷手段建立：
 
-1. **4 级表面色阶切换**：
-   - 亮色：`Level 0 (#fdfcf3)` → `Level 1 (#ffffff)` → `Level 2 (#fdfbe4)` → `Level 3 (#e7e7e7)`
-   - 暗色：`Level 0 (#121212)` → `Level 1 (#1a1a1a)` → `Level 2 (#21201a)` → `Level 3 (#262626)`
+1. **4 级 0% 饱和度中性灰表面色阶切换**：
+   - 亮色：`Level 0 (#ffffff)` → `Level 1 (#f8f8f8)` → `Level 2 (#f4f4f4)` → `Level 3 (#ebebeb)`
+   - 暗色：`Level 0 (#121212)` → `Level 1 (#1a1a1a)` → `Level 2 (#202020)` → `Level 3 (#262626)`
 2. **`1px` 印刷栏线**：使用 `1px solid var(--vk-border-default)` 划分列间竖线、卡片横线与区块顶底边界；浮层弹窗仅用 `1px solid var(--vk-border-strong)` + 纯中性半透明遮罩分离前景。
 
 ---
 
 ## 3. Typography Rules & Type Scale（编辑衬线 + 功能无衬线严格二分）
 
-排版是新闻纸大报气质的核心支柱。**Modan Visual** 严格执行**编辑内容与界面控件（UI Chrome）的字体二分制度**，严禁混用。
+排版是大报编辑部气质的核心支柱。**Modan Visual** 严格执行**编辑内容与界面控件（UI Chrome）的字体二分制度**，严禁混用。
 
 ### 3.1 字体栈与职责边界（严禁混用）
 
@@ -182,10 +183,10 @@
 
 ### 5.1 Utility Bar（顶部粘性工具栏）
 
-- **表面与边界**：`position: sticky; top: 0; z-index: 40;`，背景 `var(--vk-bg-surface)`（亮色 `#ffffff` / 暗色 `#1a1a1a`），底边 `1px solid var(--vk-border-default)`，**零阴影**，高度 `44px`（嵌入态 `40px`）。
+- **表面与边界**：`position: sticky; top: 0; z-index: 40;`，背景 `var(--vk-bg-surface)`（亮色 `#f8f8f8` / 暗色 `#1a1a1a`），底边 `1px solid var(--vk-border-default)`，**零阴影**，高度 `44px`（嵌入态 `40px`）。
 - **字体**：严格使用 UI 无衬线体 `var(--vk-font-sans)`、`13px`、`font-weight: 700`、`letter-spacing: 0.01em`。
 - **结构排布**：
-  - **左侧轻入口**：无底色纯文本快捷链（`ARCHIVE` / `RECIPES` / `TOOLS`），`#000000` 文字（暗色 `#f2f0e6`），Hover 下划线 `1px`。
+  - **左侧轻入口**：无底色纯文本快捷链（`ARCHIVE` / `RECIPES` / `TOOLS`），`#000000` 文字（暗色 `#f2f2f2`），Hover 下划线 `1px`。
   - **右侧控制组**：极简检索入口（`1px` 细线图标或行内搜索触发）、语言切换（`EN / 中`）、亮/暗模式切换，以及**全站唯一的信号黄直角主按钮**：
     - 背景 `var(--vk-accent-signal)`（`#ffc500`）、文字 `#000000`、`border-radius: 0px`、`padding: 8px 16px`、`border: none`、`box-shadow: none`；
     - 文案示例：`STUDIO` 或 `LAUNCH TOOLS`（点击进入工具箱或呼出常驻工具面板）；
@@ -193,7 +194,7 @@
 
 ### 5.2 Wordmark Masthead（居中期刊报头）
 
-- **表面与边界**：坐落于主画布 `var(--vk-bg-base)`（`#fdfcf3`）上，无独立边框与底色；仅在 `mode="standalone"` 展示（`mode="embedded"` 下自动隐藏）。
+- **表面与边界**：坐落于纯白主画布 `var(--vk-bg-base)`（`#ffffff`）上，无独立边框与底色；仅在 `mode="standalone"` 展示（`mode="embedded"` 下自动隐藏）。
 - **居中刊头**：`MODAN VISUAL` 使用编辑衬线体 `var(--vk-font-serif)`、`40px`（`--vk-text-display`）、`font-weight: 700`、`line-height: 1.0`、`letter-spacing: -0.02em`、`color: var(--vk-text-primary)`。
 - **左右对称小标（可选按需呈现）**：
   - 左侧：极简收录索引期号（如 `INDEX · 34 NOTES`）或当前期精选胶片色卡微缩条；
@@ -202,16 +203,18 @@
 ### 5.3 Primary Section Nav（竖线分隔主导航）
 
 - **模块映射**：直接对应 `content/` 7 大核心模块：
+
   ```text
   THEORY | AESTHETICS | RECIPES | DIAGNOSIS | ENGINEERING | CASES | GEAR
   ```
+
   （中文语境下对应：`基础理论 | 风格美学 | 参数配方 | 诊断 SOP | 工程交付 | 经典案例 | 器材硬件`）
 - **排版与边界**：编辑衬线体 `var(--vk-font-serif)`、`13px`、`font-weight: 400`、大写、`letter-spacing: 0.075em`、`color: var(--vk-text-primary)`；各模块间以 `|` 竖线（`var(--vk-border-default)`）分隔；导航栏上下各一条 `1px solid var(--vk-border-default)`（顶线或底线可加强为 `1px solid var(--vk-text-primary)` 以强化报头收束感），无背景填充、无胶囊边框。
 - **激活态**：当前模块文字切换为 `font-weight: 700` 并配底部 `2px solid var(--vk-text-primary)` 印刷下划线（不使用信号黄铺底）。
 
 ### 5.4 Lead Article / Case Card（左栏头条卡片）
 
-- **容器**：直接坐落在 `#fdfcf3` 新闻纸主画布上，**无外框、无独立背景、无圆角、无阴影**。
+- **容器**：直接坐落在 `#ffffff` 纯白主画布上，**无外框、无独立背景、无圆角、无阴影**。
 - **内容堆叠（严格左对齐，`8px` 间距）**：
   1. **眉标（Eyebrow）**：`13px` 衬线 `400` 大写、`letter-spacing: 0.06em`、`color: var(--vk-text-primary)`（如 `CASE STUDY · CINEMA` 或 `THEORY · COLOR`）；
   2. **头条标题**：`24px–28px` 衬线 `400`、`line-height: 1.20`、`letter-spacing: -0.56px`、`color: var(--vk-text-primary)`；
@@ -233,7 +236,7 @@
 - **场景**：用于 `06-case-studies` 摄影大师/导演视觉风格专栏，或特定胶片/色彩学派专题导览。
 - **样式**：
   - 居中排布，左右两侧以 `1px solid var(--vk-border-default)` 竖线分隔；
-  - 顶部居中圆形头像/视觉徽章（`border-radius: 9999px`、底色 `var(--vk-bg-recessed)` `#e7e7e7` 或 `var(--vk-bg-featured)` `#fdfbe4`）；
+  - 顶部居中圆形头像/视觉徽章（`border-radius: 9999px`、底色 `var(--vk-bg-recessed)` `#ebebeb` 或 `var(--vk-bg-featured)` `#f4f4f4`）；
   - `16px` 衬线 `700` 创作者/学派姓名（`color: var(--vk-text-primary)`）；
   - `20px` 衬线 `400` 拆解主题标题；
   - 底部 `13px` `#b3b3b3` 分类与时期标签（如 `CINEMA · 2.39:1`）。
@@ -243,7 +246,7 @@
 - **定位**：位于桌面端 3 列大报网格的右侧栏，作为 `Modan Visual` 从知识阅读直达交互工具与标准配方的常驻工作台入口。
 - **结构与配色**：
   - **顶条 Header**：全宽 `#000000` 纯黑实底条，`padding: 10px 16px`，内嵌 `#ffffff` 反白追踪大写衬线标题（如 `MODAN STUDIO`、`13px`、`font-weight: 700`、`letter-spacing: 0.08em`）；
-  - **正文 Surface**：`background: var(--vk-bg-featured)`（亮色 `#fdfbe4` Margin White / 暗色 `#21201a`），`border-radius: 0px`，左侧 `1px solid var(--vk-border-default)` 分栏线，内边距 `16px`；
+  - **正文 Surface**：`background: var(--vk-bg-featured)`（亮色 `#f4f4f4` 浅中性灰 / 暗色 `#202020`），`border-radius: 0px`，左侧 `1px solid var(--vk-border-default)` 分栏线，内边距 `16px`；
   - **主启动条**：`#000000` 黑底 + `#ffffff` 无衬线文字（`13px / 700`），左侧配一枚 `#ffc500` 信号黄极简工具图标（如 `OPEN WORKBENCH`）；
   - **清单区**：读取 `src/tools/registry.ts` 中已注册工具清单（`TOOL_REGISTRY`）与高频标准 JSON 配方，以 `1px solid var(--vk-border-default)` 横线分隔的紧凑条目列表呈现，支持点击直达全屏工具或当前文档关联预设。
 
@@ -261,7 +264,7 @@
   - 当文档通过 `src/core/content-tool-bridge.ts`（`getToolsForDoc`）解析出已关联的 `linked_tools`，或存在 `linked_recipes` 时，在卡片样片右下角或右上角叠加一枚 **`24px × 24px` 圆形角标**；
   - 样式：`border-radius: 9999px`、`background: #ffc500`（Signal Yellow）、内部居中 `13px` 纯黑 `#000000` 线框图标（工具/调色滑块图标），**无阴影、无外描边**。
 - **Editorial Illustration（原理示意图插画规范）**：
-  - 当理论或 SOP 卡片包含光学/色彩/曝光原理示意图时，统一采用**平面几何印刷插画风格**：纯黑 `#000000` 几何细线 + `#ffc500` 信号黄核心高亮填充 + `#64d5ff` 编辑蓝辅助点缀，底色透明直接透出纸面 `#fdfcf3` 或 `#fdfbe4`；严禁引入 3D 渲染、渐变发光或第四种彩色。
+  - 当理论或 SOP 卡片包含光学/色彩/曝光原理示意图时，统一采用**平面几何印刷插画风格**：纯黑 `#000000` 几何细线 + `#ffc500` 信号黄核心高亮填充 + `#64d5ff` 编辑蓝辅助点缀，底色透明直接透出纸面 `#ffffff` 或 `#f4f4f4`；严禁引入 3D 渲染、渐变发光或第四种彩色。
 
 ---
 
@@ -271,19 +274,19 @@
 
 ```text
 ┌──────────────────────────────────────────────────────────────────────────┐
-│ Sticky Utility Bar (#ffffff | 1px #d9d9d9 bottom | [STUDIO] #ffc500 btn) │
+│ Sticky Utility Bar (#f8f8f8 | 1px #e0e0e0 bottom | [STUDIO] #ffc500 btn) │
 ├──────────────────────────────────────────────────────────────────────────┤
-│                        MODAN VISUAL (40px Serif)                         │  ← #fdfcf3
+│                        MODAN VISUAL (40px Serif)                         │  ← #ffffff
 ├──────────────────────────────────────────────────────────────────────────┤
 │  THEORY | AESTHETICS | RECIPES | DIAGNOSIS | ENGINEERING | CASES | GEAR  │  ← 1px rules
 ├───────────────────────────┬──────────────────────┬───────────────────────┤
 │                           │  Secondary Card 01   │ [MODAN STUDIO] (#000) │
-│   Lead Article / Case     │  ──────────────────  │  Margin White #fdfbe4 │
+│   Lead Article / Case     │  ──────────────────  │  Featured Gray #f4f4f4│
 │   (28px Serif, Deck,      │  Secondary Card 02   │  ■ Launch Workbench   │
 │    Full-Bleed Frame)      │  ──────────────────  │  ──────────────────   │
 │                           │  Creator Spotlight   │  Tools & Recipes List │
 ├───────────────────────────┴──────────────────────┴───────────────────────┤
-│                    1px solid #d9d9d9 Section Divider                     │
+│                    1px solid #e0e0e0 Section Divider                     │
 ├──────────────────┬──────────────────┬──────────────────┬─────────────────┤
 │  Feature Col 01  │  Feature Col 02  │  Feature Col 03  │  Feature Col 04 │
 └──────────────────┴──────────────────┴──────────────────┴─────────────────┘
@@ -315,8 +318,8 @@
 
 1. **一色一钮（One Color, One Button）**：信号黄 `#ffc500` 是全站唯一的强彩色资产，极度克制地仅用于顶栏唯一主操作按钮、`MODAN STUDIO` 常驻工具栏标识、样片上的 `24px` 工具/配方关联圆形角标以及原理插画。
 2. **衬线统领编辑内容（Serif Owns Editorial）**：所有标题、正文、摘要、眉标与主导航均使用编辑衬线体，依靠大小字阶与正负字距（大标题 `-0.02em` / 正文 `+0.01em` / 眉标 `+0.06em`）构筑层次；无衬线体严格限定于 UI Chrome。
-3. **暖米新闻纸底色（Warm Newsprint Cream）**：页面默认主画布坚持 `#fdfcf3`，拒绝冷白 SaaS 风格；仅在照片校色、对比滑块与 WebGL 预览区切换至 0% 饱和度中性灰 `--vk-canvas-proof`。
-4. **零阴影，全栏线（Zero Shadows, Pure Hairlines）**：全站无任何投影，完全依靠 4 级表面色阶（`#fdfcf3 → #ffffff → #fdfbe4 → #e7e7e7`）与 `1px solid #d9d9d9` 印刷栏线建立清晰结构。
+3. **纯白与 0% 饱和度中性灰层级（Pure White & Achromatic Neutrals）**：页面主画布采用纯白 `#ffffff`，次级与侧栏采用 `#f8f8f8` / `#f4f4f4` / `#ebebeb`（暗色模式 `#121212` / `#1a1a1a` / `#202020` / `#262626`），全部表面严格保持 0% 饱和度零偏色；专业照片对比与 WebGL 校色区叠加 `--vk-canvas-proof`（`#808080` / `#777777`）。
+4. **零阴影，全栏线（Zero Shadows, Pure Hairlines）**：全站无任何投影，完全依靠 4 级中性灰表面色阶（`#ffffff → #f8f8f8 → #f4f4f4 → #ebebeb`）与 `1px solid #e0e0e0` 印刷栏线建立清晰结构。
 
 ### 7.2 Do（必须遵循）
 
@@ -333,7 +336,7 @@
 - **严禁矩形圆角大于 `8px`**：所有导航、按钮、主编辑卡与侧栏卡必须保持 `0px` 直角，仅指定图片容器上限 `8px`。
 - **严禁文章标题居中对齐**：头条与次级文章卡片标题必须严格左对齐。
 - **严禁在顶栏以外滥放信号黄主按钮**：避免稀释全站“一色一钮”的视觉焦点。
-- **严禁图标使用 `#000000` 和 `#ffc500` 之外的填充色**（暗色模式下主墨色对应 `#f2f0e6`）。
+- **严禁图标使用 `#000000` 和 `#ffc500` 之外的填充色**（暗色模式下主墨色对应 `#f2f2f2`）。
 - **严禁污染全局 `:root`、`html` 或 `body`**：不得向宿主应用泄漏任何 CSS 变量或基础重置样式。
 
 ---
@@ -345,20 +348,20 @@
 ```yaml
 brand: "Modan Visual"
 namespace: "visual-kit / .vk-root / --vk-*"
-metaphor: "Quality Broadsheet on Cream Paper"
-monochrome_rule: "Pure black ink + warm cream paper steps + 1px #d9d9d9 hairlines + ONE Signal Yellow (#ffc500)."
+metaphor: "Editorial Broadsheet on Pure White & Achromatic Neutrals"
+monochrome_rule: "Pure black ink + 0% saturation white/neutral gray surface steps + 1px #e0e0e0 hairlines + ONE Signal Yellow (#ffc500)."
 
 light_surfaces:
-  level_0_base:     "#fdfcf3" # Newsprint Cream (page canvas)
-  level_1_surface:  "#ffffff" # Broadsheet White (utility bar, elevated panels)
-  level_2_featured: "#fdfbe4" # Margin White (MODAN STUDIO sidebar, spotlight)
-  level_3_recessed: "#e7e7e7" # Pull Quote Gray (recessed panels, circular avatars)
-  proofing_canvas:  "#808080" # 0% saturation neutral gray for photo/WebGL proofing
+  level_0_base:     "#ffffff" # Pure White (page canvas, zero color cast)
+  level_1_surface:  "#f8f8f8" # Subtle Neutral Gray (utility bar, elevated panels)
+  level_2_featured: "#f4f4f4" # Light Neutral Gray (MODAN STUDIO sidebar, spotlight)
+  level_3_recessed: "#ebebeb" # Recessed Neutral Gray (recessed panels, circular avatars)
+  proofing_canvas:  "#808080" # 0% saturation 18% neutral gray for photo/WebGL proofing
 
 light_ink_and_rules:
   text_primary:     "#000000" # Folio Black
   border_strong:    "#211d1c" # Charcoal
-  border_default:   "#d9d9d9" # Rule Gray (all 1px dividers)
+  border_default:   "#e0e0e0" # Rule Gray (all 1px dividers)
   text_secondary:   "#6e6e6e" # Caption Gray (decks, metadata)
   text_muted:       "#b3b3b3" # Mute Gray (tertiary hints)
 
@@ -367,37 +370,41 @@ accents:
   desk_blue:        "#64d5ff" # Illustration-only accent (NEVER UI controls)
 
 dark_mode_core:
-  base: "#121212", surface: "#1a1a1a", featured: "#21201a", recessed: "#262626"
-  text_primary: "#f2f0e6", text_secondary: "#9e9e9e", text_muted: "#6e6e6e"
+  base: "#121212", surface: "#1a1a1a", featured: "#202020", recessed: "#262626"
+  text_primary: "#f2f2f2", text_secondary: "#9e9e9e", text_muted: "#6e6e6e"
   border_default: "#2e2e2e", signal_yellow: "#ffc500", proofing_canvas: "#777777"
 ```
 
 ### 8.2 Example Component Prompts（`Modan Visual` 组件提示词模板）
 
 #### Prompt 1：头条案例拆解卡（Lead Case Study Card）
+
 ```markdown
 依据 `./DESIGN.md` 为 Modan Visual 实现左栏头条案例拆解卡（LeadCaseCard），代码位于 `src/components/`：
-- 坐落在 `var(--vk-bg-base)`（`#fdfcf3`）上，无边框、无独立底色、无圆角（`0px`）、无阴影。
+- 坐落在 `var(--vk-bg-base)`（`#ffffff`）上，无边框、无独立底色、无圆角（`0px`）、无阴影。
 - 严格左对齐，元素间距 `8px`（`var(--vk-space-2)`）：顶部 `13px` 大写衬线眉标（`CASE STUDY · CINEMA`，字距 `0.06em`）→ `28px` 衬线 `400` 标题（行高 `1.20`，字距 `-0.56px`）→ `16px` 衬线 `400` 摘要（`var(--vk-text-secondary)`，行高 `1.38`）→ `13px` 元数据行（`var(--vk-text-muted)`，含文档 `id` 与阅读时长）。
 - 下方渲染满幅无遮罩拉片样片；若文章通过 `src/core/content-tool-bridge.ts` 命中了 `linked_tools` 或存在 `linked_recipes`，在样片右上角叠加 `24px` 直径 `#ffc500` 圆形黑标（无阴影）。
 ```
 
 #### Prompt 2：顶部粘性工具栏与唯一信号黄主按钮（Sticky Utility Bar & Signal CTA）
+
 ```markdown
 依据 `./DESIGN.md` 实现 `Modan Visual` 顶部粘性工具栏（UtilityBar）：
-- 背景 `var(--vk-bg-surface)`（亮色 `#ffffff` / 暗色 `#1a1a1a`），底边 `1px solid var(--vk-border-default)`，高度 `44px`（`mode="embedded"` 下 `40px`），零阴影。
+- 背景 `var(--vk-bg-surface)`（亮色 `#f8f8f8` / 暗色 `#1a1a1a`），底边 `1px solid var(--vk-border-default)`，高度 `44px`（`mode="embedded"` 下 `40px`），零阴影。
 - 全栏使用 UI 无衬线体 `var(--vk-font-sans)` `13px / 700`（`+0.01em`）。左侧放 `ARCHIVE / RECIPES / TOOLS` 纯文本链；右侧放搜索入口、`EN / 中` 切换、亮暗切换与全站唯一的信号黄直角主按钮（`background: var(--vk-accent-signal)`、`color: #000000`、`border-radius: 0px`、`padding: 8px 16px`、文案 `STUDIO`）。
 ```
 
 #### Prompt 3：右侧 `MODAN STUDIO` 常驻工具与配方侧栏卡（Persistent Workbench Sidebar）
+
 ```markdown
 依据 `./DESIGN.md` 实现右侧常驻工作台侧栏卡（StudioSidebarCard）：
 - 容器 `border-radius: 0px`、`box-shadow: none`，左侧 `1px solid var(--vk-border-default)` 分栏线。
 - 顶部为 `#000000` 纯黑实底条，内嵌 `#ffffff` 反白追踪大写衬线标题 `MODAN STUDIO`（`13px / 700 / 0.08em`）。
-- 正文区使用 `var(--vk-bg-featured)`（亮色 `#fdfbe4` / 暗色 `#21201a`），内边距 `16px`；顶部提供一条 `#000000` 黑底 `#ffffff` 无衬线字（配 `#ffc500` 信号黄图标）的 `LAUNCH WORKBENCH` 启动条；下方读取 `src/tools/registry.ts` 的 `TOOL_REGISTRY` 与高频标准 JSON 配方，以 `1px solid var(--vk-border-default)` 横线分隔的紧凑列表展示。
+- 正文区使用 `var(--vk-bg-featured)`（亮色 `#f4f4f4` / 暗色 `#202020`），内边距 `16px`；顶部提供一条 `#000000` 黑底 `#ffffff` 无衬线字（配 `#ffc500` 信号黄图标）的 `LAUNCH WORKBENCH` 启动条；下方读取 `src/tools/registry.ts` 的 `TOOL_REGISTRY` 与高频标准 JSON 配方，以 `1px solid var(--vk-border-default)` 横线分隔的紧凑列表展示。
 ```
 
 #### Prompt 4：中栏排障 SOP 次级卡片（Secondary SOP Card）
+
 ```markdown
 依据 `./DESIGN.md` 实现 3 列编辑网格中栏的 SOP 次级卡片（SecondarySopCard）：
 - 无底色、无外框、无阴影、`0px` 圆角；相邻卡片之间仅使用 `1px solid var(--vk-border-default)` 水平栏线分隔。
@@ -405,9 +412,10 @@ dark_mode_core:
 ```
 
 #### Prompt 5：光学/色彩原理印刷插画块（Editorial Theory Illustration）
+
 ```markdown
 依据 `./DESIGN.md` 为 `01-theory-foundation` 文档卡片生成扁平几何印刷风格 SVG 原理插画（如曝光三角、色温轴或景深锥体）：
-- 画布背景透明（直接透出 `#fdfcf3` 或 `#fdfbe4` 纸面），仅允许使用三种颜色：`#000000` 几何细线（`stroke-width: 1.5`）、`#ffc500` 信号黄核心高亮填充、`#64d5ff` 编辑蓝辅助标注填充。
+- 画布背景透明（直接透出 `#ffffff` 或 `#f4f4f4` 表面），仅允许使用三种颜色：`#000000` 几何细线（`stroke-width: 1.5`）、`#ffc500` 信号黄核心高亮填充、`#64d5ff` 编辑蓝辅助标注填充。
 - 禁止渐变、阴影、光晕与任何其他色相；文字标注使用衬线体或等宽数字。
 ```
 
@@ -419,35 +427,26 @@ dark_mode_core:
 /* src/styles/tokens.css */
 .vk-root,
 .vk-root[data-vk-theme="light"] {
-  /* Raw Palette Primitives */
-  --vk-newsprint-cream: #fdfcf3;
-  --vk-broadsheet-white: #ffffff;
-  --vk-margin-white: #fdfbe4;
-  --vk-pull-quote-gray: #e7e7e7;
-  --vk-folio-black: #000000;
-  --vk-charcoal: #211d1c;
-  --vk-rule-gray: #d9d9d9;
-  --vk-caption-gray: #6e6e6e;
-  --vk-mute-gray: #b3b3b3;
-  --vk-signal-yellow: #ffc500;
-  --vk-desk-blue: #64d5ff;
-
-  /* Semantic Surfaces (4-Level Zero-Shadow Hierarchy) */
-  --vk-bg-base: var(--vk-newsprint-cream);
-  --vk-bg-surface: var(--vk-broadsheet-white);
-  --vk-bg-featured: var(--vk-margin-white);
-  --vk-bg-recessed: var(--vk-pull-quote-gray);
-  --vk-bg-inverse: var(--vk-folio-black);
+  /* 4-Level Zero-Shadow Achromatic Surfaces (0% Saturation, R=G=B) */
+  --vk-bg-base: #ffffff;
+  --vk-bg-surface: #f8f8f8;
+  --vk-bg-featured: #f4f4f4;
+  --vk-bg-recessed: #ebebeb;
+  --vk-bg-inverse: #000000;
+  --vk-code-bg: #f4f4f4;
+  --vk-scrim: rgba(0, 0, 0, 0.42);
 
   /* Semantic Ink & Rules */
-  --vk-text-primary: var(--vk-folio-black);
-  --vk-text-secondary: var(--vk-caption-gray);
-  --vk-text-muted: var(--vk-mute-gray);
-  --vk-text-inverse: var(--vk-broadsheet-white);
-  --vk-border-default: var(--vk-rule-gray);
-  --vk-border-strong: var(--vk-charcoal);
+  --vk-text-primary: #000000;
+  --vk-text-secondary: #6e6e6e;
+  --vk-text-muted: #b3b3b3;
+  --vk-text-inverse: #ffffff;
+  --vk-border-default: #e0e0e0;
+  --vk-border-strong: #211d1c;
 
   /* Scarcity Accents & Proofing Canvas */
+  --vk-signal-yellow: #ffc500;
+  --vk-desk-blue: #64d5ff;
   --vk-accent-signal: var(--vk-signal-yellow);
   --vk-accent-signal-hover: #eab500;
   --vk-accent-signal-ink: #000000;
@@ -519,15 +518,15 @@ dark_mode_core:
   color-scheme: light;
 }
 
-/* Dark Mode Override (0% Saturation Neutral Base for Grading & Dark Hosts) */
+/* Dark Mode Override (0% Saturation Achromatic Neutral Base) */
 .vk-root[data-vk-theme="dark"] {
   --vk-bg-base: #121212;
   --vk-bg-surface: #1a1a1a;
-  --vk-bg-featured: #21201a;
+  --vk-bg-featured: #202020;
   --vk-bg-recessed: #262626;
   --vk-bg-inverse: #000000;
 
-  --vk-text-primary: #f2f0e6;
+  --vk-text-primary: #f2f2f2;
   --vk-text-secondary: #9e9e9e;
   --vk-text-muted: #6e6e6e;
   --vk-text-inverse: #ffffff;

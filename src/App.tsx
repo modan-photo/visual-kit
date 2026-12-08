@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Check } from "lucide-react";
 import { RecipeModal } from "./components/RecipeModal";
 import { TopNav } from "./components/TopNav";
-import { BRAND_CONFIG } from "./config/modules";
+import { BRAND_CONFIG, type Locale } from "./config/modules";
 import { resolveContentUrl, resolveIndexUrl } from "./lib/paths";
 import { useVisualKitRouter } from "./lib/router";
 import { KnowledgeBasePage } from "./pages/KnowledgeBasePage";
@@ -13,6 +13,7 @@ import type { ContentDocItem, ContentIndex } from "./types/content";
 import type { VisualKitProps, VisualKitTheme } from "./types/contract";
 
 const THEME_STORAGE_KEY = "visual-kit-theme";
+const LOCALE_STORAGE_KEY = "visual-kit-locale";
 
 function getInitialTheme(
   mode: "standalone" | "embedded",
@@ -34,6 +35,20 @@ function getInitialTheme(
   return "light";
 }
 
+function getInitialLocale(mode: "standalone" | "embedded"): Locale {
+  if (mode === "standalone" && typeof window !== "undefined") {
+    try {
+      const saved = window.localStorage.getItem(LOCALE_STORAGE_KEY);
+      if (saved === "zh" || saved === "en") {
+        return saved;
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }
+  return "zh";
+}
+
 export function App({
   mode = "standalone",
   theme: propTheme,
@@ -46,6 +61,9 @@ export function App({
     getInitialTheme(mode, propTheme),
   );
   const resolvedTheme: VisualKitTheme = propTheme ?? internalTheme;
+
+  const [locale, setLocale] = useState<Locale>(() => getInitialLocale(mode));
+  const [searchFocusTick, setSearchFocusTick] = useState(0);
 
   const { route, navigate } = useVisualKitRouter(mode, activeTopic);
 
@@ -67,14 +85,12 @@ export function App({
   );
   const toastTimerRef = useRef<number | null>(null);
 
-  // Sync theme if controlled prop changes
   useEffect(() => {
     if (propTheme === "light" || propTheme === "dark") {
       setInternalTheme(propTheme);
     }
   }, [propTheme]);
 
-  // Load static content-index.json
   useEffect(() => {
     const controller = new AbortController();
     setIndexLoading(true);
@@ -136,6 +152,25 @@ export function App({
     }
   }, [mode, resolvedTheme]);
 
+  const handleToggleLocale = useCallback(() => {
+    setLocale((prev) => {
+      const next: Locale = prev === "zh" ? "en" : "zh";
+      if (mode === "standalone" && typeof window !== "undefined") {
+        try {
+          window.localStorage.setItem(LOCALE_STORAGE_KEY, next);
+        } catch {
+          // Ignore storage errors
+        }
+      }
+      return next;
+    });
+  }, [mode]);
+
+  const handleOpenSearch = useCallback(() => {
+    navigate({ tab: "kb" });
+    setSearchFocusTick((prev) => prev + 1);
+  }, [navigate]);
+
   const handleSelectTopic = useCallback(
     (doc: ContentDocItem) => {
       navigate({ tab: "kb", moduleKey: doc.module, topicId: doc.id });
@@ -155,14 +190,18 @@ export function App({
     (preset: Record<string, unknown>) => {
       onApplyPreset?.(preset);
       const meta = preset.meta as { id?: string; name?: string } | undefined;
-      const name = meta?.name || meta?.id || "预设配方";
+      const name = meta?.name || meta?.id || "Preset";
       showToast(
         onApplyPreset
-          ? `已应用预设「${name}」并回传宿主`
-          : `已触发预设「${name}」应用回调（独立预览模式）`,
+          ? locale === "en"
+            ? `Applied preset "${name}" to host`
+            : `已应用预设「${name}」并回传宿主`
+          : locale === "en"
+            ? `Triggered preset "${name}" callback (standalone preview)`
+            : `已触发预设「${name}」应用回调（独立预览模式）`,
       );
     },
-    [onApplyPreset, showToast],
+    [locale, onApplyPreset, showToast],
   );
 
   const handleOpenRecipe = useCallback(
@@ -196,7 +235,11 @@ export function App({
           preset = (await res.json()) as Record<string, unknown>;
           recipeCacheRef.current.set(cacheKey, preset);
         } catch {
-          showToast(`无法加载配方：${recipeRef}`);
+          showToast(
+            locale === "en"
+              ? `Failed to load recipe: ${recipeRef}`
+              : `无法加载配方：${recipeRef}`,
+          );
           return;
         }
       }
@@ -209,10 +252,9 @@ export function App({
       setModalPreset(preset);
       setModalPresetLabel(matched?.preset_id ?? recipeRef);
     },
-    [assetBaseUrl, handleApplyPreset, index, onApplyPreset, showToast],
+    [assetBaseUrl, handleApplyPreset, index, locale, onApplyPreset, showToast],
   );
 
-  // Sync document.title in standalone mode only (never mutate host title in embedded mode)
   useEffect(() => {
     if (mode !== "standalone" || typeof document === "undefined") {
       return;
@@ -225,7 +267,8 @@ export function App({
     }
 
     if (route.tab === "tools") {
-      document.title = `工具箱 — ${brand}`;
+      document.title =
+        locale === "en" ? `Studio — ${brand}` : `工具箱 — ${brand}`;
       return;
     }
 
@@ -237,7 +280,9 @@ export function App({
         : undefined;
       document.title = matchedRecipe
         ? `${matchedRecipe.name} — ${brand}`
-        : `参数配方库 — ${brand}`;
+        : locale === "en"
+          ? `Recipes — ${brand}`
+          : `参数配方库 — ${brand}`;
       return;
     }
 
@@ -256,9 +301,19 @@ export function App({
         : undefined;
       document.title = matchedMod
         ? `${matchedMod.title} — ${brand}`
-        : `知识库 — ${brand}`;
+        : locale === "en"
+          ? `Archive — ${brand}`
+          : `知识库 — ${brand}`;
     }
-  }, [index, mode, route.moduleKey, route.recipeId, route.tab, route.topicId]);
+  }, [
+    index,
+    locale,
+    mode,
+    route.moduleKey,
+    route.recipeId,
+    route.tab,
+    route.topicId,
+  ]);
 
   const activeNavModuleKey = useMemo(() => {
     if (route.tab === "recipes") {
@@ -282,68 +337,81 @@ export function App({
     return undefined;
   }, [index, mode, route.moduleKey, route.tab, route.topicId]);
 
+  const isEn = locale === "en";
+
   return (
     <div
       className="vk-root flex flex-col"
       data-vk-theme={resolvedTheme}
       data-vk-mode={mode}
     >
-      {/* Unified Flat Serif Navbar (shared by standalone & embedded modes) */}
+      {/* 3-Tier Broadsheet Header (Collapses to Compact Utility Bar in Embedded Mode) */}
       <TopNav
         mode={mode}
+        locale={locale}
         activeTab={route.tab}
         activeModuleKey={activeNavModuleKey}
         theme={resolvedTheme}
         showThemeToggle={mode === "standalone" || !propTheme}
+        totalDocs={index?.totalDocs ?? 0}
+        totalRecipes={index?.totalRecipes ?? 0}
+        onToggleLocale={handleToggleLocale}
         onToggleTheme={handleToggleTheme}
+        onOpenSearch={handleOpenSearch}
         onNavigate={navigate}
       />
 
       {/* Main Content */}
       <main className="flex-1">
         {indexLoading && (
-          <div
-            className="mx-auto max-w-[1200px] text-center"
-            style={{
-              paddingInline: "var(--vk-container-px)",
-              paddingBlock: "var(--vk-space-xl)",
-            }}
-          >
-            <span className="vk-meta-label">
-              正在加载 {BRAND_CONFIG.label} 静态内容索引…
+          <div className="vk-container py-16 text-center">
+            <span className="vk-eyebrow">
+              {isEn
+                ? `LOADING ${BRAND_CONFIG.masthead} ARCHIVE INDEX…`
+                : `正在加载 ${BRAND_CONFIG.label} 静态内容索引…`}
             </span>
           </div>
         )}
 
         {!indexLoading && indexError && (
-          <div
-            className="mx-auto max-w-xl text-center"
-            style={{
-              paddingInline: "var(--vk-container-px)",
-              paddingBlock: "var(--vk-space-xl)",
-            }}
-          >
+          <div className="vk-container max-w-xl py-16">
             <div
-              className="border p-8"
+              className="border p-6"
               style={{
                 backgroundColor: "var(--vk-bg-surface)",
-                borderColor: "var(--vk-border-default)",
+                borderColor: "var(--vk-border-strong)",
               }}
             >
-              <AlertTriangle
-                size={20}
-                strokeWidth={1.35}
-                className="mx-auto"
-                style={{ color: "var(--vk-status-danger)" }}
-                aria-hidden="true"
-              />
-              <h2 className="vk-section-title mt-4">静态索引加载失败</h2>
-              <p className="vk-meta-label mt-3 font-mono">{indexError}</p>
-              <p className="vk-body-text mt-3">
-                请确认已执行{" "}
-                <code className="font-mono">npm run build:content</code>{" "}
-                或宿主已正确配置 <code className="font-mono">assetBaseUrl</code>
-                。
+              <div className="flex items-center gap-2">
+                <AlertTriangle
+                  size={16}
+                  strokeWidth={1.5}
+                  style={{ color: "var(--vk-status-danger)" }}
+                  aria-hidden="true"
+                />
+                <span className="vk-eyebrow">
+                  {isEn ? "INDEX ERROR" : "索引加载异常"}
+                </span>
+              </div>
+              <h2 className="vk-title-md mt-3">
+                {isEn ? "Failed to load static index" : "静态索引加载失败"}
+              </h2>
+              <p className="vk-meta mt-2 font-mono">{indexError}</p>
+              <p className="vk-deck mt-3">
+                {isEn ? (
+                  <>
+                    Ensure <code className="vk-inline-code">npm run build:content</code>{" "}
+                    has been executed or <code className="vk-inline-code">assetBaseUrl</code>{" "}
+                    is properly configured.
+                  </>
+                ) : (
+                  <>
+                    请确认已执行{" "}
+                    <code className="vk-inline-code">npm run build:content</code>{" "}
+                    或宿主已正确配置{" "}
+                    <code className="vk-inline-code">assetBaseUrl</code>。
+                  </>
+                )}
               </p>
             </div>
           </div>
@@ -352,7 +420,13 @@ export function App({
         {!indexLoading && !indexError && index && (
           <>
             {route.tab === "overview" && mode === "standalone" && (
-              <OverviewPage index={index} onNavigate={navigate} />
+              <OverviewPage
+                index={index}
+                locale={locale}
+                assetBaseUrl={assetBaseUrl}
+                onNavigate={navigate}
+                onOpenRecipe={handleOpenRecipe}
+              />
             )}
 
             {(route.tab === "kb" ||
@@ -360,13 +434,16 @@ export function App({
               <KnowledgeBasePage
                 index={index}
                 mode={mode}
+                locale={locale}
                 assetBaseUrl={assetBaseUrl}
                 selectedModuleKey={route.moduleKey}
                 selectedTopicId={route.topicId}
+                searchFocusTick={searchFocusTick}
                 hasHostApplyHandler={Boolean(onApplyPreset)}
                 onSelectTopic={handleSelectTopic}
                 onSelectModule={handleSelectModule}
                 onOpenRecipe={handleOpenRecipe}
+                onOpenTools={() => navigate({ tab: "tools" })}
               />
             )}
 
@@ -374,6 +451,7 @@ export function App({
               <RecipesPage
                 index={index}
                 mode={mode}
+                locale={locale}
                 assetBaseUrl={assetBaseUrl}
                 selectedRecipeId={route.recipeId}
                 onSelectRecipe={(recipeId) =>
@@ -387,41 +465,49 @@ export function App({
             )}
 
             {route.tab === "tools" && (
-              <ToolsPage mode={mode} onNavigate={navigate} />
+              <ToolsPage
+                mode={mode}
+                locale={locale}
+                onNavigate={navigate}
+              />
             )}
           </>
         )}
       </main>
 
-      {/* Standalone Footer (Surface Contrast, Hairline Top Border) */}
+      {/* Broadsheet Colophon Footer (Standalone Mode) */}
       {mode === "standalone" && (
         <footer
-          className="border-t"
+          className="border-t py-6"
           style={{
             borderColor: "var(--vk-border-default)",
             backgroundColor: "var(--vk-bg-surface)",
-            paddingBlock: "var(--vk-space-m)",
           }}
         >
-          <div
-            className="mx-auto flex max-w-[1200px] flex-wrap items-center justify-between gap-3"
-            style={{ paddingInline: "var(--vk-container-px)" }}
-          >
-            <span
-              className="vk-meta-label"
-              style={{
-                fontFamily: "var(--vk-font-serif)",
-                fontSize: "14px",
-                letterSpacing: "0.04em",
-                color: "var(--vk-text-secondary)",
-              }}
-            >
-              © {BRAND_CONFIG.label}
-            </span>
-            <span className="vk-meta-label">
+          <div className="vk-container flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-3">
+              <span
+                className="text-[14px] font-bold tracking-[-0.02em] uppercase"
+                style={{
+                  fontFamily: "var(--vk-font-serif)",
+                  color: "var(--vk-text-primary)",
+                }}
+              >
+                {BRAND_CONFIG.masthead}
+              </span>
+              <span aria-hidden="true" className="vk-pipe-sep">
+                |
+              </span>
+              <span className="vk-meta">
+                {isEn ? BRAND_CONFIG.taglineEn : BRAND_CONFIG.taglineZh}
+              </span>
+            </div>
+            <span className="vk-meta font-mono">
               {index
-                ? `已索引 ${index.totalDocs} 篇文档 · ${index.totalRecipes} 组标准配方`
-                : "0% 饱和度纯中性灰防偏色界面"}
+                ? isEn
+                  ? `${index.totalDocs} NOTES · ${index.totalRecipes} RECIPES · PROOFING 18% GRAY`
+                  : `已索引 ${index.totalDocs} 篇文档 · ${index.totalRecipes} 组配方 · 18% 灰防偏色校色`
+                : "EDITORIAL BROADSHEET · 0% SATURATION NEUTRALS"}
             </span>
           </div>
         </footer>
@@ -431,31 +517,32 @@ export function App({
       <RecipeModal
         preset={modalPreset}
         presetLabel={modalPresetLabel}
+        locale={locale}
         onClose={() => setModalPreset(null)}
         onApplyPreset={handleApplyPreset}
       />
 
-      {/* Flat Level-0 Toast Notification (Zero Shadow, Zero Radius) */}
+      {/* Sharp Zero-Shadow Status Notice */}
       {toastMessage && (
         <div
           role="status"
           aria-live="polite"
           className="fixed right-4 bottom-4 z-50 flex items-center gap-2.5 border px-4 py-3"
           style={{
-            backgroundColor: "var(--vk-bg-elevated)",
-            borderColor: "var(--vk-border-default)",
+            backgroundColor: "var(--vk-bg-surface)",
+            borderColor: "var(--vk-border-strong)",
             borderRadius: "var(--vk-radius-none)",
           }}
         >
           <Check
             size={14}
-            strokeWidth={1.5}
+            strokeWidth={1.75}
             className="shrink-0"
             style={{ color: "var(--vk-status-success)" }}
             aria-hidden="true"
           />
           <span
-            className="vk-meta-label"
+            className="vk-ui-label"
             style={{ color: "var(--vk-text-primary)" }}
           >
             {toastMessage}

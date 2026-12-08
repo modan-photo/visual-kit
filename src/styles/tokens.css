@@ -1,162 +1,139 @@
 /* ==========================================================================
    Modan Visual Design Tokens (visual-kit .vk-root namespace)
-   Gallery-like Tranquility / ARTS&SCIENCE Alignment
-   Strictly scoped under .vk-root to prevent polluting global :root or body
+   Editorial Broadsheet on Pure White & Achromatic Neutrals — ./DESIGN.md
+   Scoped exclusively under .vk-root to prevent polluting global :root or body
    in micro-frontend host environments.
-   All neutral grays strictly maintain 0% saturation (R=G=B) to prevent color
-   cast during photography and color-grading inspection.
-   Zero shadows globally (Level 0 flat elevation). Max font-weight: 500.
+   Zero shadows globally. 0% saturation neutral surfaces prevent color cast.
    ========================================================================== */
 
 .vk-root,
 .vk-root[data-vk-theme="light"] {
-  /* Brand Cyan-Teal Scale (Preserved 100%) */
-  --vk-brand-50: #f1fafa;
-  --vk-brand-100: #dbf2f2;
-  --vk-brand-200: #bbe5e6;
-  --vk-brand-300: #85ced1;
-  --vk-brand-400: #56b4ba;
-  --vk-brand-500: #3b989f;
-  --vk-brand-600: #337d87;
-  --vk-brand-700: #2f666f;
-  --vk-brand-800: #2e555c;
-  --vk-brand-900: #2a484f;
-  --vk-brand-950: #172f35;
-
-  /* Light Theme (Default) - 0% Saturation Neutral Grays (R=G=B) */
+  /* 4-Level Zero-Shadow Achromatic Paper Surfaces (0% Saturation, R=G=B) */
   --vk-bg-base: #ffffff;
   --vk-bg-surface: #f8f8f8;
-  --vk-bg-elevated: #ffffff;
-  --vk-bg: var(--vk-bg-base);
-  --vk-surface: var(--vk-bg-surface);
-  --vk-elevated: var(--vk-bg-elevated);
-  --vk-header-bg: #ffffff;
-  --vk-code-bg: #f8f8f8;
-  --vk-scrim: rgba(17, 17, 17, 0.32);
+  --vk-bg-featured: #f4f4f4;
+  --vk-bg-recessed: #ebebeb;
+  --vk-bg-inverse: #000000;
+  --vk-code-bg: #f4f4f4;
+  --vk-scrim: rgba(0, 0, 0, 0.42);
 
-  --vk-text-primary: #171717;
-  --vk-text-secondary: #525252;
-  --vk-text-muted: #737373;
-  --vk-text: var(--vk-text-primary);
-  --vk-text-subtle: var(--vk-text-muted);
+  /* Ink & Hairline Rules */
+  --vk-text-primary: #000000;
+  --vk-text-secondary: #6e6e6e;
+  --vk-text-muted: #b3b3b3;
+  --vk-text-inverse: #ffffff;
+  --vk-border-default: #e0e0e0;
+  --vk-border-strong: #211d1c;
 
-  --vk-border-default: #e5e5e5;
-  --vk-border-strong: #d4d4d4;
-  --vk-border: var(--vk-border-default);
-
-  /* Semantic Interactive Tokens (Restrained Cyan-Teal Accents) */
-  --vk-primary: var(--vk-brand-600);
-  --vk-primary-hover: var(--vk-brand-700);
-  --vk-primary-subtle: var(--vk-brand-50);
-  --vk-primary-soft: var(--vk-brand-50);
-  --vk-primary-border: var(--vk-brand-200);
-  --vk-primary-text: var(--vk-brand-600);
-
-  /* Color-Proofing Neutral Gray Reference Canvas */
+  /* Scarcity Accents & Proofing Canvas */
+  --vk-signal-yellow: #ffc500;
+  --vk-desk-blue: #64d5ff;
+  --vk-accent-signal: var(--vk-signal-yellow);
+  --vk-accent-signal-hover: #eab500;
+  --vk-accent-signal-ink: #000000;
+  --vk-accent-illustration: var(--vk-desk-blue);
   --vk-canvas-proof: #808080;
 
-  /* Low-Noise Functional Status Colors */
-  --vk-status-success: #2e7d5b;
-  --vk-status-warning: #b87314;
-  --vk-status-danger: #c43e3e;
+  /* Low-Noise Print Functional Status Colors */
+  --vk-status-success: #1e6b48;
+  --vk-status-warning: #9a6008;
+  --vk-status-danger: #b82e2e;
 
-  /* Typography Stacks (ARTS&SCIENCE Gallery System) */
+  /* Strict Font Separation (Editorial Serif vs. UI Chrome Sans vs. Mono) */
   --vk-font-serif:
-    "EB Garamond", Georgia, "Songti SC", "Noto Serif SC", serif;
+    "Plantin", "Source Serif 4", "Source Serif Pro", "Spectral",
+    "Playfair Display", "Songti SC", "Noto Serif SC", Georgia, serif;
   --vk-font-sans:
-    "Nunito Sans", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", serif;
+    "Helvetica Neue", "Inter", Helvetica, Arial, "PingFang SC",
+    "Noto Sans SC", sans-serif;
   --vk-font-mono: "JetBrains Mono", ui-monospace, monospace;
 
-  /* Typography Weights (Strict Cap at 500) */
-  --vk-weight-regular: 400;
-  --vk-weight-medium: 500;
+  /* Type Scale (DESIGN.md Section 3.2) */
+  --vk-text-caption: 13px;
+  --vk-text-body: 16px;
+  --vk-text-subheading: 18px;
+  --vk-text-heading-sm: 20px;
+  --vk-text-heading: 24px;
+  --vk-text-heading-lg: 28px;
+  --vk-text-heading-xl: 32px;
+  --vk-text-display: 40px;
 
-  /* Two-Tier Line Heights (+ Section Title 1.5) */
-  --vk-lh-tight: 1.3;
-  --vk-lh-section: 1.5;
-  --vk-lh-body: 1.8;
+  /* Line Heights & Tracking */
+  --vk-leading-display: 1;
+  --vk-leading-heading-xl: 1.15;
+  --vk-leading-heading: 1.2;
+  --vk-leading-heading-sm: 1.25;
+  --vk-leading-subheading: 1.3;
+  --vk-leading-body: 1.38;
+  --vk-leading-prose: 1.65;
+  --vk-leading-caption: 1.2;
 
-  /* Three-Tier Positive Letter Spacing */
-  --vk-ls-heading: 0.03em;
-  --vk-ls-brand: 0.05em;
-  --vk-ls-section: 0.063em;
-  --vk-ls-pill: 0.042em;
-  --vk-ls-body: 0.05em;
-  --vk-ls-label: 0.15em;
+  --vk-tracking-display: -0.02em;
+  --vk-tracking-body: 0.01em;
+  --vk-tracking-caption: 0.06em;
+  --vk-tracking-nav: 0.075em;
 
-  /* Desktop Type Sizes */
-  --vk-size-hero: 26px;
-  --vk-size-section: 21px;
-  --vk-size-brand: 18px;
-  --vk-size-nav: 17px;
-  --vk-size-sub: 15px;
-  --vk-size-label: 14px;
-  --vk-size-item: 15px;
-  --vk-size-body: 14px;
-  --vk-size-meta: 13px;
-  --vk-size-pill: 14px;
+  /* 4px Compact Spacing Scale */
+  --vk-space-1: 4px;
+  --vk-space-2: 8px;
+  --vk-space-3: 12px;
+  --vk-space-4: 16px;
+  --vk-space-5: 20px;
+  --vk-space-6: 24px;
+  --vk-space-8: 32px;
+  --vk-space-10: 40px;
+  --vk-space-20: 80px;
+  --vk-space-54: 216px;
 
-  /* Flat Level-0 Elevation & Minimal Radii */
+  /* Layout & Shape Constants */
+  --vk-page-max-width: 1200px;
+  --vk-section-gap: var(--vk-space-20);
+  --vk-card-padding: var(--vk-space-4);
+  --vk-element-gap: var(--vk-space-2);
+  --vk-grid-gutter: var(--vk-space-4);
+  --vk-container-px: var(--vk-space-6);
+  --vk-utility-bar-h: 44px;
+
   --vk-radius-none: 0px;
-  --vk-radius-pill: 60px;
-
-  /* Standalone Spacing Scale (Gallery Rhythm) */
-  --vk-space-xs: 8px;
-  --vk-space-s: 16px;
-  --vk-space-m: 24px;
-  --vk-space-l: 40px;
-  --vk-space-xl: 80px;
-  --vk-container-px: 24px;
-  --vk-pane-gap: 40px;
-  --vk-header-h: 64px;
+  --vk-radius-card: 8px;
+  --vk-radius-full: 9999px;
+  --vk-shadow-none: none;
 
   color-scheme: light;
   background-color: var(--vk-bg-base);
   color: var(--vk-text-primary);
-  font-family: var(--vk-font-sans);
-  font-weight: var(--vk-weight-regular);
-  font-size: var(--vk-size-body);
-  line-height: var(--vk-lh-body);
-  letter-spacing: var(--vk-ls-body);
-  font-feature-settings: normal;
+  font-family: var(--vk-font-serif);
+  font-weight: 400;
+  font-size: var(--vk-text-body);
+  line-height: var(--vk-leading-body);
+  letter-spacing: var(--vk-tracking-body);
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
+/* Dark Mode Override (0% Saturation Achromatic Neutral Base) */
 .vk-root[data-vk-theme="dark"] {
-  /* Dark Theme - 0% Saturation Neutral Grays (R=G=B) */
-  --vk-bg-base: #111111;
-  --vk-bg-surface: #171717;
-  --vk-bg-elevated: #1e1e1e;
-  --vk-bg: var(--vk-bg-base);
-  --vk-surface: var(--vk-bg-surface);
-  --vk-elevated: var(--vk-bg-elevated);
-  --vk-header-bg: #111111;
-  --vk-code-bg: #171717;
-  --vk-scrim: rgba(0, 0, 0, 0.64);
+  --vk-bg-base: #121212;
+  --vk-bg-surface: #1a1a1a;
+  --vk-bg-featured: #202020;
+  --vk-bg-recessed: #262626;
+  --vk-bg-inverse: #000000;
+  --vk-code-bg: #1a1a1a;
+  --vk-scrim: rgba(0, 0, 0, 0.72);
 
-  --vk-text-primary: #ededed;
-  --vk-text-secondary: #a3a3a3;
-  --vk-text-muted: #737373;
-  --vk-text: var(--vk-text-primary);
-  --vk-text-subtle: var(--vk-text-muted);
+  --vk-text-primary: #f2f2f2;
+  --vk-text-secondary: #9e9e9e;
+  --vk-text-muted: #6e6e6e;
+  --vk-text-inverse: #ffffff;
+  --vk-border-default: #2e2e2e;
+  --vk-border-strong: #4a4a4a;
 
-  --vk-border-default: #262626;
-  --vk-border-strong: #3a3a3a;
-  --vk-border: var(--vk-border-default);
-
-  /* Semantic Interactive Tokens */
-  --vk-primary: var(--vk-brand-400);
-  --vk-primary-hover: var(--vk-brand-300);
-  --vk-primary-subtle: var(--vk-brand-950);
-  --vk-primary-soft: var(--vk-brand-950);
-  --vk-primary-border: var(--vk-brand-800);
-  --vk-primary-text: var(--vk-brand-400);
-
-  /* Color-Proofing Neutral Gray Reference Canvas */
+  --vk-accent-signal: #ffc500;
+  --vk-accent-signal-hover: #ffd133;
+  --vk-accent-signal-ink: #000000;
+  --vk-accent-illustration: #64d5ff;
   --vk-canvas-proof: #777777;
 
-  /* Low-Noise Functional Status Colors */
   --vk-status-success: #4fb384;
   --vk-status-warning: #e0a243;
   --vk-status-danger: #e66a6a;
@@ -165,41 +142,38 @@
 }
 
 .vk-root[data-vk-mode="standalone"] {
-  --vk-space-xs: 8px;
-  --vk-space-s: 16px;
-  --vk-space-m: 24px;
-  --vk-space-l: 40px;
-  --vk-space-xl: 80px;
-  --vk-container-px: 24px;
-  --vk-pane-gap: 40px;
-  --vk-header-h: 64px;
+  --vk-page-max-width: 1200px;
+  --vk-section-gap: var(--vk-space-20);
+  --vk-card-padding: var(--vk-space-4);
+  --vk-element-gap: var(--vk-space-2);
+  --vk-grid-gutter: var(--vk-space-4);
+  --vk-container-px: var(--vk-space-6);
+  --vk-utility-bar-h: 44px;
 }
 
+/* Embedded Micro-Frontend Mode Override (Host Sidebars 320px-480px) */
 .vk-root[data-vk-mode="embedded"] {
-  --vk-space-xs: 6px;
-  --vk-space-s: 12px;
-  --vk-space-m: 16px;
-  --vk-space-l: 24px;
-  --vk-space-xl: 40px;
-  --vk-container-px: 16px;
-  --vk-pane-gap: 20px;
-  --vk-header-h: 48px;
-  --vk-size-hero: 20px;
-  --vk-size-section: 17px;
-  --vk-size-brand: 17px;
-  --vk-size-nav: 15px;
+  --vk-page-max-width: 100%;
+  --vk-section-gap: var(--vk-space-8);
+  --vk-card-padding: var(--vk-space-3);
+  --vk-element-gap: 6px;
+  --vk-grid-gutter: var(--vk-space-3);
+  --vk-container-px: var(--vk-space-4);
+  --vk-utility-bar-h: 40px;
+
+  --vk-text-heading-lg: 22px;
+  --vk-text-heading-xl: 24px;
+  --vk-text-display: 26px;
 }
 
-/* Mobile Responsive Scale (<= 767px: Serif headings scaled to 70-80%) */
+/* Mobile Responsive Scale (<= 767px) */
 @media (max-width: 767px) {
   .vk-root {
-    --vk-size-hero: 20px;
-    --vk-size-section: 17px;
-    --vk-size-brand: 17px;
-    --vk-size-nav: 15px;
-    --vk-container-px: 16px;
-    --vk-space-l: 32px;
-    --vk-space-xl: 48px;
-    --vk-pane-gap: 24px;
+    --vk-text-display: 28px;
+    --vk-text-heading-xl: 26px;
+    --vk-text-heading-lg: 22px;
+    --vk-text-heading: 20px;
+    --vk-section-gap: var(--vk-space-10);
+    --vk-container-px: var(--vk-space-4);
   }
 }

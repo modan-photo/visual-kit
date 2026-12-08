@@ -1,10 +1,13 @@
 import { useState } from "react";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowUpRight, Wrench } from "lucide-react";
+import type { Locale } from "../config/modules";
 import type { RouteState } from "../lib/router";
+import { TOOL_REGISTRY } from "../tools/registry";
 import type { VisualKitMode } from "../types/contract";
 
 interface ToolsPageProps {
   mode: VisualKitMode;
+  locale: Locale;
   onNavigate: (next: RouteState) => void;
 }
 
@@ -12,9 +15,10 @@ const TOOL_SLOTS = [
   {
     id: "preset-parser",
     title: ".xmp / .costyle 预设解析与转换器",
+    titleEn: ".xmp / .costyle Preset Parser & Normalizer",
     alias: "@tools/modules/preset-parser",
     type: "preset-data",
-    status: "规划中 · 预留挂载点",
+    status: "PLANNED",
     description:
       "解析 Lightroom (.xmp) 与 Capture One (.costyle) 原始调色文件，归一化为 Modan Visual 标准 JSON Schema 配方并校验字段完整性。",
     relatedTopicId: "ENG-OUT-001",
@@ -23,9 +27,10 @@ const TOOL_SLOTS = [
   {
     id: "webgl-previewer",
     title: "WebGL / Shader 实时调色与黑白通道预览器",
+    titleEn: "WebGL / Shader Live Grading & B&W Channel Mixer",
     alias: "@tools/modules/webgl-grader",
     type: "shader-algo",
-    status: "规划中 · 预留挂载点",
+    status: "PLANNED",
     description:
       "基于 GPU Shader 实现 8 通道 RGB 灰阶混合、S 曲线影调映射与中性灰防偏色检视画布，实时响应标准 JSON 配方参数。",
     relatedTopicId: "DNA-CLR-001",
@@ -34,9 +39,10 @@ const TOOL_SLOTS = [
   {
     id: "wb-simulator",
     title: "白平衡与混合光源偏色模拟控件",
+    titleEn: "White Balance & Mixed-Light Cast Simulator",
     alias: "@tools/modules/white-balance-sim",
     type: "ui-helper",
-    status: "规划中 · 预留挂载点",
+    status: "PLANNED",
     description:
       "提供色温（Temperature）与绿—洋红（Tint）二维交互坐标与典型光源光谱预设，实时演示 RGB 通道增益与溢出预警。",
     relatedTopicId: "TH-COL-001",
@@ -45,9 +51,10 @@ const TOOL_SLOTS = [
   {
     id: "exposure-dof-calc",
     title: "曝光互易律与景深等效视角计算器",
+    titleEn: "Exposure Reciprocity, DoF & Equivalence Calculator",
     alias: "@tools/modules/optics-calculator",
     type: "ui-helper",
-    status: "规划中 · 预留挂载点",
+    status: "PLANNED",
     description:
       "覆盖光圈/快门/ISO 等效 EV 换算、不同画幅等效焦距视角、超焦距景深边界以及无跟踪星野安全快门（NPF 法则）。",
     relatedTopicId: "TH-TON-001",
@@ -56,9 +63,10 @@ const TOOL_SLOTS = [
   {
     id: "before-after-slider",
     title: "Before / After 中性灰检视滑块对比组件",
+    titleEn: "Before / After Neutral-Gray Proofing Compare Slider",
     alias: "@tools/modules/compare-slider",
     type: "ui-helper",
-    status: "规划中 · 预留挂载点",
+    status: "PLANNED",
     description:
       "支持键盘与触控交互的前后调色效果叠层对比组件，内置宽高比校验与 --vk-canvas-proof 中性灰防偏色背景框。",
     relatedTopicId: "SOP-P2P-001",
@@ -67,14 +75,15 @@ const TOOL_SLOTS = [
 ];
 
 const TOOL_TYPE_FILTERS = [
-  { key: "ALL", label: "全部槽位" },
-  { key: "ui-helper", label: "ui-helper" },
-  { key: "shader-algo", label: "shader-algo" },
-  { key: "preset-data", label: "preset-data" },
+  { key: "ALL", labelZh: "全部槽位", labelEn: "ALL SLOTS" },
+  { key: "ui-helper", labelZh: "ui-helper", labelEn: "UI-HELPER" },
+  { key: "shader-algo", labelZh: "shader-algo", labelEn: "SHADER-ALGO" },
+  { key: "preset-data", labelZh: "preset-data", labelEn: "PRESET-DATA" },
 ] as const;
 
-export function ToolsPage({ mode, onNavigate }: ToolsPageProps) {
+export function ToolsPage({ mode, locale, onNavigate }: ToolsPageProps) {
   const isEmbedded = mode === "embedded";
+  const isEn = locale === "en";
   const [selectedType, setSelectedType] = useState<string>("ALL");
 
   const visibleSlots =
@@ -82,182 +91,237 @@ export function ToolsPage({ mode, onNavigate }: ToolsPageProps) {
       ? TOOL_SLOTS
       : TOOL_SLOTS.filter((slot) => slot.type === selectedType);
 
-  return (
-    <div>
-      {/* Header Section (Surface: --vk-bg-base) */}
-      <section
-        style={{
-          backgroundColor: "var(--vk-bg-base)",
-          paddingTop: "var(--vk-space-l)",
-          paddingBottom: "var(--vk-space-l)",
-        }}
-      >
-        <div
-          className="mx-auto max-w-[1200px]"
-          style={{ paddingInline: "var(--vk-container-px)" }}
-        >
-          <div
-            className="flex flex-col sm:flex-row sm:items-end sm:justify-between"
-            style={{ gap: "var(--vk-space-s)" }}
-          >
-            <div>
-              <p className="vk-module-label">TOOLS EXTENSION SLOTS</p>
-              <h1
-                className="vk-hero-title"
-                style={{ marginTop: "var(--vk-space-xs)" }}
-              >
-                工具箱与算法扩展入口
-              </h1>
-            </div>
-            <p className="vk-body-text max-w-md">
-              所有衍生交互控件与算法模块均通过路径别名{" "}
-              <code className="vk-inline-code">@tools/*</code> 映射至{" "}
-              <code className="vk-inline-code">src/tools/</code>
-              ，与纯静态内容源解耦演进。
-            </p>
-          </div>
+  const visibleRegistered =
+    selectedType === "ALL"
+      ? TOOL_REGISTRY
+      : TOOL_REGISTRY.filter((tool) => tool.category === selectedType);
 
-          {/* Borderless 60px Pill Filter Row */}
-          <div
-            role="group"
-            aria-label="工具类型筛选"
-            className="flex flex-wrap items-center"
-            style={{
-              marginTop: "var(--vk-space-l)",
-              gap: "var(--vk-space-xs)",
-            }}
-          >
-            {TOOL_TYPE_FILTERS.map((filter) => (
-              <button
-                key={filter.key}
-                type="button"
-                onClick={() => setSelectedType(filter.key)}
-                data-active={selectedType === filter.key ? "true" : "false"}
-                className="vk-pill-filter"
-              >
-                {filter.label}
-              </button>
-            ))}
+  return (
+    <div className="vk-container py-6 md:py-8">
+      {/* Header Section */}
+      <section
+        className="border-b pb-6"
+        style={{ borderColor: "var(--vk-border-default)" }}
+      >
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+          <div>
+            <p className="vk-eyebrow">MODAN STUDIO · EXTENSION REGISTRY</p>
+            <h1 className="vk-title-xl mt-2">
+              {isEn ? "Workbench & Tool Registry" : "工具箱与算法扩展入口"}
+            </h1>
           </div>
+          <p className="vk-deck max-w-md">
+            {isEn ? (
+              <>
+                All interactive utilities and shader algorithms register via{" "}
+                <code className="vk-inline-code">@tools/*</code> under{" "}
+                <code className="vk-inline-code">src/tools/registry.ts</code>{" "}
+                and link bidirectionally with{" "}
+                <code className="vk-inline-code">content/</code>.
+              </>
+            ) : (
+              <>
+                所有衍生交互控件与算法模块均通过{" "}
+                <code className="vk-inline-code">@tools/*</code> 注册在{" "}
+                <code className="vk-inline-code">src/tools/registry.ts</code>
+                ，并与 <code className="vk-inline-code">content/</code> 双向联动。
+              </>
+            )}
+          </p>
+        </div>
+
+        {/* Sharp 0px Category Filter Rules */}
+        <div
+          role="group"
+          aria-label={isEn ? "Filter tools by category" : "工具类型筛选"}
+          className="mt-5 flex flex-wrap items-center gap-2"
+        >
+          {TOOL_TYPE_FILTERS.map((filter) => (
+            <button
+              key={filter.key}
+              type="button"
+              onClick={() => setSelectedType(filter.key)}
+              data-active={selectedType === filter.key ? "true" : "false"}
+              className="vk-tag-rule"
+            >
+              {isEn ? filter.labelEn : filter.labelZh}
+            </button>
+          ))}
         </div>
       </section>
 
-      {/* Architecture Contract Band (Alternating Surface: --vk-bg-surface) */}
+      {/* Studio Architecture & Neutral Proofing Canvas Calibration Band */}
       <section
+        className="mt-6 grid grid-cols-1 gap-4 border md:grid-cols-[minmax(0,1fr)_280px]"
         style={{
-          backgroundColor: "var(--vk-bg-surface)",
-          paddingBlock: "var(--vk-space-m)",
+          backgroundColor: "var(--vk-bg-featured)",
+          borderColor: "var(--vk-border-default)",
         }}
       >
-        <div
-          className="mx-auto flex max-w-[1200px] flex-wrap items-baseline justify-between"
-          style={{
-            paddingInline: "var(--vk-container-px)",
-            gap: "var(--vk-space-s)",
-          }}
-        >
-          <p className="vk-body-text">
-            工具挂载契约已就绪（<code className="vk-inline-code">@tools/*</code>
-            ）— 当前 <code className="vk-inline-code">src/tools/registry.ts</code>{" "}
-            保持空注册表骨架， 以下槽位对应{" "}
-            <code className="vk-inline-code">FEATURE-BACKLOG.md</code>{" "}
-            的优先工具转化计划。
+        <div className="p-5">
+          <div className="flex items-center gap-2.5">
+            <span className="vk-tool-badge" aria-hidden="true">
+              <Wrench size={12} strokeWidth={1.75} />
+            </span>
+            <span className="vk-eyebrow">
+              {isEn ? "REGISTRY & BRIDGE CONTRACT" : "注册表与双向桥梁契约"}
+            </span>
+          </div>
+          <p className="vk-deck mt-2.5 text-[15px]">
+            {isEn ? (
+              <>
+                Registry active tools:{" "}
+                <strong className="font-mono">{TOOL_REGISTRY.length}</strong> ·
+                Backlog slots:{" "}
+                <strong className="font-mono">{TOOL_SLOTS.length}</strong>.
+                Color-critical previews and grading canvases always mount on the
+                0% saturation <code className="vk-inline-code">--vk-canvas-proof</code>{" "}
+                backing to guarantee a color-accurate 18% gray viewing surround.
+              </>
+            ) : (
+              <>
+                已注册工具：<strong className="font-mono">{TOOL_REGISTRY.length}</strong>{" "}
+                项 · 规划扩展槽位：<strong className="font-mono">{TOOL_SLOTS.length}</strong>{" "}
+                项。所有照片对比与 WebGL 调色画布均强制挂载于 0% 饱和度{" "}
+                <code className="vk-inline-code">--vk-canvas-proof</code>{" "}
+                中性灰背板上，确保照片对比与调色评估处于零偏色 18% 灰标准观片环境。
+              </>
+            )}
           </p>
-          <span
-            className="vk-meta-label font-mono"
-            style={{ color: "var(--vk-primary-text)" }}
-          >
-            {visibleSlots.length} / {TOOL_SLOTS.length} SLOTS
+        </div>
+
+        {/* Dedicated 0% Saturation Neutral Gray Proofing Canvas Calibration Box */}
+        <div
+          className="vk-proof-frame flex flex-col justify-between border-t md:border-t-0 md:border-l"
+          style={{ borderColor: "var(--vk-border-default)" }}
+        >
+          <span className="font-mono text-[11px] text-white uppercase">
+            PROOFING CANVAS · 0% SAT
+          </span>
+          <div className="my-3 grid h-7 grid-cols-5 border border-white/25">
+            <span style={{ backgroundColor: "#141414" }} />
+            <span style={{ backgroundColor: "#4a4a4a" }} />
+            <span style={{ backgroundColor: "#808080" }} />
+            <span style={{ backgroundColor: "#b8b8b8" }} />
+            <span style={{ backgroundColor: "#ebebeb" }} />
+          </div>
+          <span className="font-mono text-[11px] text-white/90">
+            --vk-canvas-proof (18% Neutral)
           </span>
         </div>
       </section>
 
-      {/* Frameless Gallery Grid (Surface: --vk-bg-base) */}
-      <section
-        className="vk-section-space"
-        style={{ backgroundColor: "var(--vk-bg-base)" }}
-      >
-        <div
-          className="mx-auto max-w-[1200px]"
-          style={{ paddingInline: "var(--vk-container-px)" }}
-        >
+      {/* Active Registered Tools (Rendered Dynamically when TOOL_REGISTRY is populated) */}
+      {visibleRegistered.length > 0 && (
+        <section className="mt-8">
+          <div className="mb-4 flex items-baseline justify-between">
+            <h2 className="vk-eyebrow">
+              {isEn ? "ACTIVE REGISTERED TOOLS" : "已注册交互工具"}
+            </h2>
+            <span className="vk-meta font-mono">
+              {visibleRegistered.length} ACTIVE
+            </span>
+          </div>
+
           <div
             className={
               isEmbedded
-                ? "grid grid-cols-1"
-                : "grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3"
+                ? "grid grid-cols-1 gap-5"
+                : "grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3"
             }
-            style={{
-              columnGap: "var(--vk-space-m)",
-              rowGap: "var(--vk-space-l)",
-            }}
           >
-            {visibleSlots.map((tool, idx) => (
+            {visibleRegistered.map((tool) => (
               <article
                 key={tool.id}
-                className="flex flex-col justify-between border-t"
+                className="border p-4"
                 style={{
-                  borderColor: "var(--vk-border-default)",
-                  paddingTop: "var(--vk-space-m)",
-                  gap: "var(--vk-space-s)",
+                  backgroundColor: "var(--vk-bg-surface)",
+                  borderColor: "var(--vk-border-strong)",
                 }}
               >
-                <div>
-                  <div
-                    className="flex flex-wrap items-baseline justify-between"
-                    style={{ gap: "var(--vk-space-xs)" }}
-                  >
-                    <span className="vk-meta-label font-mono">
-                      {String(idx + 1).padStart(2, "0")} · {tool.type}
-                    </span>
-                    <span className="vk-meta-label">{tool.status}</span>
-                  </div>
-
-                  <h2
-                    className="vk-item-title"
-                    style={{ marginTop: "var(--vk-space-xs)" }}
-                  >
-                    {tool.title}
-                  </h2>
-                  <p
-                    className="vk-body-text"
-                    style={{ marginTop: "var(--vk-space-xs)" }}
-                  >
-                    {tool.description}
-                  </p>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="vk-eyebrow font-mono">{tool.category}</span>
+                  <span className="vk-meta font-mono uppercase">
+                    {tool.status}
+                  </span>
                 </div>
-
-                <div
-                  className="flex flex-col items-start"
-                  style={{
-                    gap: "var(--vk-space-xs)",
-                    paddingTop: "var(--vk-space-xs)",
-                  }}
-                >
-                  <div className="vk-meta-label w-full truncate font-mono">
-                    {tool.alias}
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onNavigate({ tab: "kb", topicId: tool.relatedTopicId })
-                    }
-                    className="vk-link vk-link-accent text-left"
-                  >
-                    <span>
-                      来源理论：{tool.relatedTopicId} · {tool.relatedTopicLabel}
-                    </span>
-                    <ArrowUpRight
-                      size={14}
-                      strokeWidth={1.35}
-                      aria-hidden="true"
-                      className="shrink-0"
-                    />
-                  </button>
-                </div>
+                <h3 className="vk-title-sm mt-2">{tool.id}</h3>
+                <p className="vk-meta mt-1 font-mono">{tool.summaryKey}</p>
               </article>
             ))}
           </div>
+        </section>
+      )}
+
+      {/* Planned Backlog Extension Slots */}
+      <section className="mt-8">
+        <div className="mb-5 flex items-baseline justify-between gap-4">
+          <h2 className="vk-eyebrow">
+            {isEn
+              ? "PLANNED WORKBENCH EXTENSION SLOTS"
+              : "规划扩展槽位（FEATURE-BACKLOG.md）"}
+          </h2>
+          <span className="vk-meta font-mono">
+            {visibleSlots.length} / {TOOL_SLOTS.length} SLOTS
+          </span>
+        </div>
+
+        <div
+          className={
+            isEmbedded
+              ? "grid grid-cols-1 gap-6"
+              : "grid grid-cols-1 gap-x-6 gap-y-8 md:grid-cols-2 lg:grid-cols-3"
+          }
+        >
+          {visibleSlots.map((tool, idx) => (
+            <article
+              key={tool.id}
+              className="flex flex-col justify-between gap-4 border-t pt-4"
+              style={{ borderColor: "var(--vk-border-default)" }}
+            >
+              <div className="flex flex-col gap-2">
+                <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <span className="vk-eyebrow font-mono">
+                    {String(idx + 1).padStart(2, "0")} · {tool.type}
+                  </span>
+                  <span className="vk-meta font-mono">{tool.status}</span>
+                </div>
+
+                <h3 className="vk-title-sm">
+                  {isEn ? tool.titleEn : tool.title}
+                </h3>
+
+                <p className="vk-deck text-[14px]">{tool.description}</p>
+              </div>
+
+              <div
+                className="flex flex-col items-start gap-2 border-t pt-3"
+                style={{ borderColor: "var(--vk-border-default)" }}
+              >
+                <div className="vk-meta w-full truncate font-mono">
+                  {tool.alias}
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onNavigate({ tab: "kb", topicId: tool.relatedTopicId })
+                  }
+                  className="vk-action-link"
+                >
+                  <span>
+                    {isEn ? "SOURCE NOTE:" : "来源理论："} {tool.relatedTopicId}{" "}
+                    · {tool.relatedTopicLabel}
+                  </span>
+                  <ArrowUpRight
+                    size={13}
+                    strokeWidth={1.6}
+                    aria-hidden="true"
+                    className="shrink-0"
+                  />
+                </button>
+              </div>
+            </article>
+          ))}
         </div>
       </section>
     </div>

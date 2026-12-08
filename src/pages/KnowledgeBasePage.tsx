@@ -1,7 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { ArrowRight, ChevronDown, ChevronRight, Search, X } from "lucide-react";
+import {
+  ArrowRight,
+  ChevronDown,
+  ChevronRight,
+  Search,
+  SlidersHorizontal,
+  Wrench,
+  X,
+} from "lucide-react";
+import { getModuleEyebrow, type Locale } from "../config/modules";
+import { getToolsForDoc } from "../core/content-tool-bridge";
 import {
   formatFeaturePotential,
   formatStatusLabel,
@@ -24,37 +34,34 @@ import type { VisualKitMode } from "../types/contract";
 interface KnowledgeBasePageProps {
   index: ContentIndex;
   mode: VisualKitMode;
+  locale: Locale;
   assetBaseUrl?: string;
   selectedModuleKey?: string;
   selectedTopicId?: string;
+  searchFocusTick?: number;
   hasHostApplyHandler: boolean;
   onSelectTopic: (doc: ContentDocItem) => void;
   onSelectModule: (moduleKey: string) => void;
   onOpenRecipe: (recipeRef: string, autoApply?: boolean) => void;
+  onOpenTools: () => void;
 }
-
-const MODULE_EYEBROW_MAP: Record<string, string> = {
-  "01-theory-foundation": "THEORY",
-  "02-aesthetics-style-dna": "STYLE DNA",
-  "03-parameters-recipes": "RECIPE",
-  "04-troubleshooting-sop": "DIAGNOSIS SOP",
-  "05-engineering-output": "ENGINEERING",
-  "06-case-studies": "CASE STUDY",
-  "07-gear-and-hardware": "GEAR",
-};
 
 export function KnowledgeBasePage({
   index,
   mode,
+  locale,
   assetBaseUrl,
   selectedModuleKey,
   selectedTopicId,
+  searchFocusTick = 0,
   hasHostApplyHandler,
   onSelectTopic,
   onSelectModule,
   onOpenRecipe,
+  onOpenTools,
 }: KnowledgeBasePageProps) {
   const isEmbedded = mode === "embedded";
+  const isEn = locale === "en";
   const [query, setQuery] = useState("");
   const [embeddedDirOpen, setEmbeddedDirOpen] = useState(false);
   const [collapsedModules, setCollapsedModules] = useState<
@@ -64,6 +71,17 @@ export function KnowledgeBasePage({
   const [docLoading, setDocLoading] = useState(false);
   const [docError, setDocError] = useState<string | null>(null);
   const docCacheRef = useRef<Map<string, string>>(new Map());
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (searchFocusTick === 0) return;
+    if (isEmbedded) {
+      setEmbeddedDirOpen(true);
+    }
+    window.setTimeout(() => {
+      searchInputRef.current?.focus();
+    }, 30);
+  }, [isEmbedded, searchFocusTick]);
 
   const docById = useMemo(() => {
     const map = new Map<string, ContentDocItem>();
@@ -92,7 +110,6 @@ export function KnowledgeBasePage({
     return map;
   }, [index.recipes]);
 
-  // Determine the active document or empty-module view
   const { activeDoc, missingTopicId, activeEmptyModule } = useMemo(() => {
     if (selectedTopicId) {
       const exact =
@@ -141,7 +158,11 @@ export function KnowledgeBasePage({
     };
   }, [docById, index.docs, index.modules, selectedModuleKey, selectedTopicId]);
 
-  // Ensure the active document's module stays expanded
+  const linkedTools = useMemo(
+    () => (activeDoc ? getToolsForDoc(activeDoc) : []),
+    [activeDoc],
+  );
+
   useEffect(() => {
     const targetMod = activeDoc?.module ?? selectedModuleKey;
     if (!targetMod) return;
@@ -151,7 +172,6 @@ export function KnowledgeBasePage({
     });
   }, [activeDoc?.module, selectedModuleKey]);
 
-  // Filter docs by search query (title, summary, tags, id, sub_module)
   const normalizedQuery = query.trim().toLowerCase();
   const filteredDocs = useMemo(() => {
     if (!normalizedQuery) return index.docs;
@@ -164,6 +184,7 @@ export function KnowledgeBasePage({
         doc.sub_module,
         doc.target_feature,
         ...doc.tags,
+        ...doc.linked_tools,
       ]
         .join(" ")
         .toLowerCase();
@@ -171,7 +192,6 @@ export function KnowledgeBasePage({
     });
   }, [index.docs, normalizedQuery]);
 
-  // Group filtered docs by module -> sub_module
   const groupedTree = useMemo(() => {
     const docsByMod = new Map<string, ContentDocItem[]>();
     for (const doc of filteredDocs) {
@@ -217,7 +237,6 @@ export function KnowledgeBasePage({
     return result;
   }, [filteredDocs, index.modules, normalizedQuery]);
 
-  // Fetch active Markdown content
   useEffect(() => {
     if (!activeDoc) {
       setMarkdownBody("");
@@ -256,13 +275,17 @@ export function KnowledgeBasePage({
       .catch((err: unknown) => {
         if (controller.signal.aborted) return;
         setDocError(
-          err instanceof Error ? err.message : "加载文档内容失败，请重试。",
+          err instanceof Error
+            ? err.message
+            : isEn
+              ? "Failed to load document content."
+              : "加载文档内容失败，请重试。",
         );
         setDocLoading(false);
       });
 
     return () => controller.abort();
-  }, [activeDoc, assetBaseUrl]);
+  }, [activeDoc, assetBaseUrl, isEn]);
 
   const toggleModuleCollapse = (moduleKey: string) => {
     setCollapsedModules((prev) => ({
@@ -283,76 +306,93 @@ export function KnowledgeBasePage({
     : activeEmptyModule;
 
   const activeEyebrow = activeDoc
-    ? (MODULE_EYEBROW_MAP[activeDoc.module] ?? "DOCUMENT")
+    ? getModuleEyebrow(activeDoc.module)
     : activeEmptyModule
-      ? (MODULE_EYEBROW_MAP[activeEmptyModule.key] ?? "MODULE")
+      ? getModuleEyebrow(activeEmptyModule.key)
       : "ARCHIVE";
+
+  const hasToolsOrRecipes =
+    Boolean(activeDoc) &&
+    (linkedTools.length > 0 || (activeDoc?.linked_recipes.length ?? 0) > 0);
 
   const sidebarContent = (
     <div>
-      {/* Minimal Hairline Search */}
-      <div className="mb-5">
+      {/* Sharp 1px Hairline Search */}
+      <div className="mb-4">
         <div className="relative flex items-center">
           <Search
-            size={14}
-            strokeWidth={1.35}
+            size={13}
+            strokeWidth={1.6}
             aria-hidden="true"
-            className="pointer-events-none absolute left-0.5"
-            style={{ color: "var(--vk-text-muted)" }}
+            className="pointer-events-none absolute left-2.5"
+            style={{ color: "var(--vk-text-secondary)" }}
           />
           <input
+            ref={searchInputRef}
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="搜索标题、标签或 ID…"
-            aria-label="搜索知识库文档"
-            className="vk-input-line"
+            placeholder={
+              isEn ? "Search title, tag or ID…" : "搜索标题、标签或 ID…"
+            }
+            aria-label={isEn ? "Search archive" : "搜索知识库文档"}
+            className="vk-input-rule"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery("")}
-              aria-label="清空搜索词"
-              className="vk-link-subtle absolute right-0 px-1"
+              aria-label={isEn ? "Clear query" : "清空搜索词"}
+              className="vk-utility-icon-btn absolute right-1"
             >
-              <X size={14} strokeWidth={1.35} aria-hidden="true" />
+              <X size={13} strokeWidth={1.6} aria-hidden="true" />
             </button>
           )}
         </div>
 
-        <div className="mt-2.5 flex items-center justify-between">
-          <span className="vk-meta-label">
+        <div className="mt-2 flex items-center justify-between">
+          <span className="vk-meta font-mono">
             {normalizedQuery
-              ? `匹配 ${filteredDocs.length} / ${index.totalDocs} 篇`
-              : `共 ${index.totalDocs} 篇知识文档`}
+              ? isEn
+                ? `${filteredDocs.length} / ${index.totalDocs} MATCHED`
+                : `匹配 ${filteredDocs.length} / ${index.totalDocs} 篇`
+              : isEn
+                ? `${index.totalDocs} NOTES IN ARCHIVE`
+                : `共 ${index.totalDocs} 篇知识文档`}
           </span>
           {normalizedQuery && (
             <button
               type="button"
               onClick={() => setQuery("")}
-              className="vk-link-subtle"
-              style={{ color: "var(--vk-primary-text)" }}
+              className="vk-action-link"
             >
-              重置
+              {isEn ? "RESET" : "重置"}
             </button>
           )}
         </div>
       </div>
 
-      {/* Collapsible Serif Directory Tree */}
-      <nav className="max-h-[68vh] space-y-4 overflow-y-auto pr-1">
+      {/* Hairline Broadsheet Directory Tree */}
+      <nav className="max-h-[70vh] space-y-3 overflow-y-auto pr-1">
         {groupedTree.length === 0 ? (
-          <div className="py-8 text-center">
-            <p className="vk-item-title">未找到匹配文档</p>
-            <p className="vk-meta-label mt-2">
-              尝试搜索曝光、白平衡、SOP 或 ID（如 TH-COL-001）
+          <div
+            className="border-t py-6 text-left"
+            style={{ borderColor: "var(--vk-border-default)" }}
+          >
+            <p className="vk-subheading font-bold">
+              {isEn ? "No matching notes" : "未找到匹配文档"}
+            </p>
+            <p className="vk-meta mt-1">
+              {isEn
+                ? "Try exposure, white balance, SOP, or ID (e.g. TH-COL-001)."
+                : "尝试搜索曝光、白平衡、SOP 或 ID（如 TH-COL-001）"}
             </p>
             <button
               type="button"
               onClick={() => setQuery("")}
-              className="vk-link vk-link-accent mt-4"
+              className="vk-action-btn mt-3"
             >
-              清除搜索
+              {isEn ? "CLEAR SEARCH" : "清除搜索"}
             </button>
           </div>
         ) : (
@@ -363,7 +403,11 @@ export function KnowledgeBasePage({
               !activeDoc && activeEmptyModule?.key === mod.key;
 
             return (
-              <div key={mod.key} className="select-none">
+              <div
+                key={mod.key}
+                className="border-t pt-2.5 select-none"
+                style={{ borderColor: "var(--vk-border-default)" }}
+              >
                 <button
                   type="button"
                   onClick={() => {
@@ -374,46 +418,44 @@ export function KnowledgeBasePage({
                       toggleModuleCollapse(mod.key);
                     }
                   }}
-                  data-active={isEmptyModuleSelected ? "true" : "false"}
-                  className="vk-sub-link w-full justify-between"
-                  style={{
-                    color: isEmptyModuleSelected
-                      ? "var(--vk-primary-text)"
-                      : "var(--vk-text-primary)",
-                  }}
+                  className="vk-editorial-card w-full flex-row items-center justify-between gap-2 py-1"
                 >
                   <span className="flex min-w-0 items-center gap-1.5">
                     {isCollapsed ? (
                       <ChevronRight
                         size={13}
-                        strokeWidth={1.35}
+                        strokeWidth={1.6}
                         aria-hidden="true"
-                        style={{ color: "var(--vk-text-muted)" }}
+                        style={{ color: "var(--vk-text-secondary)" }}
                       />
                     ) : (
                       <ChevronDown
                         size={13}
-                        strokeWidth={1.35}
+                        strokeWidth={1.6}
                         aria-hidden="true"
-                        style={{ color: "var(--vk-text-muted)" }}
+                        style={{ color: "var(--vk-text-secondary)" }}
                       />
                     )}
-                    <span className="truncate">{mod.shortTitle}</span>
+                    <span
+                      className={`vk-eyebrow truncate ${isEmptyModuleSelected ? "font-bold underline" : ""}`}
+                    >
+                      {mod.shortTitle}
+                    </span>
                   </span>
-                  <span className="vk-meta-label shrink-0 font-mono">
+                  <span className="vk-meta shrink-0 font-mono">
                     {matchedCount}
                   </span>
                 </button>
 
                 {!isCollapsed && mod.docCount > 0 && (
                   <div
-                    className="mt-2 ml-2 space-y-3 border-l pl-3"
+                    className="mt-1.5 ml-1.5 space-y-2.5 border-l pl-3"
                     style={{ borderColor: "var(--vk-border-default)" }}
                   >
                     {subGroups.map(({ subModule, docs }) => (
                       <div key={subModule || "__root"} className="space-y-1">
                         {subModule && (
-                          <div className="vk-meta-label py-1">
+                          <div className="vk-meta pt-1 font-mono uppercase">
                             {formatSubModuleLabel(subModule)}
                           </div>
                         )}
@@ -425,17 +467,27 @@ export function KnowledgeBasePage({
                               type="button"
                               onClick={() => handlePickTopic(doc)}
                               aria-current={isSelected ? "page" : undefined}
-                              className="vk-touch-target relative block w-full cursor-pointer border-0 bg-transparent py-1.5 text-left transition-colors"
+                              className="vk-touch-target block w-full cursor-pointer border-0 py-1.5 text-left"
                               style={{
+                                backgroundColor: isSelected
+                                  ? "var(--vk-bg-featured)"
+                                  : "transparent",
+                                paddingInline: isSelected ? "8px" : "0px",
+                                borderLeft: isSelected
+                                  ? "2px solid var(--vk-text-primary)"
+                                  : "none",
                                 color: isSelected
-                                  ? "var(--vk-primary-text)"
+                                  ? "var(--vk-text-primary)"
                                   : "var(--vk-text-secondary)",
                               }}
                             >
-                              <span className="block text-[14px] leading-[1.5] tracking-[0.04em]">
+                              <span
+                                className={`block text-[14px] leading-[1.35] ${isSelected ? "font-bold" : "font-normal"}`}
+                                style={{ fontFamily: "var(--vk-font-serif)" }}
+                              >
                                 {doc.title}
                               </span>
-                              <span className="vk-meta-label mt-0.5 block font-mono">
+                              <span className="vk-meta mt-0.5 block font-mono">
                                 {doc.id}
                               </span>
                             </button>
@@ -454,31 +506,27 @@ export function KnowledgeBasePage({
   );
 
   return (
-    <div
-      className="mx-auto max-w-[1200px]"
-      style={{
-        paddingInline: "var(--vk-container-px)",
-        paddingTop: "var(--vk-space-l)",
-        paddingBottom: "var(--vk-space-xl)",
-      }}
-    >
-      {/* Embedded Mode Progressive Disclosure Directory Trigger */}
+    <div className="vk-container py-6 md:py-8">
+      {/* Embedded Mode Collapsible Directory Drawer */}
       {isEmbedded && (
         <div
-          className="mb-6 border-b pb-3"
+          className="mb-5 border-b pb-3"
           style={{ borderColor: "var(--vk-border-default)" }}
         >
           <button
             type="button"
             onClick={() => setEmbeddedDirOpen((prev) => !prev)}
             aria-expanded={embeddedDirOpen}
-            className="vk-sub-link w-full justify-between"
-            style={{ color: "var(--vk-text-primary)" }}
+            className="vk-editorial-card w-full flex-row items-center justify-between py-1"
           >
-            <span>文档目录 · 共 {index.totalDocs} 篇</span>
+            <span className="vk-eyebrow">
+              {isEn
+                ? `ARCHIVE INDEX · ${index.totalDocs} NOTES`
+                : `文档目录 · 共 ${index.totalDocs} 篇`}
+            </span>
             <ChevronDown
               size={14}
-              strokeWidth={1.35}
+              strokeWidth={1.6}
               aria-hidden="true"
               className={`transition-transform ${embeddedDirOpen ? "rotate-180" : ""}`}
             />
@@ -490,18 +538,17 @@ export function KnowledgeBasePage({
       <div
         className={
           isEmbedded
-            ? "grid grid-cols-1 items-start"
-            : "grid grid-cols-1 items-start lg:grid-cols-[260px_minmax(0,1fr)]"
+            ? "grid grid-cols-1 items-start gap-6"
+            : "grid grid-cols-1 items-start gap-8 lg:grid-cols-[256px_minmax(0,1fr)]"
         }
-        style={{ gap: "var(--vk-pane-gap)" }}
       >
-        {/* Left Sidebar (Standalone Mode: Frameless Hairline Divider) */}
+        {/* Left Hairline Directory Column (Standalone) */}
         {!isEmbedded && (
           <aside
-            aria-label="知识库目录导航"
-            className="border-b pb-6 lg:sticky lg:border-r lg:border-b-0 lg:pr-7 lg:pb-0"
+            aria-label={isEn ? "Archive navigation" : "知识库目录导航"}
+            className="border-b pb-6 lg:sticky lg:border-r lg:border-b-0 lg:pr-6 lg:pb-0"
             style={{
-              top: "calc(var(--vk-header-h) + 24px)",
+              top: "calc(var(--vk-utility-bar-h) + 20px)",
               borderColor: "var(--vk-border-default)",
             }}
           >
@@ -509,138 +556,249 @@ export function KnowledgeBasePage({
           </aside>
         )}
 
-        {/* Right Reading Area (Frameless Centered Gallery Measure) */}
+        {/* Right Editorial Reading Column */}
         <section
-          aria-label="文档阅读区"
-          className="mx-auto w-full min-w-0 max-w-[740px]"
+          aria-label={isEn ? "Article reading pane" : "文档阅读区"}
+          className="mx-auto w-full min-w-0 max-w-[720px]"
         >
-          {/* Case 1: Requested activeTopic not found */}
           {missingTopicId && (
-            <div className="py-12 text-center">
-              <p className="vk-module-label">NOT FOUND</p>
-              <h2 className="vk-section-title mt-3">
-                未找到编号为 <code className="font-mono">{missingTopicId}</code>{" "}
-                的知识文档
+            <div className="py-10">
+              <p className="vk-eyebrow">NOT FOUND</p>
+              <h2 className="vk-title-md mt-2">
+                {isEn
+                  ? `Note "${missingTopicId}" not found`
+                  : `未找到编号为 ${missingTopicId} 的知识文档`}
               </h2>
-              <p className="vk-body-text mx-auto mt-3 max-w-md">
-                请确认宿主传入的 <code className="font-mono">activeTopic</code>{" "}
-                与 <code className="font-mono">content/</code> Frontmatter
-                中的唯一 <code className="font-mono">id</code> 一致。
+              <p className="vk-deck mt-2">
+                {isEn
+                  ? "Verify that activeTopic matches a unique Frontmatter id in content/."
+                  : "请确认宿主传入的 activeTopic 与 content/ Frontmatter 中的唯一 id 一致。"}
               </p>
               {index.docs[0] && (
                 <button
                   type="button"
                   onClick={() => handlePickTopic(index.docs[0])}
-                  className="vk-link vk-link-accent mt-6"
+                  className="vk-action-btn mt-5"
                 >
-                  <span>打开首篇文档（{index.docs[0].id}）</span>
-                  <ArrowRight size={14} strokeWidth={1.35} aria-hidden="true" />
+                  <span>
+                    {isEn
+                      ? `OPEN FIRST NOTE (${index.docs[0].id})`
+                      : `打开首篇文档（${index.docs[0].id}）`}
+                  </span>
+                  <ArrowRight size={14} strokeWidth={1.6} aria-hidden="true" />
                 </button>
               )}
             </div>
           )}
 
-          {/* Case 2: Empty Module State */}
           {!missingTopicId && !activeDoc && activeEmptyModule && (
-            <div className="py-12 text-center">
-              <p className="vk-module-label">{activeEyebrow}</p>
-              <h2 className="vk-section-title mt-3">
-                「{activeEmptyModule.title}」暂未收录文档
+            <div className="py-10">
+              <p className="vk-eyebrow">{activeEyebrow}</p>
+              <h2 className="vk-title-md mt-2">
+                {isEn
+                  ? `No notes filed in "${activeEmptyModule.title}" yet`
+                  : `「${activeEmptyModule.title}」暂未收录文档`}
               </h2>
-              <p className="vk-body-text mx-auto mt-3 max-w-md">
+              <p className="vk-deck mt-2">
                 {activeEmptyModule.description}
-                <br />
-                该模块已就绪，后续按{" "}
-                <code className="font-mono">00-templates/</code>{" "}
-                规范添加文档并重新构建索引即可自动呈现。
               </p>
               {index.docs[0] && (
                 <button
                   type="button"
                   onClick={() => handlePickTopic(index.docs[0])}
-                  className="vk-link vk-link-accent mt-6"
+                  className="vk-action-btn mt-5"
                 >
-                  <span>浏览已有知识文档</span>
-                  <ArrowRight size={14} strokeWidth={1.35} aria-hidden="true" />
+                  <span>{isEn ? "BROWSE ARCHIVE" : "浏览已有知识文档"}</span>
+                  <ArrowRight size={14} strokeWidth={1.6} aria-hidden="true" />
                 </button>
               )}
             </div>
           )}
 
-          {/* Case 3: Active Document */}
           {activeDoc && (
             <article>
-              {/* Frontmatter Editorial Header */}
+              {/* Broadsheet Editorial Article Header */}
               <header
-                className="border-b pb-6"
+                className="border-b pb-5"
                 style={{ borderColor: "var(--vk-border-default)" }}
               >
-                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
-                  <span
-                    className="vk-module-label"
-                    style={{ color: "var(--vk-primary-text)" }}
-                  >
-                    {activeEyebrow}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
+                  <span className="vk-eyebrow">{activeEyebrow}</span>
+                  <span aria-hidden="true" className="vk-pipe-sep">
+                    |
                   </span>
-                  <span className="vk-meta-label font-mono">
-                    {activeDoc.id}
+                  <span className="vk-meta font-mono">{activeDoc.id}</span>
+                  <span aria-hidden="true" className="vk-pipe-sep">
+                    |
                   </span>
-                  <span className="vk-meta-label">
+                  <span className="vk-meta">
                     {formatStatusLabel(activeDoc.status)}
                   </span>
                   {activeModuleMeta && (
-                    <span className="vk-meta-label">
-                      {activeModuleMeta.shortTitle}
-                      {activeDoc.sub_module
-                        ? ` / ${formatSubModuleLabel(activeDoc.sub_module)}`
-                        : ""}
+                    <>
+                      <span aria-hidden="true" className="vk-pipe-sep">
+                        |
+                      </span>
+                      <span className="vk-meta">
+                        {activeModuleMeta.shortTitle}
+                        {activeDoc.sub_module
+                          ? ` / ${formatSubModuleLabel(activeDoc.sub_module)}`
+                          : ""}
+                      </span>
+                    </>
+                  )}
+                </div>
+
+                {/* Unique Frontmatter Title (Editorial Serif 32px, Left-Aligned, -0.02em) */}
+                <div className="mt-3 flex items-start gap-3">
+                  <h1 className="vk-title-xl flex-1">{activeDoc.title}</h1>
+                  {hasToolsOrRecipes && (
+                    <span
+                      className="vk-tool-badge mt-1.5"
+                      title={
+                        linkedTools.length > 0
+                          ? isEn
+                            ? "Linked interactive tool"
+                            : "已关联交互工具"
+                          : isEn
+                            ? "Linked grading recipe"
+                            : "已关联调色配方"
+                      }
+                    >
+                      {linkedTools.length > 0 ? (
+                        <Wrench
+                          size={12}
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <SlidersHorizontal
+                          size={12}
+                          strokeWidth={1.75}
+                          aria-hidden="true"
+                        />
+                      )}
                     </span>
                   )}
                 </div>
 
-                {/* Unique Title from Frontmatter (Serif 26px / 400) */}
-                <h1 className="vk-hero-title mt-4">{activeDoc.title}</h1>
-
                 {activeDoc.summary && (
-                  <p className="vk-body-text mt-3">{activeDoc.summary}</p>
+                  <p className="vk-deck mt-3">{activeDoc.summary}</p>
                 )}
 
-                {/* Quiet Tool Potential Note */}
+                {/* Linked Tools & Linked Recipes (24px Signal Yellow Badge + Sharp Black-Bordered Tags) */}
+                {hasToolsOrRecipes && (
+                  <div
+                    className="mt-4 flex flex-wrap items-center gap-3 border p-3"
+                    style={{
+                      backgroundColor: "var(--vk-bg-featured)",
+                      borderColor: "var(--vk-border-default)",
+                    }}
+                  >
+                    <span className="vk-tool-badge" aria-hidden="true">
+                      <Wrench size={12} strokeWidth={1.75} />
+                    </span>
+
+                    {linkedTools.map((tool) => (
+                      <button
+                        key={tool.id}
+                        type="button"
+                        onClick={onOpenTools}
+                        className="vk-action-btn"
+                      >
+                        <Wrench
+                          size={12}
+                          strokeWidth={1.6}
+                          aria-hidden="true"
+                        />
+                        <span>{tool.id}</span>
+                      </button>
+                    ))}
+
+                    {activeDoc.linked_recipes.map((recipeRef) => {
+                      const matched = recipeByRef.get(recipeRef.toLowerCase());
+                      const label = matched
+                        ? `${matched.preset_id} · ${matched.name}`
+                        : recipeRef;
+                      return (
+                        <div
+                          key={recipeRef}
+                          className="inline-flex flex-wrap items-center gap-2"
+                        >
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onOpenRecipe(recipeRef, hasHostApplyHandler)
+                            }
+                            className="vk-action-btn"
+                          >
+                            <SlidersHorizontal
+                              size={12}
+                              strokeWidth={1.6}
+                              aria-hidden="true"
+                            />
+                            <span>
+                              {hasHostApplyHandler
+                                ? `${isEn ? "APPLY" : "应用预设"}: ${label}`
+                                : label}
+                            </span>
+                          </button>
+                          {hasHostApplyHandler && (
+                            <button
+                              type="button"
+                              onClick={() => onOpenRecipe(recipeRef, false)}
+                              className="vk-action-link"
+                            >
+                              {isEn ? "INSPECT JSON" : "检视参数"}
+                            </button>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {/* Tool Potential Editorial Note */}
                 {activeDoc.feature_potential &&
                   activeDoc.feature_potential !== "none" &&
                   activeDoc.target_feature && (
                     <div
-                      className="mt-5 border-l px-4 py-3"
+                      className="mt-4 border-l-2 px-4 py-2.5"
                       style={{
-                        backgroundColor: "var(--vk-bg-surface)",
-                        borderColor: "var(--vk-primary)",
+                        backgroundColor: "var(--vk-bg-featured)",
+                        borderColor: "var(--vk-text-primary)",
                       }}
                     >
-                      <span className="vk-meta-label">
-                        工具转化目标 ·{" "}
+                      <span className="vk-meta font-mono uppercase">
+                        {isEn ? "TOOL POTENTIAL" : "工具转化目标"} ·{" "}
                         {formatFeaturePotential(activeDoc.feature_potential)}
                       </span>
                       <div
-                        className="mt-1 text-[14px]"
-                        style={{ color: "var(--vk-primary-text)" }}
+                        className="mt-1 text-[15px] font-bold"
+                        style={{
+                          fontFamily: "var(--vk-font-serif)",
+                          color: "var(--vk-text-primary)",
+                        }}
                       >
                         {activeDoc.target_feature}
                       </div>
                     </div>
                   )}
 
-                {/* Dominant Palette Proofing Swatch Strip */}
+                {/* Dominant Palette on 0% Saturation Proofing Canvas */}
                 {activeDoc.dominant_palette.length > 0 && (
-                  <div className="mt-6">
-                    <div className="vk-meta-label mb-2">
-                      DOMINANT PALETTE · 中性灰检视色卡
+                  <div className="mt-5">
+                    <div className="vk-eyebrow mb-2">
+                      {isEn
+                        ? "DOMINANT PALETTE · 18% NEUTRAL PROOFING"
+                        : "DOMINANT PALETTE · 中性灰防偏色检视色卡"}
                     </div>
                     <div className="vk-proof-frame flex flex-wrap items-center gap-3">
                       {activeDoc.dominant_palette.map((colorHex, idx) => (
                         <div
                           key={`${colorHex}-${idx}`}
                           className="flex items-center gap-2 px-2 py-1"
-                          style={{ backgroundColor: "var(--vk-bg-base)" }}
+                          style={{ backgroundColor: "var(--vk-bg-surface)" }}
                         >
                           <span
                             className="h-4 w-7 shrink-0"
@@ -658,56 +816,9 @@ export function KnowledgeBasePage({
                   </div>
                 )}
 
-                {/* Linked Recipes (Buttonless Text Links) */}
-                {activeDoc.linked_recipes.length > 0 && (
-                  <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-2">
-                    <span className="vk-meta-label">关联调色配方</span>
-                    {activeDoc.linked_recipes.map((recipeRef) => {
-                      const matched = recipeByRef.get(recipeRef.toLowerCase());
-                      const label = matched
-                        ? `${matched.preset_id} · ${matched.name}`
-                        : recipeRef;
-                      return (
-                        <div
-                          key={recipeRef}
-                          className="inline-flex flex-wrap items-center gap-3"
-                        >
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onOpenRecipe(recipeRef, hasHostApplyHandler)
-                            }
-                            className="vk-link vk-link-accent"
-                          >
-                            <span>
-                              {hasHostApplyHandler
-                                ? `应用预设：${label}`
-                                : label}
-                            </span>
-                            <ArrowRight
-                              size={13}
-                              strokeWidth={1.35}
-                              aria-hidden="true"
-                            />
-                          </button>
-                          {hasHostApplyHandler && (
-                            <button
-                              type="button"
-                              onClick={() => onOpenRecipe(recipeRef, false)}
-                              className="vk-link-subtle"
-                            >
-                              检视参数
-                            </button>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-
-                {/* Borderless 60px Pill Filter Tags */}
+                {/* Sharp 0px Tag Filters */}
                 {activeDoc.tags.length > 0 && (
-                  <div className="mt-5 flex flex-wrap items-center gap-1.5">
+                  <div className="mt-4 flex flex-wrap items-center gap-1.5">
                     {activeDoc.tags.map((tag) => {
                       const isTagActive = normalizedQuery === tag.toLowerCase();
                       return (
@@ -716,8 +827,8 @@ export function KnowledgeBasePage({
                           type="button"
                           onClick={() => setQuery(isTagActive ? "" : tag)}
                           data-active={isTagActive ? "true" : "false"}
-                          title={`按标签 "${tag}" 筛选`}
-                          className="vk-pill-filter"
+                          title={`${isEn ? "Filter by" : "按标签筛选"} "${tag}"`}
+                          className="vk-tag-rule"
                         >
                           #{tag}
                         </button>
@@ -727,42 +838,38 @@ export function KnowledgeBasePage({
                 )}
               </header>
 
-              {/* Markdown Body */}
-              <div className="mt-8">
+              {/* Editorial Serif Markdown Body */}
+              <div className="mt-6">
                 {docLoading ? (
-                  <div className="space-y-4 py-4">
+                  <div className="space-y-3 py-4">
                     <div
                       className="h-5 w-1/3"
-                      style={{ backgroundColor: "var(--vk-bg-surface)" }}
+                      style={{ backgroundColor: "var(--vk-bg-recessed)" }}
                     />
                     <div
                       className="h-4 w-full"
-                      style={{ backgroundColor: "var(--vk-bg-surface)" }}
+                      style={{ backgroundColor: "var(--vk-bg-recessed)" }}
                     />
                     <div
                       className="h-4 w-5/6"
-                      style={{ backgroundColor: "var(--vk-bg-surface)" }}
-                    />
-                    <div
-                      className="h-4 w-2/3"
-                      style={{ backgroundColor: "var(--vk-bg-surface)" }}
+                      style={{ backgroundColor: "var(--vk-bg-recessed)" }}
                     />
                   </div>
                 ) : docError ? (
                   <div
-                    className="border p-5"
+                    className="border p-4"
                     style={{
                       backgroundColor: "var(--vk-bg-surface)",
-                      borderColor: "var(--vk-border-default)",
+                      borderColor: "var(--vk-border-strong)",
                     }}
                   >
                     <p
-                      className="vk-item-title"
+                      className="vk-ui-label"
                       style={{ color: "var(--vk-status-danger)" }}
                     >
-                      文档加载失败
+                      {isEn ? "FAILED TO LOAD NOTE" : "文档加载失败"}
                     </p>
-                    <p className="vk-meta-label mt-1.5 font-mono">{docError}</p>
+                    <p className="vk-meta mt-1 font-mono">{docError}</p>
                   </div>
                 ) : (
                   <div className="vk-prose">
@@ -776,7 +883,7 @@ export function KnowledgeBasePage({
                             assetBaseUrl,
                           );
                           return (
-                            <figure className="my-8">
+                            <figure className="my-6">
                               <div className="vk-proof-frame">
                                 <img
                                   src={resolvedSrc}
@@ -786,7 +893,7 @@ export function KnowledgeBasePage({
                                 />
                               </div>
                               {alt && (
-                                <figcaption className="vk-meta-label mt-3 text-center">
+                                <figcaption className="vk-meta mt-2 text-left">
                                   {alt}
                                 </figcaption>
                               )}
@@ -860,15 +967,15 @@ export function KnowledgeBasePage({
                 )}
               </div>
 
-              {/* Quiet Footer Source Path */}
+              {/* Broadsheet Colophon Source Line */}
               <footer
-                className="mt-10 flex flex-wrap items-center justify-between gap-2 border-t pt-5 font-mono"
+                className="mt-10 flex flex-wrap items-center justify-between gap-2 border-t pt-4 font-mono"
                 style={{ borderColor: "var(--vk-border-default)" }}
               >
-                <span className="vk-meta-label">
+                <span className="vk-meta">
                   source: content/{activeDoc.path}
                 </span>
-                <span className="vk-meta-label">id: {activeDoc.id}</span>
+                <span className="vk-meta">id: {activeDoc.id}</span>
               </footer>
             </article>
           )}

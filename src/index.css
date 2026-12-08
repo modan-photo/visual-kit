@@ -1,59 +1,60 @@
 @import "tailwindcss";
 @import "./styles/tokens.css";
 
-/* Map scoped .vk-root tokens into Tailwind CSS v4 utilities without emitting
-   extra global :root color overrides. */
+/* Map .vk-root scoped tokens into Tailwind CSS v4 utilities without emitting
+   any global :root color or font overrides. */
 @theme inline {
-  --color-vk-bg: var(--vk-bg-base);
+  --color-vk-base: var(--vk-bg-base);
   --color-vk-surface: var(--vk-bg-surface);
-  --color-vk-elevated: var(--vk-bg-elevated);
-  --color-vk-text: var(--vk-text-primary);
-  --color-vk-secondary: var(--vk-text-secondary);
+  --color-vk-featured: var(--vk-bg-featured);
+  --color-vk-recessed: var(--vk-bg-recessed);
+  --color-vk-inverse: var(--vk-bg-inverse);
+
+  --color-vk-ink: var(--vk-text-primary);
+  --color-vk-caption: var(--vk-text-secondary);
   --color-vk-muted: var(--vk-text-muted);
-  --color-vk-subtle: var(--vk-text-muted);
-  --color-vk-border: var(--vk-border-default);
-  --color-vk-border-strong: var(--vk-border-strong);
-  --color-vk-primary: var(--vk-primary);
-  --color-vk-primary-hover: var(--vk-primary-hover);
-  --color-vk-primary-soft: var(--vk-primary-subtle);
-  --color-vk-primary-subtle: var(--vk-primary-subtle);
-  --color-vk-primary-border: var(--vk-primary-border);
-  --color-vk-primary-text: var(--vk-primary-text);
+  --color-vk-rule: var(--vk-border-default);
+  --color-vk-charcoal: var(--vk-border-strong);
+
+  --color-vk-signal: var(--vk-accent-signal);
+  --color-vk-signal-ink: var(--vk-accent-signal-ink);
+  --color-vk-desk-blue: var(--vk-accent-illustration);
   --color-vk-proof: var(--vk-canvas-proof);
+
   --color-vk-success: var(--vk-status-success);
   --color-vk-warning: var(--vk-status-warning);
   --color-vk-danger: var(--vk-status-danger);
 
-  --color-vk-brand-50: var(--vk-brand-50);
-  --color-vk-brand-100: var(--vk-brand-100);
-  --color-vk-brand-200: var(--vk-brand-200);
-  --color-vk-brand-300: var(--vk-brand-300);
-  --color-vk-brand-400: var(--vk-brand-400);
-  --color-vk-brand-500: var(--vk-brand-500);
-  --color-vk-brand-600: var(--vk-brand-600);
-  --color-vk-brand-700: var(--vk-brand-700);
-  --color-vk-brand-800: var(--vk-brand-800);
-  --color-vk-brand-900: var(--vk-brand-900);
-  --color-vk-brand-950: var(--vk-brand-950);
+  --font-vk-serif: var(--vk-font-serif);
+  --font-vk-sans: var(--vk-font-sans);
+  --font-vk-mono: var(--vk-font-mono);
 
-  --font-serif: var(--vk-font-serif);
-  --font-sans: var(--vk-font-sans);
-  --font-mono: var(--vk-font-mono);
+  --text-vk-caption: var(--vk-text-caption);
+  --text-vk-body: var(--vk-text-body);
+  --text-vk-subheading: var(--vk-text-subheading);
+  --text-vk-heading-sm: var(--vk-text-heading-sm);
+  --text-vk-heading: var(--vk-text-heading);
+  --text-vk-heading-lg: var(--vk-text-heading-lg);
+  --text-vk-heading-xl: var(--vk-text-heading-xl);
+  --text-vk-display: var(--vk-text-display);
+
+  --radius-vk-none: var(--vk-radius-none);
+  --radius-vk-card: var(--vk-radius-card);
+  --radius-vk-full: var(--vk-radius-full);
 }
 
 /* ==========================================================================
-   Gallery-Minimal Primitives (Strictly Scoped Under .vk-root)
-   Level 0 Flat Elevation (box-shadow: none everywhere). Max weight: 500.
+   Modan Visual Broadsheet Primitives (Strictly Scoped Under .vk-root)
+   Zero shadows globally. 1px #e0e0e0 hairlines. Strict Serif / Sans split.
    ========================================================================== */
 
 .vk-root {
   min-height: 100%;
   background-color: var(--vk-bg-base);
   color: var(--vk-text-primary);
-  font-family: var(--vk-font-sans);
-  font-weight: var(--vk-weight-regular);
-  font-feature-settings: normal;
-  accent-color: var(--vk-primary);
+  font-family: var(--vk-font-serif);
+  font-weight: 400;
+  accent-color: var(--vk-text-primary);
 }
 
 .vk-root[data-vk-mode="standalone"] {
@@ -63,18 +64,14 @@
 .vk-root *,
 .vk-root *::before,
 .vk-root *::after {
-  font-feature-settings: normal;
   box-shadow: none;
 }
 
-/* Flat Sticky Top Navigation Bar (Hairline Border, Zero Shadow) */
-.vk-root .vk-header {
-  position: sticky;
-  top: 0;
-  z-index: 40;
-  height: var(--vk-header-h);
-  background-color: var(--vk-header-bg);
-  border-bottom: 1px solid var(--vk-border-default);
+.vk-root .vk-container {
+  width: 100%;
+  max-width: var(--vk-page-max-width);
+  margin-inline: auto;
+  padding-inline: var(--vk-container-px);
 }
 
 .vk-root .vk-nav-scroll {
@@ -87,58 +84,123 @@
 }
 
 /* ==========================================================================
-   Typography Hierarchy Classes
+   1. Sticky Utility Bar (UI Chrome — Sans 13px / 700, #f8f8f8, 1px bottom)
    ========================================================================== */
 
-.vk-root .vk-hero-title {
-  font-family: var(--vk-font-serif);
-  font-size: var(--vk-size-hero);
-  font-weight: var(--vk-weight-regular);
-  line-height: var(--vk-lh-tight);
-  letter-spacing: var(--vk-ls-heading);
-  color: var(--vk-text-primary);
+.vk-root .vk-utility-bar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  height: var(--vk-utility-bar-h);
+  background-color: var(--vk-bg-surface);
+  border-bottom: 1px solid var(--vk-border-default);
+  font-family: var(--vk-font-sans);
+  font-size: var(--vk-text-caption);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: var(--vk-tracking-body);
 }
 
-.vk-root .vk-section-title {
-  font-family: var(--vk-font-serif);
-  font-size: var(--vk-size-section);
-  font-weight: var(--vk-weight-regular);
-  line-height: var(--vk-lh-section);
-  letter-spacing: var(--vk-ls-section);
-  color: var(--vk-text-primary);
-}
-
-.vk-root .vk-brand-mark {
+.vk-root .vk-utility-link {
   display: inline-flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
   align-items: center;
-  gap: 8px;
-  flex-shrink: 0;
+  gap: 5px;
   white-space: nowrap;
   background: transparent;
   border: none;
   border-radius: var(--vk-radius-none);
   padding: 6px 2px;
-  font-family: var(--vk-font-serif);
-  font-size: var(--vk-size-brand);
-  font-weight: var(--vk-weight-regular);
-  line-height: var(--vk-lh-tight);
-  letter-spacing: var(--vk-ls-brand);
+  font-family: var(--vk-font-sans);
+  font-size: var(--vk-text-caption);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: var(--vk-tracking-body);
   color: var(--vk-text-primary);
   text-decoration: none;
   cursor: pointer;
-  box-shadow: none;
-  transition: color 150ms ease;
+  transition: opacity 140ms ease;
 }
 
-.vk-root .vk-brand-mark:hover {
-  color: var(--vk-primary-text);
+.vk-root .vk-utility-link:hover,
+.vk-root .vk-utility-link[data-active="true"] {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
 }
 
-.vk-root .vk-brand-mark:focus-visible {
-  outline: 1px solid var(--vk-primary);
-  outline-offset: 4px;
+.vk-root .vk-utility-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: transparent;
+  border: none;
+  border-radius: var(--vk-radius-none);
+  padding: 6px 6px;
+  font-family: var(--vk-font-sans);
+  font-size: var(--vk-text-caption);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: var(--vk-tracking-body);
+  color: var(--vk-text-primary);
+  cursor: pointer;
+  transition: opacity 140ms ease;
+}
+
+.vk-root .vk-utility-icon-btn:hover {
+  opacity: 0.7;
+}
+
+/* SOLE Signal Yellow Primary CTA Button (Strictly for Utility Bar) */
+.vk-root .vk-signal-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  white-space: nowrap;
+  background-color: var(--vk-accent-signal);
+  color: var(--vk-accent-signal-ink);
+  border: none;
+  border-radius: var(--vk-radius-none);
+  padding: 8px 16px;
+  font-family: var(--vk-font-sans);
+  font-size: var(--vk-text-caption);
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: var(--vk-tracking-body);
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 140ms ease;
+}
+
+.vk-root .vk-signal-btn:hover {
+  background-color: var(--vk-accent-signal-hover);
+}
+
+.vk-root[data-vk-mode="embedded"] .vk-signal-btn {
+  padding: 6px 12px;
+}
+
+/* Compact Brand Mark (for Mobile Utility Bar & Embedded Header) */
+.vk-root .vk-brand-mark {
+  display: inline-flex;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  background: transparent;
+  border: none;
+  border-radius: var(--vk-radius-none);
+  padding: 4px 2px;
+  font-family: var(--vk-font-serif);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: var(--vk-tracking-display);
+  color: var(--vk-text-primary);
+  cursor: pointer;
 }
 
 .vk-root .vk-brand-mark-icon {
@@ -146,392 +208,449 @@
   width: 15px;
   height: 15px;
   flex-shrink: 0;
-  color: var(--vk-primary-text);
-  transition: color 150ms ease;
-}
-
-.vk-root .vk-brand-mark:hover .vk-brand-mark-icon {
-  color: var(--vk-primary-hover);
-}
-
-.vk-root .vk-brand-mark-text {
-  line-height: 1;
-  white-space: nowrap;
-}
-
-.vk-root .vk-nav-link {
-  position: relative;
-  display: inline-flex;
-  flex-direction: row;
-  flex-wrap: nowrap;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-  background: transparent;
-  border: none;
-  padding: 6px 2px;
-  font-family: var(--vk-font-serif);
-  font-size: var(--vk-size-nav);
-  font-weight: var(--vk-weight-regular);
-  line-height: var(--vk-lh-tight);
-  letter-spacing: var(--vk-ls-heading);
-  color: var(--vk-text-secondary);
-  text-decoration: none;
-  cursor: pointer;
-  transition: color 150ms ease;
-}
-
-.vk-root .vk-nav-link:hover {
-  color: var(--vk-primary-text);
-}
-
-.vk-root .vk-nav-link[data-active="true"] {
-  color: var(--vk-primary-text);
-}
-
-.vk-root .vk-nav-link[data-active="true"]::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 1px;
-  background-color: var(--vk-primary);
-}
-
-.vk-root .vk-nav-link:focus-visible,
-.vk-root .vk-link:focus-visible,
-.vk-root .vk-link-subtle:focus-visible,
-.vk-root .vk-pill-filter:focus-visible,
-.vk-root .vk-gallery-card:focus-visible {
-  outline: 1px solid var(--vk-primary);
-  outline-offset: 4px;
-}
-
-.vk-root .vk-sub-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: transparent;
-  border: none;
-  padding: 4px 0;
-  font-family: var(--vk-font-serif);
-  font-size: var(--vk-size-sub);
-  font-weight: var(--vk-weight-regular);
-  line-height: var(--vk-lh-tight);
-  letter-spacing: var(--vk-ls-heading);
-  color: var(--vk-text-secondary);
-  text-decoration: none;
-  cursor: pointer;
-  transition: color 150ms ease;
-}
-
-.vk-root .vk-sub-link:hover,
-.vk-root .vk-sub-link[data-active="true"] {
-  color: var(--vk-primary-text);
-}
-
-.vk-root .vk-module-label {
-  font-family: var(--vk-font-serif);
-  font-size: var(--vk-size-label);
-  font-weight: var(--vk-weight-regular);
-  line-height: var(--vk-lh-tight);
-  letter-spacing: var(--vk-ls-label);
-  text-transform: uppercase;
-  color: var(--vk-text-muted);
-}
-
-.vk-root .vk-item-title {
-  font-family: var(--vk-font-sans);
-  font-size: var(--vk-size-item);
-  font-weight: var(--vk-weight-medium);
-  line-height: var(--vk-lh-body);
-  letter-spacing: var(--vk-ls-body);
   color: var(--vk-text-primary);
 }
 
-.vk-root .vk-body-text {
-  font-family: var(--vk-font-sans);
-  font-size: var(--vk-size-body);
-  font-weight: var(--vk-weight-regular);
-  line-height: var(--vk-lh-body);
-  letter-spacing: var(--vk-ls-body);
-  color: var(--vk-text-secondary);
+/* ==========================================================================
+   2. Wordmark Masthead & Pipe-Separated Primary Section Nav
+   ========================================================================== */
+
+.vk-root .vk-masthead {
+  background-color: var(--vk-bg-base);
+  padding-top: var(--vk-space-6);
+  padding-bottom: var(--vk-space-5);
 }
 
-.vk-root .vk-meta-label {
-  font-family: var(--vk-font-sans);
-  font-size: var(--vk-size-meta);
-  font-weight: var(--vk-weight-regular);
-  line-height: var(--vk-lh-tight);
-  letter-spacing: var(--vk-ls-body);
-  color: var(--vk-text-muted);
+.vk-root .vk-masthead-wordmark {
+  display: inline-block;
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-family: var(--vk-font-serif);
+  font-size: var(--vk-text-display);
+  font-weight: 700;
+  line-height: var(--vk-leading-display);
+  letter-spacing: var(--vk-tracking-display);
+  color: var(--vk-text-primary);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.vk-root .vk-section-nav {
+  background-color: var(--vk-bg-base);
+  border-top: 1px solid var(--vk-border-default);
+  border-bottom: 1px solid var(--vk-text-primary);
+}
+
+.vk-root .vk-section-nav-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  white-space: nowrap;
+  background: transparent;
+  border: none;
+  border-radius: var(--vk-radius-none);
+  padding: 10px 4px;
+  font-family: var(--vk-font-serif);
+  font-size: var(--vk-text-caption);
+  font-weight: 400;
+  line-height: var(--vk-leading-caption);
+  letter-spacing: var(--vk-tracking-nav);
+  text-transform: uppercase;
+  color: var(--vk-text-primary);
+  cursor: pointer;
+  transition: opacity 140ms ease;
+}
+
+.vk-root .vk-section-nav-link:hover {
+  opacity: 0.65;
+}
+
+.vk-root .vk-section-nav-link[data-active="true"] {
+  font-weight: 700;
+}
+
+.vk-root .vk-section-nav-link[data-active="true"]::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  bottom: 0;
+  height: 2px;
+  background-color: var(--vk-text-primary);
+}
+
+.vk-root .vk-pipe-sep {
+  display: inline-block;
+  color: var(--vk-border-default);
+  font-family: var(--vk-font-serif);
+  font-size: var(--vk-text-caption);
+  line-height: 1;
+  user-select: none;
 }
 
 /* ==========================================================================
-   Buttonless UI Primitives
+   3. Editorial Serif & UI Typography Classes (Strict Left Alignment)
    ========================================================================== */
 
-/* Primary Plain Text Link (Zero fill, zero border, hover cyan-teal + hairline underline) */
-.vk-root .vk-link {
+.vk-root .vk-eyebrow {
+  font-family: var(--vk-font-serif);
+  font-size: var(--vk-text-caption);
+  font-weight: 400;
+  line-height: var(--vk-leading-caption);
+  letter-spacing: var(--vk-tracking-caption);
+  text-transform: uppercase;
+  color: var(--vk-text-primary);
+}
+
+.vk-root .vk-title-xl {
+  font-family: var(--vk-font-serif);
+  font-size: var(--vk-text-heading-xl);
+  font-weight: 400;
+  line-height: var(--vk-leading-heading-xl);
+  letter-spacing: var(--vk-tracking-display);
+  color: var(--vk-text-primary);
+  text-align: left;
+}
+
+.vk-root .vk-title-lg {
+  font-family: var(--vk-font-serif);
+  font-size: var(--vk-text-heading-lg);
+  font-weight: 400;
+  line-height: var(--vk-leading-heading);
+  letter-spacing: var(--vk-tracking-display);
+  color: var(--vk-text-primary);
+  text-align: left;
+}
+
+.vk-root .vk-title-md {
+  font-family: var(--vk-font-serif);
+  font-size: var(--vk-text-heading);
+  font-weight: 400;
+  line-height: var(--vk-leading-heading);
+  letter-spacing: var(--vk-tracking-display);
+  color: var(--vk-text-primary);
+  text-align: left;
+}
+
+.vk-root .vk-title-sm {
+  font-family: var(--vk-font-serif);
+  font-size: var(--vk-text-heading-sm);
+  font-weight: 400;
+  line-height: var(--vk-leading-heading-sm);
+  letter-spacing: var(--vk-tracking-display);
+  color: var(--vk-text-primary);
+  text-align: left;
+}
+
+.vk-root .vk-subheading {
+  font-family: var(--vk-font-serif);
+  font-size: var(--vk-text-subheading);
+  font-weight: 400;
+  line-height: var(--vk-leading-subheading);
+  letter-spacing: var(--vk-tracking-body);
+  color: var(--vk-text-primary);
+  text-align: left;
+}
+
+.vk-root .vk-deck {
+  font-family: var(--vk-font-serif);
+  font-size: var(--vk-text-body);
+  font-weight: 400;
+  line-height: var(--vk-leading-body);
+  letter-spacing: var(--vk-tracking-body);
+  color: var(--vk-text-secondary);
+}
+
+.vk-root .vk-meta {
+  font-family: var(--vk-font-serif);
+  font-size: var(--vk-text-caption);
+  font-weight: 400;
+  line-height: var(--vk-leading-caption);
+  letter-spacing: var(--vk-tracking-body);
+  color: var(--vk-text-muted);
+}
+
+.vk-root .vk-ui-label {
+  font-family: var(--vk-font-sans);
+  font-size: var(--vk-text-caption);
+  font-weight: 700;
+  line-height: var(--vk-leading-caption);
+  letter-spacing: var(--vk-tracking-body);
+  color: var(--vk-text-primary);
+}
+
+/* ==========================================================================
+   4. Interactive Controls, Rule Tags, Studio Sidebar & Tool Indicator Badge
+   ========================================================================== */
+
+.vk-root .vk-action-link {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   background: transparent;
   border: none;
-  border-radius: 0;
-  padding: 6px 0;
+  border-radius: var(--vk-radius-none);
+  padding: 4px 0;
   font-family: var(--vk-font-sans);
-  font-size: var(--vk-size-body);
-  font-weight: var(--vk-weight-regular);
-  line-height: var(--vk-lh-tight);
-  letter-spacing: var(--vk-ls-body);
+  font-size: var(--vk-text-caption);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: var(--vk-tracking-body);
   color: var(--vk-text-primary);
   text-align: left;
   text-decoration: none;
   cursor: pointer;
-  transition: color 150ms ease;
 }
 
-.vk-root .vk-link:hover {
-  color: var(--vk-primary-text);
-  text-decoration: underline;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 5px;
-}
-
-.vk-root .vk-link-accent {
-  color: var(--vk-primary-text);
-}
-
-.vk-root .vk-link-accent:hover {
-  color: var(--vk-primary-hover);
-}
-
-.vk-root .vk-link-subtle {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  background: transparent;
-  border: none;
-  border-radius: 0;
-  padding: 6px 0;
-  font-family: var(--vk-font-sans);
-  font-size: var(--vk-size-meta);
-  font-weight: var(--vk-weight-regular);
-  line-height: var(--vk-lh-tight);
-  letter-spacing: var(--vk-ls-body);
-  color: var(--vk-text-secondary);
-  text-decoration: none;
-  cursor: pointer;
-  transition: color 150ms ease;
-}
-
-.vk-root .vk-link-subtle:hover {
-  color: var(--vk-primary-text);
+.vk-root .vk-action-link:hover {
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 4px;
 }
 
-/* Sole Button-like Primitive: Borderless 60px Pill Filter */
-.vk-root .vk-pill-filter {
+.vk-root .vk-action-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border: none;
-  border-radius: var(--vk-radius-pill);
   background-color: transparent;
-  padding: 6px 14px;
+  border: 1px solid var(--vk-border-strong);
+  border-radius: var(--vk-radius-none);
+  padding: 7px 14px;
   font-family: var(--vk-font-sans);
-  font-size: var(--vk-size-pill);
-  font-weight: var(--vk-weight-regular);
-  line-height: var(--vk-lh-tight);
-  letter-spacing: var(--vk-ls-pill);
+  font-size: var(--vk-text-caption);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: var(--vk-tracking-body);
+  color: var(--vk-text-primary);
+  cursor: pointer;
+  transition:
+    background-color 140ms ease,
+    color 140ms ease;
+}
+
+.vk-root .vk-action-btn:hover {
+  background-color: var(--vk-bg-inverse);
+  color: var(--vk-text-inverse);
+}
+
+/* Sharp 0px Filter / Tag Chip (Replaces old 60px pill filters) */
+.vk-root .vk-tag-rule {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background-color: transparent;
+  border: 1px solid var(--vk-border-default);
+  border-radius: var(--vk-radius-none);
+  padding: 5px 12px;
+  font-family: var(--vk-font-sans);
+  font-size: var(--vk-text-caption);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: var(--vk-tracking-body);
   color: var(--vk-text-secondary);
   cursor: pointer;
   transition:
-    background-color 150ms ease,
-    color 150ms ease;
+    background-color 140ms ease,
+    color 140ms ease,
+    border-color 140ms ease;
 }
 
-.vk-root .vk-pill-filter:hover {
+.vk-root .vk-tag-rule:hover {
+  border-color: var(--vk-border-strong);
   color: var(--vk-text-primary);
 }
 
-.vk-root .vk-pill-filter[data-active="true"] {
-  background-color: var(--vk-primary-subtle);
-  color: var(--vk-primary-text);
+.vk-root .vk-tag-rule[data-active="true"] {
+  background-color: var(--vk-bg-inverse);
+  border-color: var(--vk-bg-inverse);
+  color: var(--vk-text-inverse);
+  font-weight: 700;
 }
 
-/* Frameless Gallery Card (Transparent, Zero Border, Zero Radius, Zero Shadow) */
-.vk-root .vk-gallery-card {
+/* MODAN STUDIO Persistent Sidebar Card */
+.vk-root .vk-studio-bar {
+  background-color: var(--vk-bg-inverse);
+  color: var(--vk-text-inverse);
+  border-radius: var(--vk-radius-none);
+  padding: 10px 16px;
+  font-family: var(--vk-font-serif);
+  font-size: var(--vk-text-caption);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.vk-root .vk-studio-body {
+  background-color: var(--vk-bg-featured);
+  border-radius: var(--vk-radius-none);
+  padding: var(--vk-card-padding);
+}
+
+.vk-root .vk-studio-launch {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background-color: var(--vk-bg-inverse);
+  color: var(--vk-text-inverse);
+  border: none;
+  border-radius: var(--vk-radius-none);
+  padding: 10px 14px;
+  font-family: var(--vk-font-sans);
+  font-size: var(--vk-text-caption);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: var(--vk-tracking-body);
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: opacity 140ms ease;
+}
+
+.vk-root .vk-studio-launch:hover {
+  opacity: 0.86;
+}
+
+/* 24px Circular Signal Yellow Tool / Recipe Indicator Badge */
+.vk-root .vk-tool-badge {
+  display: inline-flex;
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--vk-radius-full);
+  background-color: var(--vk-accent-signal);
+  color: var(--vk-accent-signal-ink);
+}
+
+/* Editorial Card Click Surface (Frameless on Pure White Base) */
+.vk-root .vk-editorial-card {
   display: flex;
   flex-direction: column;
-  background-color: transparent;
+  width: 100%;
+  background: transparent;
   border: none;
   border-radius: var(--vk-radius-none);
   padding: 0;
   text-align: left;
   cursor: pointer;
-  transition: opacity 160ms ease;
 }
 
-.vk-root .vk-gallery-card:hover .vk-gallery-card-title {
-  color: var(--vk-primary-text);
+.vk-root .vk-editorial-card:hover .vk-editorial-card-title {
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
 }
 
-.vk-root .vk-gallery-card:hover .vk-gallery-media {
-  opacity: 0.92;
+/* Designated Image Container Cap (Max 8px radius, Hero Feature Row only) */
+.vk-root .vk-feature-media {
+  overflow: hidden;
+  border-radius: var(--vk-radius-card);
 }
 
-.vk-root .vk-gallery-media {
-  transition: opacity 160ms ease;
-}
-
-/* Compact Workbench Hub Entry Card (Overview Navigation Grid) */
-.vk-root .vk-hub-card {
-  display: flex;
-  flex-direction: column;
+/* Hairline Search Input */
+.vk-root .vk-input-rule {
   width: 100%;
-  padding: 16px 18px;
-  border: 1px solid var(--vk-border-default);
-  border-radius: 6px;
-  background-color: var(--vk-bg-base);
-  text-align: left;
-  cursor: pointer;
-  transition:
-    background-color 150ms ease,
-    border-color 150ms ease;
-}
-
-.vk-root .vk-hub-card:hover {
   background-color: var(--vk-bg-surface);
-  border-color: var(--vk-primary-border);
-}
-
-.vk-root .vk-hub-card-title {
-  color: var(--vk-text-primary);
-  transition: color 150ms ease;
-}
-
-.vk-root .vk-hub-card:hover .vk-hub-card-title {
-  color: var(--vk-primary-text);
-}
-
-.vk-root .vk-hub-card:focus-visible {
-  outline: 1px solid var(--vk-primary);
-  outline-offset: 2px;
-}
-
-/* Minimal Hairline Search Input */
-.vk-root .vk-input-line {
-  width: 100%;
-  background: transparent;
-  border: none;
-  border-bottom: 1px solid var(--vk-border-default);
+  border: 1px solid var(--vk-border-default);
   border-radius: var(--vk-radius-none);
-  padding: 8px 28px 8px 26px;
+  padding: 8px 30px 8px 30px;
   font-family: var(--vk-font-sans);
-  font-size: var(--vk-size-body);
-  font-weight: var(--vk-weight-regular);
-  line-height: var(--vk-lh-tight);
-  letter-spacing: var(--vk-ls-body);
+  font-size: var(--vk-text-caption);
+  font-weight: 400;
+  line-height: 1.2;
+  letter-spacing: var(--vk-tracking-body);
   color: var(--vk-text-primary);
   outline: none;
-  transition: border-color 150ms ease;
+  transition: border-color 140ms ease;
 }
 
-.vk-root .vk-input-line::placeholder {
+.vk-root .vk-input-rule::placeholder {
   color: var(--vk-text-muted);
 }
 
-.vk-root .vk-input-line:focus {
-  border-bottom-color: var(--vk-primary);
+.vk-root .vk-input-rule:focus {
+  border-color: var(--vk-border-strong);
 }
 
-/* Proofing Neutral Gray Image Frame (Zero Radius, Zero Shadow) */
+/* 0% Saturation Neutral Gray Proofing Canvas (Mandatory for Color/Photo Inspection) */
 .vk-root .vk-proof-frame {
   background-color: var(--vk-canvas-proof);
   border-radius: var(--vk-radius-none);
   padding: 12px;
 }
 
-/* Inline Technical Code & Tabular Numerals for Monospace Data */
+/* Focus Visibility (Sharp 1px Ink Outline) */
+.vk-root .vk-utility-link:focus-visible,
+.vk-root .vk-utility-icon-btn:focus-visible,
+.vk-root .vk-signal-btn:focus-visible,
+.vk-root .vk-section-nav-link:focus-visible,
+.vk-root .vk-action-link:focus-visible,
+.vk-root .vk-action-btn:focus-visible,
+.vk-root .vk-tag-rule:focus-visible,
+.vk-root .vk-studio-launch:focus-visible,
+.vk-root .vk-editorial-card:focus-visible,
+.vk-root .vk-brand-mark:focus-visible,
+.vk-root .vk-masthead-wordmark:focus-visible {
+  outline: 1px solid var(--vk-border-strong);
+  outline-offset: 2px;
+}
+
+/* Monospace Technical Data */
 .vk-root code,
 .vk-root pre,
 .vk-root .font-mono {
+  font-family: var(--vk-font-mono);
   font-variant-numeric: tabular-nums;
 }
 
 .vk-root .vk-inline-code {
   font-family: var(--vk-font-mono);
-  font-size: 0.9em;
+  font-size: 0.88em;
   letter-spacing: 0;
   color: var(--vk-text-primary);
 }
 
-/* Flat Theme-Aware Tool Controls (Select / Range / Number Inputs) */
-.vk-root select,
-.vk-root input[type="range"] {
-  accent-color: var(--vk-primary);
-}
-
-.vk-root select {
-  background-color: var(--vk-bg-base);
-  color: var(--vk-text-primary);
-  border: 1px solid var(--vk-border-default);
-  border-radius: var(--vk-radius-none);
-}
-
-/* Vertical 1x16px Hairline Divider */
 .vk-root .vk-nav-divider {
   display: inline-block;
   width: 1px;
-  height: 16px;
+  height: 14px;
   flex-shrink: 0;
   background-color: var(--vk-border-default);
 }
 
-/* Section Rhythm Helpers */
-.vk-root .vk-section-space {
-  padding-top: var(--vk-space-xl);
-  padding-bottom: var(--vk-space-xl);
-}
-
 /* Mobile Touch Target Guarantee (>= 44px) */
 @media (max-width: 767px) {
-  .vk-root .vk-brand-mark,
-  .vk-root .vk-link,
-  .vk-root .vk-link-subtle,
-  .vk-root .vk-nav-link,
-  .vk-root .vk-sub-link,
-  .vk-root .vk-pill-filter,
-  .vk-root .vk-touch-target {
+  .vk-root .vk-touch-target,
+  .vk-root .vk-section-nav-link,
+  .vk-root .vk-tag-rule,
+  .vk-root .vk-action-link {
     min-height: 44px;
-    padding-top: 10px;
-    padding-bottom: 10px;
   }
 
   .vk-root .vk-icon-touch {
-    min-width: 44px;
-    justify-content: center;
+    min-width: 40px;
+    min-height: 40px;
   }
 }
 
 /* ==========================================================================
-   Markdown Prose Typography (.vk-prose)
-   Body: 14px / 400 / lh 1.8 / ls 0.05em. Headings: Serif / 400. Strong: 500.
+   5. Editorial Markdown Prose (.vk-prose)
+   Strictly Editorial Serif (--vk-font-serif), 16px body, -0.02em left headings
    ========================================================================== */
 
 .vk-root .vk-prose {
   color: var(--vk-text-primary);
-  font-family: var(--vk-font-sans);
-  font-size: var(--vk-size-body);
-  font-weight: var(--vk-weight-regular);
-  line-height: var(--vk-lh-body);
-  letter-spacing: var(--vk-ls-body);
+  font-family: var(--vk-font-serif);
+  font-size: var(--vk-text-body);
+  font-weight: 400;
+  line-height: var(--vk-leading-prose);
+  letter-spacing: var(--vk-tracking-body);
 }
 
 .vk-root .vk-prose > :first-child {
@@ -540,68 +659,69 @@
 
 .vk-root .vk-prose h1,
 .vk-root .vk-prose h2,
-.vk-root .vk-prose h3 {
+.vk-root .vk-prose h3,
+.vk-root .vk-prose h4 {
   font-family: var(--vk-font-serif);
-  font-weight: var(--vk-weight-regular);
   color: var(--vk-text-primary);
-  scroll-margin-top: calc(var(--vk-header-h) + 20px);
+  text-align: left;
+  scroll-margin-top: calc(var(--vk-utility-bar-h) + 20px);
 }
 
 .vk-root .vk-prose h1 {
-  font-size: var(--vk-size-hero);
-  line-height: var(--vk-lh-tight);
-  letter-spacing: var(--vk-ls-heading);
-  margin-top: var(--vk-space-l);
-  margin-bottom: var(--vk-space-s);
+  font-size: var(--vk-text-heading-xl);
+  font-weight: 400;
+  line-height: var(--vk-leading-heading-xl);
+  letter-spacing: var(--vk-tracking-display);
+  margin-top: var(--vk-space-8);
+  margin-bottom: var(--vk-space-4);
 }
 
 .vk-root .vk-prose h2 {
-  font-size: var(--vk-size-section);
-  line-height: var(--vk-lh-section);
-  letter-spacing: var(--vk-ls-section);
-  margin-top: var(--vk-space-l);
-  margin-bottom: var(--vk-space-s);
-  padding-bottom: var(--vk-space-xs);
+  font-size: var(--vk-text-heading);
+  font-weight: 400;
+  line-height: var(--vk-leading-heading);
+  letter-spacing: var(--vk-tracking-display);
+  margin-top: var(--vk-space-8);
+  margin-bottom: var(--vk-space-3);
+  padding-bottom: var(--vk-space-2);
   border-bottom: 1px solid var(--vk-border-default);
 }
 
 .vk-root .vk-prose h3 {
-  font-size: var(--vk-size-sub);
-  line-height: var(--vk-lh-tight);
-  letter-spacing: var(--vk-ls-heading);
-  margin-top: var(--vk-space-m);
-  margin-bottom: var(--vk-space-xs);
+  font-size: var(--vk-text-heading-sm);
+  font-weight: 400;
+  line-height: var(--vk-leading-heading-sm);
+  letter-spacing: var(--vk-tracking-display);
+  margin-top: var(--vk-space-6);
+  margin-bottom: var(--vk-space-2);
 }
 
 .vk-root .vk-prose h4 {
-  font-family: var(--vk-font-sans);
-  font-size: var(--vk-size-item);
-  font-weight: var(--vk-weight-medium);
-  line-height: var(--vk-lh-body);
-  letter-spacing: var(--vk-ls-body);
-  color: var(--vk-text-primary);
-  margin-top: var(--vk-space-m);
-  margin-bottom: var(--vk-space-xs);
-  scroll-margin-top: calc(var(--vk-header-h) + 20px);
+  font-size: var(--vk-text-subheading);
+  font-weight: 700;
+  line-height: var(--vk-leading-subheading);
+  letter-spacing: var(--vk-tracking-body);
+  margin-top: var(--vk-space-5);
+  margin-bottom: var(--vk-space-2);
 }
 
 .vk-root .vk-prose p {
   margin-top: 0;
-  margin-bottom: var(--vk-space-s);
+  margin-bottom: var(--vk-space-4);
   color: var(--vk-text-primary);
 }
 
 .vk-root .vk-prose strong,
 .vk-root .vk-prose b {
-  font-weight: var(--vk-weight-medium);
+  font-weight: 700;
   color: var(--vk-text-primary);
 }
 
 .vk-root .vk-prose ul,
 .vk-root .vk-prose ol {
   margin-top: 0;
-  margin-bottom: var(--vk-space-s);
-  padding-left: 20px;
+  margin-bottom: var(--vk-space-4);
+  padding-left: 22px;
 }
 
 .vk-root .vk-prose ul {
@@ -618,28 +738,27 @@
 }
 
 .vk-root .vk-prose li::marker {
-  color: var(--vk-text-muted);
+  color: var(--vk-text-secondary);
 }
 
 .vk-root .vk-prose a {
-  color: var(--vk-primary-text);
-  text-decoration: none;
-  border-bottom: 1px solid var(--vk-primary-border);
-  transition:
-    color 150ms ease,
-    border-color 150ms ease;
+  color: var(--vk-text-primary);
+  text-decoration: underline;
+  text-decoration-color: var(--vk-border-strong);
+  text-decoration-thickness: 1px;
+  text-underline-offset: 3px;
+  transition: opacity 140ms ease;
 }
 
 .vk-root .vk-prose a:hover {
-  color: var(--vk-primary-hover);
-  border-bottom-color: var(--vk-primary-hover);
+  opacity: 0.65;
 }
 
 .vk-root .vk-prose blockquote {
-  margin: var(--vk-space-m) 0;
-  padding: var(--vk-space-s) var(--vk-space-m);
-  border-left: 1px solid var(--vk-primary);
-  background-color: var(--vk-bg-surface);
+  margin: var(--vk-space-6) 0;
+  padding: var(--vk-space-4) var(--vk-space-5);
+  border-left: 2px solid var(--vk-text-primary);
+  background-color: var(--vk-bg-featured);
   border-radius: var(--vk-radius-none);
   color: var(--vk-text-secondary);
 }
@@ -651,23 +770,23 @@
 
 .vk-root .vk-prose code {
   font-family: var(--vk-font-mono);
-  font-size: 0.88em;
-  background-color: var(--vk-code-bg);
+  font-size: 0.85em;
+  background-color: var(--vk-bg-recessed);
   border-radius: var(--vk-radius-none);
   padding: 2px 5px;
   color: var(--vk-text-primary);
 }
 
 .vk-root .vk-prose pre {
-  margin: var(--vk-space-m) 0;
-  padding: var(--vk-space-s) var(--vk-space-m);
+  margin: var(--vk-space-5) 0;
+  padding: var(--vk-space-4);
   overflow-x: auto;
-  background-color: var(--vk-code-bg);
+  background-color: var(--vk-bg-surface);
   border: 1px solid var(--vk-border-default);
   border-radius: var(--vk-radius-none);
   font-family: var(--vk-font-mono);
   font-size: 13px;
-  line-height: 1.7;
+  line-height: 1.65;
   letter-spacing: 0;
 }
 
@@ -680,31 +799,32 @@
 .vk-root .vk-prose table {
   width: 100%;
   border-collapse: collapse;
-  margin: var(--vk-space-m) 0;
-  font-size: 13px;
-  line-height: var(--vk-lh-body);
+  margin: var(--vk-space-5) 0;
+  font-size: 14px;
+  line-height: var(--vk-leading-body);
   display: block;
   overflow-x: auto;
 }
 
 .vk-root .vk-prose th,
 .vk-root .vk-prose td {
-  padding: 10px 14px;
+  padding: 10px 12px;
   border-bottom: 1px solid var(--vk-border-default);
   text-align: left;
   vertical-align: top;
 }
 
 .vk-root .vk-prose th {
-  background-color: var(--vk-bg-surface);
-  font-weight: var(--vk-weight-medium);
+  background-color: var(--vk-bg-featured);
+  border-bottom: 1px solid var(--vk-text-primary);
+  font-weight: 700;
   color: var(--vk-text-primary);
 }
 
 .vk-root .vk-prose hr {
   border: 0;
   border-top: 1px solid var(--vk-border-default);
-  margin: var(--vk-space-l) 0;
+  margin: var(--vk-space-8) 0;
 }
 
 .vk-root .vk-prose img {
