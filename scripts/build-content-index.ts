@@ -12,7 +12,9 @@ interface ContentDocItem {
   status: string;
   tags: string[];
   linked_recipes: string[];
+  linked_tools: string[];
   dominant_palette: string[];
+  reference_images: string[];
   feature_potential: string;
   target_feature: string;
   path: string;
@@ -86,10 +88,9 @@ const KNOWN_MODULES: Array<Omit<ContentModuleMeta, "docCount">> = [
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const siteDir = path.resolve(__dirname, "..");
-const repoRoot = path.resolve(siteDir, "..");
+const repoRoot = path.resolve(__dirname, "..");
 const sourceContentDir = path.join(repoRoot, "content");
-const publicDir = path.join(siteDir, "public");
+const publicDir = path.join(repoRoot, "public");
 const targetContentDir = path.join(publicDir, "content");
 const targetIndexPath = path.join(publicDir, "content-index.json");
 
@@ -264,6 +265,29 @@ function asStringArray(value: string | string[] | undefined): string[] {
   return [];
 }
 
+function extractReferenceImages(
+  markdown: string,
+  frontmatterImages: string[],
+): string[] {
+  const normalized = markdown.replace(/^\uFEFF/, "");
+  const body = normalized
+    .replace(/^---\r?\n[\s\S]*?\r?\n---(?:\r?\n|$)/, "")
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .replace(/```[\s\S]*?```/g, "");
+
+  const images = new Set<string>(frontmatterImages);
+  const imagePattern = /!\[[^\]]*\]\(\s*([^)\s]+)(?:\s+["'][^"']*["'])?\s*\)/g;
+  let match: RegExpExecArray | null;
+  while ((match = imagePattern.exec(body)) !== null) {
+    const rawUrl = match[1]?.trim();
+    if (rawUrl) {
+      images.add(rawUrl);
+    }
+  }
+
+  return Array.from(images);
+}
+
 function walkFiles(dir: string): string[] {
   if (!fs.existsSync(dir)) {
     return [];
@@ -328,7 +352,12 @@ function buildDocsIndex(): ContentDocItem[] {
       status: asString(fm.status, "draft"),
       tags: asStringArray(fm.tags),
       linked_recipes: asStringArray(fm.linked_recipes),
+      linked_tools: asStringArray(fm.linked_tools),
       dominant_palette: asStringArray(fm.dominant_palette),
+      reference_images: extractReferenceImages(
+        raw,
+        asStringArray(fm.reference_images),
+      ),
       feature_potential: asString(fm.feature_potential, "none"),
       target_feature: asString(fm.target_feature, ""),
       path: relPosix,

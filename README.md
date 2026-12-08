@@ -4,12 +4,18 @@
 
 ## 顶层目录职责
 
-仓库采用**数据与应用解耦**的顶层结构，分为纯静态知识内容层（`content/`）与工具应用层（`tools/`）：
+仓库采用**数据与应用解耦、单一前端工程收敛**的顶层结构，将纯静态知识内容层（`content/`）与统一前端工程（根目录 `src/`、`scripts/`、`public/`）并列组织：
 
 ```text
 ./
 ├── README.md
-├── FEATURE-BACKLOG.md
+├── DESIGN.md                      # 视觉与交互设计规范（Modan Visual）
+├── FEATURE-BACKLOG.md             # 工具化需求演进清单
+├── package.json                   # 统一前端与微前端构建工程（React + TypeScript + Vite + Tailwind CSS v4）
+├── tsconfig.json                  # 路径别名：@/* -> ./src/*，@tools/* -> ./src/tools/*
+├── tsconfig.micro.json            # 微前端类型声明构建配置
+├── vite.config.ts                 # 独立站点（dist/standalone）与微前端（dist/micro）双模式构建配置
+├── index.html
 ├── content/                       # 纯静态数据源（Markdown / JSON / 媒体资源）
 │   ├── 00-templates/              # 标准化 Markdown 文档模板
 │   ├── 01-theory-foundation/      # 底层视觉与色彩理论
@@ -20,13 +26,29 @@
 │   ├── 06-case-studies/           # 电影、摄影与绘画艺术的拉片与视觉拆解
 │   ├── 07-gear-and-hardware/      # 摄影设备科普、光学滤镜、控光与校色硬件指南
 │   └── assets/                    # 统一静态图片资源目录（cases / film / diagrams / gear）
-├── site/                          # 前端站点与微前端子模块工程（React + TypeScript + Vite + Tailwind CSS v4）
-└── tools/                         # 衍生工具与核心算法模块（按独立子目录演进）
+├── scripts/
+│   └── build-content-index.ts     # 扫描 ./content/ 生成 public/content-index.json 并同步静态内容
+├── public/                        # 静态公共资源（构建期生成 content-index.json 与 content/，不入库）
+└── src/
+    ├── entry-standalone.tsx       # 独立站点入口
+    ├── entry-micro.tsx            # 微前端 ESM 与 Web Component（<visual-kit-app>）入口
+    ├── core/
+    │   └── content-tool-bridge.ts # content/ ↔ src/tools/ 基于 ID 的双向关联与上下文装配桥梁
+    ├── tools/                     # 衍生工具与核心算法模块（按需分层演进）
+    │   ├── types.ts               # ToolManifest / ToolViewProps / ToolLaunchContext 统一契约
+    │   ├── registry.ts            # 轻量工具注册表（React.lazy 按需注册）
+    │   ├── shared/                # （按需扩展）无框架依赖公共算法与引擎层
+    │   └── modules/<tool-id>/     # （按需扩展）独立工具切片（入口 View.tsx）
+    ├── components/                # UI 组件
+    ├── pages/                     # 概览、知识库、配方库与工具箱页面
+    ├── lib/                       # 路径解析、Markdown 处理与路由
+    ├── styles/                    # .vk-root / --vk-* 作用域隔离设计令牌
+    └── types/                     # 内容索引与宿主通信契约（VisualKitProps）
 ```
 
 - **`content/`（纯静态内容与参数资产）**：仅包含 Markdown 文档、JSON Schema/配方与静态媒体资源，不混入任何前端构建产物或业务代码。
-- **`tools/`（配套工具与应用）**：承载由 `content/` 衍生开发的工具与微前端应用项目（如预设解析器、WebGL/Shader 预览器、知识库独立/嵌入式子应用等）。当前保持为空目录，后续按需以独立子目录形式新增。
-- **`FEATURE-BACKLOG.md`**：追踪从 `content/` 提炼并计划落地到 `tools/` 的工具化需求清单。
+- **`src/tools/`（衍生工具与算法扩展层）**：承载由 `content/` 衍生开发的交互控件、算法与预设工具；当前仅落盘最小化契约（`types.ts`）与空注册表（`registry.ts`），后续按 `shared/`（公共引擎）+ `modules/<tool-id>/`（独立工具切片）增量扩展。
+- **`FEATURE-BACKLOG.md`**：追踪从 `content/` 提炼并计划落地到 `src/tools/` 的工具化需求清单。
 
 ## 文件命名规范
 
@@ -60,6 +82,7 @@ tags: []
 feature_potential: none # none | ui-helper | shader-algo | preset-data
 target_feature: ""
 linked_recipes: [] # 关联 content/03-parameters-recipes/recipes/ 下的标准预设 ID 或文件名
+linked_tools: [] # 关联 src/tools/registry.ts 中的工具 id，如 [squint-test, preset-compare]
 ---
 ```
 
@@ -76,6 +99,18 @@ linked_recipes: [] # 关联 content/03-parameters-recipes/recipes/ 下的标准�
   - `preset-data`：可转化为结构化参数/预设数据
 - `target_feature`：若 `feature_potential` 非 `none`，填写对应的目标功能名并同步登记到 [FEATURE-BACKLOG.md](./FEATURE-BACKLOG.md)。
 - `linked_recipes`：关联 `content/03-parameters-recipes/recipes/` 下的标准预设 ID 或文件名，用于在点击案例/风格时触发预设应用回调。
+- `linked_tools`：关联 `src/tools/registry.ts` 中注册的工具 `id` 列表（如 `[squint-test, preset-compare]`），用于与工具注册表建立双向索引。
+
+## `content/` 与 `src/tools/` 双向关联规范
+
+为实现知识文档与交互工具的松耦合联动，仓库通过 **ID 契约 + 桥梁层** 建立双向关联：
+
+1. **文档侧声明（`linked_tools`）**：在 Markdown 文档 Frontmatter 中通过 `linked_tools` 声明关联的工具 `id`；构建期由 `scripts/build-content-index.ts` 提取并标准化为 `string[]` 写入 `public/content-index.json`。
+2. **工具侧注册（`ToolManifest`）**：在 `src/tools/registry.ts` 的 `TOOL_REGISTRY` 中通过 `React.lazy` 注册每个工具的 `ToolManifest`（位于 `src/tools/modules/<tool-id>/View.tsx`），并在 `relatedDocIds` 中声明反向关联的文档 `id`（如 `TH-COL-001`）。
+3. **桥梁层聚合与上下文装配（`src/core/content-tool-bridge.ts`）**：
+   - `getToolsForDoc(doc)`：合并文档自身的 `linked_tools` 与注册表中 `relatedDocIds` 命中该文档的工具，去重后返回 `ToolManifest[]`。
+   - `getDocsForTool(toolId, allDocs)`：合并目标工具的 `relatedDocIds` 与所有 `linked_tools` 包含 `toolId` 的文档，去重后返回文档列表。
+   - `buildToolLaunchContext(doc, assetBaseUrl?)`：将文档的 `id`、`linked_recipes`、`dominant_palette` 及经 `assetBaseUrl` 解析后的参考图组装为 `ToolLaunchContext`，支持以全屏（`mode="full"`）或文档内嵌（`mode="embed"`）形态启动工具。
 
 ## 微前端适配与内容组织规范
 
@@ -86,39 +121,37 @@ linked_recipes: [] # 关联 content/03-parameters-recipes/recipes/ 下的标准�
 3. **宿主通信契约预留**：
    - **宿主 → 子应用（知识定位）**：宿主传入 `activeTopic` 参数，与文档 Frontmatter 中的全局唯一 `id`（如 `TH-COL-001`、`SOP-DGN-001`）精确匹配，实现从业务界面直达对应知识卡片或排障文档。
    - **子应用 → 宿主（预设回传）**：文档通过 `linked_recipes` 绑定 `content/03-parameters-recipes/recipes/` 下的标准 JSON 预设；用户在子应用中点击案例或风格预设时，触发 `onApplyPreset(standardJson)` 回调将标准参数传递给宿主执行渲染或调色。
-4. **`tools/` 演进约定**：`tools/` 目录当前保持干净，不预先初始化脚手架；后续按需按职责分层创建独立子目录：
-   - `tools/core/`：无前端框架依赖的核心逻辑层（纯 TypeScript 参数 Schema 校验、预设解析/转换器、WebGL/Shader 调色引擎等）。
-   - `tools/kb-app/`：支持「独立运行预览」与「微前端子应用 / 侧边面板」双入口的视图应用层。
+4. **`src/tools/` 演进约定**：前端通过 `@tools/*` 别名映射至 `./src/tools/*`，保持与静态内容源解耦演进：
+   - `src/tools/types.ts` & `src/tools/registry.ts`：统一工具清单契约（`ToolManifest`、`ToolViewProps`、`ToolLaunchContext`）与按需懒加载注册表。
+   - `src/tools/shared/`：无前端框架依赖的核心逻辑与算法层（纯 TypeScript 参数 Schema 校验、预设解析/转换器、WebGL/Shader 调色引擎等）。
+   - `src/tools/modules/<tool-id>/`：独立衍生工具切片，实现全屏工作台与文档内嵌双形态视图（`View.tsx`）。
 
-## 前端开发与构建（`site/`）
+## 前端开发与构建
 
-前端工程收敛在 `site/` 目录下，默认作为**独立项目**维护与构建，同时支持构建为自包含的**微前端 ESM 子模块**嵌入其他宿主工程（默认启用 Shadow DOM 样式隔离）。
+前端工程位于仓库根目录，默认作为**独立项目**维护与构建，同时支持构建为自包含的**微前端 ESM 子模块**嵌入其他宿主工程（默认启用 Shadow DOM 样式隔离）。
 
 ### 安装依赖
 
 ```bash
-cd site
 npm install
 ```
 
 ### 独立运行与构建（默认模式）
 
 ```bash
-cd site
-npm run dev        # 启动本地开发服务器（入口：site/src/entry-standalone.tsx）
+npm run dev        # 自动构建内容索引并启动本地开发服务器（入口：src/entry-standalone.tsx）
 npm run typecheck  # 执行 TypeScript 类型检查（tsc --noEmit）
-npm run build      # 构建独立静态站点到 site/dist/standalone/
-npm run preview    # 本地预览 site/dist/standalone/ 构建产物
+npm run build      # 构建内容索引并输出独立静态站点到 dist/standalone/
+npm run preview    # 本地预览 dist/standalone/ 构建产物
 ```
 
 ### 微前端 / 子模块构建与嵌入
 
 ```bash
-cd site
-npm run build:micro  # 构建自包含 ESM 与类型声明到 site/dist/micro/
+npm run build:micro  # 构建自包含 ESM 与类型声明到 dist/micro/
 ```
 
-宿主工程将本仓库作为子模块（如 Git Submodule / Workspace / 本地依赖 `"visual-kit": "file:./submodules/visual-kit/site"`）引入后，可通过以下任一方式挂载（无需额外引入独立 CSS）：
+宿主工程将本仓库作为子模块（如 Git Submodule / Workspace / 本地依赖 `"visual-kit": "file:./submodules/visual-kit"`）引入后，可通过以下任一方式挂载（无需额外引入独立 CSS）：
 
 ```ts
 // 方式 A：命令式 API（使用预构建产物，自带 TypeScript 类型）

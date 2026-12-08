@@ -10,7 +10,9 @@ export interface ContentDocItem {
   status: string;
   tags: string[];
   linked_recipes: string[];
+  linked_tools: string[];
   dominant_palette: string[];
+  reference_images?: string[];
   feature_potential: FeaturePotential | string;
   target_feature: string;
   path: string;

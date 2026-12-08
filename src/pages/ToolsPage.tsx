@@ -12,7 +12,7 @@ const TOOL_SLOTS = [
   {
     id: "preset-parser",
     title: ".xmp / .costyle 预设解析与转换器",
-    alias: "@tools/core/preset-parser",
+    alias: "@tools/modules/preset-parser",
     type: "preset-data",
     status: "规划中 · 预留挂载点",
     description:
@@ -23,7 +23,7 @@ const TOOL_SLOTS = [
   {
     id: "webgl-previewer",
     title: "WebGL / Shader 实时调色与黑白通道预览器",
-    alias: "@tools/core/webgl-grader",
+    alias: "@tools/modules/webgl-grader",
     type: "shader-algo",
     status: "规划中 · 预留挂载点",
     description:
@@ -34,7 +34,7 @@ const TOOL_SLOTS = [
   {
     id: "wb-simulator",
     title: "白平衡与混合光源偏色模拟控件",
-    alias: "@tools/ui/white-balance-sim",
+    alias: "@tools/modules/white-balance-sim",
     type: "ui-helper",
     status: "规划中 · 预留挂载点",
     description:
@@ -45,7 +45,7 @@ const TOOL_SLOTS = [
   {
     id: "exposure-dof-calc",
     title: "曝光互易律与景深等效视角计算器",
-    alias: "@tools/ui/optics-calculator",
+    alias: "@tools/modules/optics-calculator",
     type: "ui-helper",
     status: "规划中 · 预留挂载点",
     description:
@@ -56,7 +56,7 @@ const TOOL_SLOTS = [
   {
     id: "before-after-slider",
     title: "Before / After 中性灰检视滑块对比组件",
-    alias: "@tools/ui/compare-slider",
+    alias: "@tools/modules/compare-slider",
     type: "ui-helper",
     status: "规划中 · 预留挂载点",
     description:
@@ -111,8 +111,8 @@ export function ToolsPage({ mode, onNavigate }: ToolsPageProps) {
             </div>
             <p className="vk-body-text max-w-md">
               所有衍生交互控件与算法模块均通过路径别名{" "}
-              <code className="vk-inline-code">@tools/*</code> 映射至仓库根目录{" "}
-              <code className="vk-inline-code">tools/</code>
+              <code className="vk-inline-code">@tools/*</code> 映射至{" "}
+              <code className="vk-inline-code">src/tools/</code>
               ，与纯静态内容源解耦演进。
             </p>
           </div>
@@ -158,8 +158,8 @@ export function ToolsPage({ mode, onNavigate }: ToolsPageProps) {
         >
           <p className="vk-body-text">
             工具挂载契约已就绪（<code className="vk-inline-code">@tools/*</code>
-            ）— 当前 <code className="vk-inline-code">tools/</code>{" "}
-            保持洁净占位， 以下槽位对应{" "}
+            ）— 当前 <code className="vk-inline-code">src/tools/registry.ts</code>{" "}
+            保持空注册表骨架， 以下槽位对应{" "}
             <code className="vk-inline-code">FEATURE-BACKLOG.md</code>{" "}
             的优先工具转化计划。
           </p>

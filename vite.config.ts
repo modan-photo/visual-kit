@@ -10,12 +10,8 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), tailwindcss()],
     resolve: {
       alias: {
-        "@tools": fileURLToPath(new URL("../tools", import.meta.url)),
-      },
-    },
-    server: {
-      fs: {
-        allow: [".."],
+        "@": fileURLToPath(new URL("./src", import.meta.url)),
+        "@tools": fileURLToPath(new URL("./src/tools", import.meta.url)),
       },
     },
     ...(isMicro

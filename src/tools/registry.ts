@@ -1,0 +1,25 @@
+/**
+ * Visual Kit — Tool Registry
+ *
+ * 后续新增衍生工具的标准接入方式：
+ * 1. 公共引擎/算法能力沉淀至 `src/tools/shared/`；
+ * 2. 独立工具切片放置于 `src/tools/modules/<tool-id>/`，入口视图为 `View.tsx`（实现 `ToolViewProps`）；
+ * 3. 在下方 `TOOL_REGISTRY` 中使用 `React.lazy(() => import("./modules/<tool-id>/View"))` 注册清单；
+ * 4. 在对应知识文档 Frontmatter 中填写 `linked_tools: [<tool-id>]`，或在清单 `relatedDocIds` 中声明反向关联。
+ */
+
+import type { ToolCategory, ToolManifest } from "./types";
+
+export const TOOL_REGISTRY: ToolManifest[] = [];
+
+export function getToolById(id: string): ToolManifest | undefined {
+  const normalized = id.trim().toLowerCase();
+  if (!normalized) {
+    return undefined;
+  }
+  return TOOL_REGISTRY.find((tool) => tool.id.toLowerCase() === normalized);
+}
+
+export function getToolsByCategory(category: ToolCategory): ToolManifest[] {
+  return TOOL_REGISTRY.filter((tool) => tool.category === category);
+}

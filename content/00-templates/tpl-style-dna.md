@@ -8,6 +8,7 @@ tags: []
 feature_potential: none # none | ui-helper | shader-algo | preset-data
 target_feature: ""
 linked_recipes: [] # 关联 content/03-parameters-recipes/recipes/ 下的标准预设 ID 或文件名（触发 onApplyPreset）
+linked_tools: [] # 关联 src/tools/registry.ts 中的工具 id，如 [squint-test, preset-compare]
 ---
 
 <!-- 标题约定：主标题以 Frontmatter 的 title 为唯一来源，正文不写 # 一级标题；可在首个 ## 章节前可选填写简短导语或概要段落。 -->
