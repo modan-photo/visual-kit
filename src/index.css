@@ -83,6 +83,20 @@
   display: none;
 }
 
+/* Visually Hidden Scrollbar (Preserves Wheel / Trackpad / Touch Scrolling) */
+.vk-root .vk-scrollbar-hidden {
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.vk-root .vk-scrollbar-hidden::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
 /* ==========================================================================
    1. Sticky Utility Bar (UI Chrome — Sans 13px / 700, #f8f8f8, 1px bottom)
    ========================================================================== */

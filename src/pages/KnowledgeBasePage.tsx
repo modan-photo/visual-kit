@@ -64,9 +64,9 @@ export function KnowledgeBasePage({
   const isEn = locale === "en";
   const [query, setQuery] = useState("");
   const [embeddedDirOpen, setEmbeddedDirOpen] = useState(false);
-  const [collapsedModules, setCollapsedModules] = useState<
-    Record<string, boolean>
-  >({});
+  const [expandedModuleKey, setExpandedModuleKey] = useState<string | null>(
+    null,
+  );
   const [markdownBody, setMarkdownBody] = useState<string>("");
   const [docLoading, setDocLoading] = useState(false);
   const [docError, setDocError] = useState<string | null>(null);
@@ -162,15 +162,6 @@ export function KnowledgeBasePage({
     () => (activeDoc ? getToolsForDoc(activeDoc) : []),
     [activeDoc],
   );
-
-  useEffect(() => {
-    const targetMod = activeDoc?.module ?? selectedModuleKey;
-    if (!targetMod) return;
-    setCollapsedModules((prev) => {
-      if (!prev[targetMod]) return prev;
-      return { ...prev, [targetMod]: false };
-    });
-  }, [activeDoc?.module, selectedModuleKey]);
 
   const normalizedQuery = query.trim().toLowerCase();
   const filteredDocs = useMemo(() => {
@@ -287,11 +278,8 @@ export function KnowledgeBasePage({
     return () => controller.abort();
   }, [activeDoc, assetBaseUrl, isEn]);
 
-  const toggleModuleCollapse = (moduleKey: string) => {
-    setCollapsedModules((prev) => ({
-      ...prev,
-      [moduleKey]: !prev[moduleKey],
-    }));
+  const toggleModuleAccordion = (moduleKey: string) => {
+    setExpandedModuleKey((prev) => (prev === moduleKey ? null : moduleKey));
   };
 
   const handlePickTopic = (doc: ContentDocItem) => {
@@ -372,8 +360,8 @@ export function KnowledgeBasePage({
         </div>
       </div>
 
-      {/* Hairline Broadsheet Directory Tree */}
-      <nav className="max-h-[70vh] space-y-3 overflow-y-auto pr-1">
+      {/* Hairline Broadsheet Directory Tree (Hidden Scrollbar + Single-Open Accordion) */}
+      <nav className="vk-scrollbar-hidden max-h-[70vh] space-y-3">
         {groupedTree.length === 0 ? (
           <div
             className="border-t py-6 text-left"
@@ -397,10 +385,11 @@ export function KnowledgeBasePage({
           </div>
         ) : (
           groupedTree.map(({ module: mod, subGroups, matchedCount }) => {
-            const isCollapsed =
-              !normalizedQuery && Boolean(collapsedModules[mod.key]);
+            const isExpanded =
+              Boolean(normalizedQuery) || expandedModuleKey === mod.key;
             const isEmptyModuleSelected =
               !activeDoc && activeEmptyModule?.key === mod.key;
+            const containsActiveDoc = activeDoc?.module === mod.key;
 
             return (
               <div
@@ -410,26 +399,28 @@ export function KnowledgeBasePage({
               >
                 <button
                   type="button"
+                  aria-expanded={mod.docCount > 0 ? isExpanded : undefined}
                   onClick={() => {
                     if (mod.docCount === 0) {
+                      setExpandedModuleKey(null);
                       onSelectModule(mod.key);
                       if (isEmbedded) setEmbeddedDirOpen(false);
                     } else {
-                      toggleModuleCollapse(mod.key);
+                      toggleModuleAccordion(mod.key);
                     }
                   }}
                   className="vk-editorial-card w-full flex-row items-center justify-between gap-2 py-1"
                 >
                   <span className="flex min-w-0 items-center gap-1.5">
-                    {isCollapsed ? (
-                      <ChevronRight
+                    {isExpanded ? (
+                      <ChevronDown
                         size={13}
                         strokeWidth={1.6}
                         aria-hidden="true"
                         style={{ color: "var(--vk-text-secondary)" }}
                       />
                     ) : (
-                      <ChevronDown
+                      <ChevronRight
                         size={13}
                         strokeWidth={1.6}
                         aria-hidden="true"
@@ -437,7 +428,7 @@ export function KnowledgeBasePage({
                       />
                     )}
                     <span
-                      className={`vk-eyebrow truncate ${isEmptyModuleSelected ? "font-bold underline" : ""}`}
+                      className={`vk-eyebrow truncate ${isEmptyModuleSelected ? "font-bold underline" : containsActiveDoc ? "font-bold" : ""}`}
                     >
                       {mod.shortTitle}
                     </span>
@@ -447,7 +438,7 @@ export function KnowledgeBasePage({
                   </span>
                 </button>
 
-                {!isCollapsed && mod.docCount > 0 && (
+                {isExpanded && mod.docCount > 0 && (
                   <div
                     className="mt-1.5 ml-1.5 space-y-2.5 border-l pl-3"
                     style={{ borderColor: "var(--vk-border-default)" }}
@@ -599,9 +590,7 @@ export function KnowledgeBasePage({
                   ? `No notes filed in "${activeEmptyModule.title}" yet`
                   : `「${activeEmptyModule.title}」暂未收录文档`}
               </h2>
-              <p className="vk-deck mt-2">
-                {activeEmptyModule.description}
-              </p>
+              <p className="vk-deck mt-2">{activeEmptyModule.description}</p>
               {index.docs[0] && (
                 <button
                   type="button"
