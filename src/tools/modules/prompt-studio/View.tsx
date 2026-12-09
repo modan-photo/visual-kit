@@ -499,7 +499,13 @@ export default function PromptStudioView({
         <div className="vk-ps-head-row">
           <div>
             <p className="vk-eyebrow">{t(locale, "ps.eyebrow")}</p>
-            <h1 className="vk-title-xl mt-1.5">
+            <h1
+              className={
+                mode === "embed"
+                  ? "vk-title-md mt-1.5"
+                  : "vk-title-xl mt-1.5 md:hidden"
+              }
+            >
               {t(locale, "tools.prompt-studio.title")}
             </h1>
             <p className="vk-deck mt-2 max-w-2xl">{t(locale, "ps.deck")}</p>

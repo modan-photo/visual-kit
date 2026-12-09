@@ -9,8 +9,9 @@ import {
   TOOLS_NAV_CONFIG,
   type Locale,
 } from "../config/modules";
-import { t } from "../i18n";
+import { t, tDynamic } from "../i18n";
 import type { RouteState, RouteTab } from "../lib/router";
+import { getToolById } from "../tools/registry";
 import type { VisualKitMode, VisualKitTheme } from "../types/contract";
 
 interface TopNavProps {
@@ -18,6 +19,7 @@ interface TopNavProps {
   locale: Locale;
   activeTab: RouteTab;
   activeModuleKey?: string;
+  activeToolId?: string;
   theme: VisualKitTheme;
   showThemeToggle: boolean;
   totalDocs?: number;
@@ -28,11 +30,70 @@ interface TopNavProps {
   onNavigate: (next: RouteState) => void;
 }
 
+interface MastheadModel {
+  primaryLabel: string;
+  subLabel?: string;
+  primaryRoute: RouteState;
+  isBrand: boolean;
+}
+
+/**
+ * Resolves the Body Masthead title with a strict 2-level cap:
+ * - Front Page (overview): `MODAN VISUAL`
+ * - Top-level section without sub-module: section name (`ARCHIVE` / `RECIPES` / `STUDIO`)
+ * - Top-level section with top-level sub-module: section name + sub-module (`ARCHIVE` + `THEORY`, `STUDIO` + `Prompt Studio`)
+ * Never drills down into `sub_module`, article titles, recipe IDs, or inner tool panels.
+ */
+function resolveMastheadModel(
+  activeTab: RouteTab,
+  locale: Locale,
+  activeModuleKey?: string,
+  activeToolId?: string,
+): MastheadModel {
+  if (activeTab === "overview") {
+    return {
+      primaryLabel: BRAND_CONFIG.masthead,
+      primaryRoute: { tab: "overview" },
+      isBrand: true,
+    };
+  }
+
+  if (activeTab === "recipes") {
+    return {
+      primaryLabel: t(locale, "nav.recipes"),
+      primaryRoute: { tab: "recipes" },
+      isBrand: false,
+    };
+  }
+
+  if (activeTab === "tools") {
+    const tool = activeToolId ? getToolById(activeToolId) : undefined;
+    return {
+      primaryLabel: t(locale, "nav.studio"),
+      subLabel: tool ? tDynamic(locale, tool.titleKey, tool.id) : undefined,
+      primaryRoute: { tab: "tools" },
+      isBrand: false,
+    };
+  }
+
+  // Knowledge Base (`kb`): ARCHIVE + optional top-level module (01–07)
+  const mod = activeModuleKey
+    ? CONTENT_NAV_MODULES.find((m) => m.key === activeModuleKey)
+    : undefined;
+  return {
+    primaryLabel: t(locale, "nav.archive"),
+    subLabel: mod ? (locale === "en" ? mod.labelEn : mod.labelZh) : undefined,
+    primaryRoute: { tab: "kb" },
+    isBrand: false,
+  };
+}
+
 export function TopNav({
   mode,
   locale,
   activeTab,
   activeModuleKey,
+  activeToolId,
   theme,
   showThemeToggle,
   totalDocs = 0,
@@ -44,6 +105,12 @@ export function TopNav({
 }: TopNavProps) {
   const isEmbedded = mode === "embedded";
   const isEn = locale === "en";
+  const masthead = resolveMastheadModel(
+    activeTab,
+    locale,
+    activeModuleKey,
+    activeToolId,
+  );
 
   const handleBrandClick = () => {
     if (isEmbedded) {
@@ -156,14 +223,25 @@ export function TopNav({
       <div className="vk-utility-bar">
         <div className="vk-container flex h-full items-center justify-between gap-3">
           {/* Left quick utility links */}
-          <div className="flex items-center gap-4">
-            <div className="md:hidden">
+          <div className="flex min-w-0 items-center gap-2.5 md:gap-4">
+            <div className="flex items-center gap-2 md:hidden">
               <BrandMark
                 mode="standalone"
+                compact={true}
                 locale={locale}
                 isHomeActive={activeTab === "overview"}
                 onClick={handleBrandClick}
               />
+              <span aria-hidden="true" className="vk-nav-divider" />
+              <button
+                type="button"
+                onClick={() => onNavigate({ tab: "kb" })}
+                aria-current={activeTab === "kb" ? "page" : undefined}
+                data-active={activeTab === "kb" ? "true" : "false"}
+                className="vk-utility-link"
+              >
+                {t(locale, "nav.archive")}
+              </button>
             </div>
 
             <div className="hidden items-center gap-4 md:flex">
@@ -272,32 +350,42 @@ export function TopNav({
         </div>
       </div>
 
-      {/* 2. Wordmark Masthead (Pure White --vk-bg-base, Centered Serif 40px/700) */}
+      {/* 2. Body Masthead (Pure White --vk-bg-base, Centered Serif 40px/700, 2-Level Cap) */}
       <header className="vk-masthead hidden md:block">
         <div className="vk-container grid grid-cols-[1fr_auto_1fr] items-center gap-4">
           {/* Left issue index metadata */}
           <div className="flex flex-col items-start gap-1">
             <span className="vk-eyebrow">
-              {isEn ? "CURATED VISUAL EDITION" : "策展型视觉工程刊"}
+              {t(locale, "nav.mastheadEdition")}
             </span>
             <span className="vk-meta font-mono">
-              {isEn
-                ? `INDEX · ${totalDocs} NOTES · ${totalRecipes} RECIPES`
-                : `收录 · ${totalDocs} 篇文档 · ${totalRecipes} 组配方`}
+              {t(locale, "nav.mastheadIndex", {
+                docs: totalDocs,
+                recipes: totalRecipes,
+              })}
             </span>
           </div>
 
-          {/* Centered MODAN VISUAL Masthead */}
-          <div className="text-center">
+          {/* Centered Masthead Lockup (Stable Height: Brand on Front Page, Top Section + Optional Top Sub-Module) */}
+          <div className="flex min-h-[58px] flex-col items-center justify-center gap-1.5 text-center">
             <button
               type="button"
-              onClick={handleBrandClick}
-              aria-label={BRAND_CONFIG.label}
-              aria-current={activeTab === "overview" ? "page" : undefined}
+              onClick={() => onNavigate(masthead.primaryRoute)}
+              aria-label={
+                masthead.isBrand ? BRAND_CONFIG.label : masthead.primaryLabel
+              }
+              aria-current={
+                masthead.isBrand || !masthead.subLabel ? "page" : undefined
+              }
               className="vk-masthead-wordmark"
             >
-              {BRAND_CONFIG.masthead}
+              {masthead.primaryLabel}
             </button>
+            {masthead.subLabel && (
+              <span className="vk-eyebrow" aria-current="page">
+                {masthead.subLabel}
+              </span>
+            )}
           </div>
 
           {/* Right minimal viewfinder mark + tagline */}
@@ -320,7 +408,7 @@ export function TopNav({
                 <circle cx="8" cy="8" r="2.2" fill="var(--vk-accent-signal)" />
               </svg>
               <span className="vk-eyebrow">
-                {isEn ? "STANDARDS & TOOLS" : "美学与调色标准"}
+                {t(locale, "nav.mastheadStandards")}
               </span>
             </span>
             <span className="vk-meta">
@@ -330,27 +418,13 @@ export function TopNav({
         </div>
       </header>
 
-      {/* 3. Pipe-Separated Primary Section Nav (7 Modules: 01–07) */}
+      {/* 3. Pipe-Separated Primary Section Nav (7 Modules: 01–07, No Duplicate ARCHIVE) */}
       <nav
         aria-label={t(locale, "nav.primaryLabel")}
         className="vk-section-nav"
       >
         <div className="vk-container">
           <div className="vk-nav-scroll flex items-center justify-start gap-2.5 overflow-x-auto md:justify-center md:gap-3.5">
-            <button
-              type="button"
-              onClick={() => onNavigate({ tab: "kb" })}
-              aria-current={
-                activeTab === "kb" && !activeModuleKey ? "page" : undefined
-              }
-              data-active={activeTab === "kb" ? "true" : "false"}
-              className="vk-section-nav-link shrink-0 md:hidden"
-            >
-              {t(locale, "nav.archive")}
-            </button>
-            <span aria-hidden="true" className="vk-pipe-sep md:hidden">
-              |
-            </span>
             {CONTENT_NAV_MODULES.map((item, idx) => {
               const isActive = activeModuleKey === item.key;
               return (

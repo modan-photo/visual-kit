@@ -4,6 +4,7 @@ import type { VisualKitMode } from "../types/contract";
 export interface BrandMarkProps {
   mode: VisualKitMode;
   locale?: Locale;
+  compact?: boolean;
   isHomeActive?: boolean;
   onClick: () => void;
 }
@@ -15,10 +16,12 @@ export interface BrandMarkProps {
 export function BrandMark({
   mode,
   locale = "zh",
+  compact = false,
   isHomeActive = false,
   onClick,
 }: BrandMarkProps) {
   const isEmbedded = mode === "embedded";
+  const useShortLabel = isEmbedded || compact;
   const actionHint = isEmbedded
     ? locale === "en"
       ? BRAND_CONFIG.embeddedTooltipEn
@@ -57,7 +60,7 @@ export function BrandMark({
       </svg>
 
       <span className="whitespace-nowrap">
-        {isEmbedded ? BRAND_CONFIG.shortLabel : BRAND_CONFIG.masthead}
+        {useShortLabel ? BRAND_CONFIG.shortLabel : BRAND_CONFIG.masthead}
       </span>
     </button>
   );

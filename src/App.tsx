@@ -341,7 +341,7 @@ export function App({
       if (route.moduleKey) {
         return route.moduleKey;
       }
-      return index?.docs[0]?.module;
+      return undefined;
     }
     return undefined;
   }, [index, mode, route.moduleKey, route.tab, route.topicId]);
@@ -360,6 +360,7 @@ export function App({
         locale={locale}
         activeTab={route.tab}
         activeModuleKey={activeNavModuleKey}
+        activeToolId={route.tab === "tools" ? route.toolId : undefined}
         theme={resolvedTheme}
         showThemeToggle={mode === "standalone" || !propTheme}
         totalDocs={index?.totalDocs ?? 0}

@@ -229,7 +229,15 @@ export function ToolsPage({
         >
           <div>
             <p className="vk-eyebrow">{t(locale, "tools.eyebrow")}</p>
-            <h1 className="vk-title-xl mt-2">{t(locale, "tools.title")}</h1>
+            <h1
+              className={
+                isEmbedded
+                  ? "vk-title-md mt-1.5"
+                  : "vk-title-xl mt-2 md:hidden"
+              }
+            >
+              {t(locale, "tools.title")}
+            </h1>
           </div>
           <p className="vk-deck max-w-md">{t(locale, "tools.deck")}</p>
         </div>

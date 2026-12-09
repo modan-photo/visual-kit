@@ -7,6 +7,7 @@ const en = {
   /* ---- Top navigation & utility chrome ---- */
   "nav.frontPage": "FRONT PAGE",
   "nav.archive": "ARCHIVE",
+  "nav.recipes": "RECIPES",
   "nav.studio": "STUDIO",
   "nav.search": "SEARCH",
   "nav.searchLabel": "Search archive",
@@ -17,6 +18,9 @@ const en = {
   "nav.modulesLabel": "Knowledge modules",
   "nav.primaryLabel": "Primary section navigation",
   "nav.utilitiesLabel": "Utilities and settings",
+  "nav.mastheadEdition": "CURATED VISUAL EDITION",
+  "nav.mastheadStandards": "STANDARDS & TOOLS",
+  "nav.mastheadIndex": "INDEX · {docs} NOTES · {recipes} RECIPES",
 
   /* ---- Tool groups (ToolCategory) ---- */
   "tools.group.all": "ALL",
@@ -325,6 +329,7 @@ export type MessageKey = keyof typeof en;
 const zh: Record<MessageKey, string> = {
   "nav.frontPage": "头版",
   "nav.archive": "知识档案",
+  "nav.recipes": "参数配方",
   "nav.studio": "工具箱",
   "nav.search": "检索",
   "nav.searchLabel": "搜索知识库",
@@ -335,6 +340,9 @@ const zh: Record<MessageKey, string> = {
   "nav.modulesLabel": "知识内容模块导航",
   "nav.primaryLabel": "主模块导航",
   "nav.utilitiesLabel": "检索与显示设置",
+  "nav.mastheadEdition": "策展型视觉工程刊",
+  "nav.mastheadStandards": "美学与调色标准",
+  "nav.mastheadIndex": "收录 · {docs} 篇文档 · {recipes} 组配方",
 
   "tools.group.all": "全部",
   "tools.group.ui-helper": "交互控件",

@@ -179,7 +179,13 @@ export function RecipesPage({
         >
           <div>
             <p className="vk-eyebrow">STANDARDIZED RECIPES · 03</p>
-            <h1 className="vk-title-xl mt-2">
+            <h1
+              className={
+                isEmbedded
+                  ? "vk-title-md mt-1.5"
+                  : "vk-title-xl mt-2 md:hidden"
+              }
+            >
               {isEn ? "Standardized Color Recipes" : "标准调色配方库"}
             </h1>
           </div>
