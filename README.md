@@ -187,11 +187,27 @@ npm install
 ### 独立运行与构建（默认模式）
 
 ```bash
-npm run dev        # 自动构建内容索引并启动本地开发服务器（入口：src/entry-standalone.tsx）
-npm run typecheck  # 执行 TypeScript 类型检查（tsc --noEmit）
-npm run build      # 构建内容索引并输出独立静态站点到 dist/standalone/
-npm run preview    # 本地预览 dist/standalone/ 构建产物
+npm run dev          # 自动构建内容索引并启动本地开发服务器（入口：src/entry-standalone.tsx）
+npm run typecheck    # 执行 TypeScript 类型检查（tsc --noEmit）
+npm run build        # 构建内容索引并输出独立静态站点到 dist/standalone/
+npm run preview      # 本地预览 dist/standalone/ 构建产物
+npm run deploy:pages # 构建独立静态站点并通过 Wrangler CLI 一键部署至 Cloudflare Pages
 ```
+
+### Cloudflare Pages 静态部署
+
+本项目支持纯静态托管部署至 **Cloudflare Pages**（零服务端运行时，不依赖 Functions / Workers）：
+
+- **Git 集成自动构建部署**：在 Cloudflare Pages 控制台关联本仓库后，按以下参数配置即可：
+  - **Build command**：`npm run build`（自动触发 `prebuild` 生成内容索引并输出至 `dist/standalone/`）
+  - **Build output directory**：`dist/standalone`
+  - **Node.js 版本**：由根目录 `.node-version`（`22`）自动锁定
+- **Wrangler CLI 本地一键部署**：根目录已配置轻量 `wrangler.toml`（指向 `dist/standalone`，不含任何账号密钥），首次执行 `npx wrangler login` 登录后即可运行：
+  ```bash
+  npm run deploy:pages
+  ```
+- **缓存与跨域响应头**：`public/_headers` 会在构建时自动复制到 `dist/standalone/_headers`，为 `/assets/*` 配置强缓存、为 `/`、`/index.html` 与 `/content-index.json` 配置协商缓存，并为 `/content/*` 与 `/content-index.json` 开启 `Access-Control-Allow-Origin: *` 便于外部宿主通过 `assetBaseUrl` 跨域加载。
+- **路由说明**：独立站点采用 Hash 路由（`window.location.hash`），静态部署天然兼容，无需 `_redirects` SPA 回退规则。
 
 ### 微前端 / 子模块构建与嵌入
 

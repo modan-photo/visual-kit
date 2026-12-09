@@ -33,7 +33,8 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "prebuild:micro": "npm run build:content",
-    "build:micro": "tsc --noEmit && vite build --mode micro && tsc -p tsconfig.micro.json"
+    "build:micro": "tsc --noEmit && vite build --mode micro && tsc -p tsconfig.micro.json",
+    "deploy:pages": "npm run build && npx wrangler pages deploy"
   },
   "dependencies": {
     "jszip": "^3.10.2",
