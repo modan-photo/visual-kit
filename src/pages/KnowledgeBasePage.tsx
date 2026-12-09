@@ -319,65 +319,80 @@ export function KnowledgeBasePage({
     Boolean(activeDoc) &&
     (linkedTools.length > 0 || (activeDoc?.linked_recipes.length ?? 0) > 0);
 
-  const sidebarContent = (
-    <div>
-      {/* Sharp 1px Hairline Search */}
-      <div className="mb-4">
-        <div className="relative flex items-center">
-          <Search
-            size={13}
-            strokeWidth={1.6}
-            aria-hidden="true"
-            className="pointer-events-none absolute left-2.5"
-            style={{ color: "var(--vk-text-secondary)" }}
-          />
-          <input
-            ref={searchInputRef}
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder={
-              isEn ? "Search title, tag or ID…" : "搜索标题、标签或 ID…"
-            }
-            aria-label={isEn ? "Search archive" : "搜索知识库文档"}
-            className="vk-input-rule"
-          />
-          {query && (
-            <button
-              type="button"
-              onClick={() => setQuery("")}
-              aria-label={isEn ? "Clear query" : "清空搜索词"}
-              className="vk-utility-icon-btn absolute right-1"
-            >
-              <X size={13} strokeWidth={1.6} aria-hidden="true" />
-            </button>
-          )}
-        </div>
+  const sidebarContextTitle = activeModuleMeta
+    ? isEn
+      ? getModuleEyebrow(activeModuleMeta.key)
+      : activeModuleMeta.shortTitle
+    : isEn
+      ? "ARCHIVE INDEX"
+      : "知识档案目录";
 
-        <div className="mt-2 flex items-center justify-between">
-          <span className="vk-meta font-mono">
-            {normalizedQuery
-              ? isEn
-                ? `${filteredDocs.length} / ${index.totalDocs} MATCHED`
-                : `匹配 ${filteredDocs.length} / ${index.totalDocs} 篇`
-              : isEn
-                ? `${index.totalDocs} NOTES IN ARCHIVE`
-                : `共 ${index.totalDocs} 篇知识文档`}
-          </span>
-          {normalizedQuery && (
-            <button
-              type="button"
-              onClick={() => setQuery("")}
-              className="vk-action-link"
-            >
-              {isEn ? "RESET" : "重置"}
-            </button>
-          )}
-        </div>
+  const sidebarContent = (
+    <div className="flex min-h-0 flex-1 flex-col">
+      {/* Editorial Module Context Header */}
+      <div className="vk-kb-sidebar-head">
+        <span className="vk-eyebrow truncate">{sidebarContextTitle}</span>
+        <span className="vk-meta shrink-0 font-mono">
+          {normalizedQuery
+            ? `${filteredDocs.length} / ${index.totalDocs}`
+            : index.totalDocs}
+        </span>
       </div>
 
+      {/* Minimalist Print-Rule Search Input */}
+      <div className="vk-kb-search-wrap">
+        <Search
+          size={13}
+          strokeWidth={1.6}
+          aria-hidden="true"
+          className="pointer-events-none absolute left-0.5"
+          style={{ color: "var(--vk-text-secondary)" }}
+        />
+        <input
+          ref={searchInputRef}
+          type="text"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder={
+            isEn ? "Search title, tag or ID…" : "搜索标题、标签或 ID…"
+          }
+          aria-label={isEn ? "Search archive" : "搜索知识库文档"}
+          className="vk-kb-search-input"
+        />
+        {query && (
+          <button
+            type="button"
+            onClick={() => setQuery("")}
+            aria-label={isEn ? "Clear query" : "清空搜索词"}
+            className="vk-utility-icon-btn vk-icon-touch absolute right-0"
+          >
+            <X size={13} strokeWidth={1.6} aria-hidden="true" />
+          </button>
+        )}
+      </div>
+
+      {normalizedQuery && (
+        <div className="mt-2 flex items-center justify-between gap-2">
+          <span className="vk-meta font-mono">
+            {isEn
+              ? `${filteredDocs.length} MATCHED`
+              : `匹配 ${filteredDocs.length} 篇`}
+          </span>
+          <button
+            type="button"
+            onClick={() => setQuery("")}
+            className="vk-action-link"
+          >
+            {isEn ? "RESET" : "重置"}
+          </button>
+        </div>
+      )}
+
       {/* Hairline Broadsheet Directory Tree (Hidden Scrollbar + Single-Open Accordion) */}
-      <nav className="vk-scrollbar-hidden max-h-[70vh] space-y-3">
+      <nav
+        aria-label={isEn ? "Directory tree" : "文档目录树"}
+        className="vk-kb-tree vk-scrollbar-hidden"
+      >
         {groupedTree.length === 0 ? (
           <div
             className="border-t py-6 text-left"
@@ -386,7 +401,7 @@ export function KnowledgeBasePage({
             <p className="vk-subheading font-bold">
               {isEn ? "No matching notes" : "未找到匹配文档"}
             </p>
-            <p className="vk-meta mt-1">
+            <p className="vk-meta mt-1.5">
               {isEn
                 ? "Try exposure, white balance, SOP, or ID (e.g. TH-COL-001)."
                 : "尝试搜索曝光、白平衡、SOP 或 ID（如 TH-COL-001）"}
@@ -394,7 +409,7 @@ export function KnowledgeBasePage({
             <button
               type="button"
               onClick={() => setQuery("")}
-              className="vk-action-btn mt-3"
+              className="vk-action-btn mt-4"
             >
               {isEn ? "CLEAR SEARCH" : "清除搜索"}
             </button>
@@ -408,11 +423,7 @@ export function KnowledgeBasePage({
             const containsActiveDoc = activeDoc?.module === mod.key;
 
             return (
-              <div
-                key={mod.key}
-                className="border-t pt-2.5 select-none"
-                style={{ borderColor: "var(--vk-border-default)" }}
-              >
+              <div key={mod.key} className="vk-kb-mod-group">
                 <button
                   type="button"
                   aria-expanded={mod.docCount > 0 ? isExpanded : undefined}
@@ -425,21 +436,23 @@ export function KnowledgeBasePage({
                       toggleModuleAccordion(mod.key);
                     }
                   }}
-                  className="vk-editorial-card w-full flex-row items-center justify-between gap-2 py-1"
+                  className="vk-kb-mod-btn"
                 >
                   <span className="flex min-w-0 items-center gap-1.5">
                     {isExpanded ? (
                       <ChevronDown
                         size={13}
-                        strokeWidth={1.6}
+                        strokeWidth={1.5}
                         aria-hidden="true"
+                        className="shrink-0"
                         style={{ color: "var(--vk-text-secondary)" }}
                       />
                     ) : (
                       <ChevronRight
                         size={13}
-                        strokeWidth={1.6}
+                        strokeWidth={1.5}
                         aria-hidden="true"
+                        className="shrink-0"
                         style={{ color: "var(--vk-text-secondary)" }}
                       />
                     )}
@@ -449,57 +462,65 @@ export function KnowledgeBasePage({
                       {mod.shortTitle}
                     </span>
                   </span>
-                  <span className="vk-meta shrink-0 font-mono">
+                  <span
+                    className="vk-meta shrink-0 font-mono"
+                    style={
+                      containsActiveDoc
+                        ? { color: "var(--vk-text-primary)", fontWeight: 700 }
+                        : { color: "var(--vk-text-secondary)" }
+                    }
+                  >
                     {matchedCount}
                   </span>
                 </button>
 
                 {isExpanded && mod.docCount > 0 && (
-                  <div
-                    className="mt-1.5 ml-1.5 space-y-2.5 border-l pl-3"
-                    style={{ borderColor: "var(--vk-border-default)" }}
-                  >
+                  <div className="vk-kb-mod-children">
                     {subGroups.map(({ subModule, docs }) => (
-                      <div key={subModule || "__root"} className="space-y-1">
+                      <div
+                        key={subModule || "__root"}
+                        className="vk-kb-sub-group"
+                      >
                         {subModule && (
-                          <div className="vk-meta pt-1 font-mono uppercase">
+                          <div className="vk-kb-sub-label">
                             {formatSubModuleLabel(subModule)}
                           </div>
                         )}
-                        {docs.map((doc) => {
-                          const isSelected = activeDoc?.id === doc.id;
-                          return (
-                            <button
-                              key={doc.id}
-                              type="button"
-                              onClick={() => handlePickTopic(doc)}
-                              aria-current={isSelected ? "page" : undefined}
-                              className="vk-touch-target block w-full cursor-pointer border-0 py-1.5 text-left"
-                              style={{
-                                backgroundColor: isSelected
-                                  ? "var(--vk-bg-featured)"
-                                  : "transparent",
-                                paddingInline: isSelected ? "8px" : "0px",
-                                borderLeft: isSelected
-                                  ? "2px solid var(--vk-text-primary)"
-                                  : "none",
-                                color: isSelected
-                                  ? "var(--vk-text-primary)"
-                                  : "var(--vk-text-secondary)",
-                              }}
-                            >
-                              <span
-                                className={`block text-[14px] leading-[1.35] ${isSelected ? "font-bold" : "font-normal"}`}
-                                style={{ fontFamily: "var(--vk-font-serif)" }}
+                        <div className="vk-kb-doc-list">
+                          {docs.map((doc) => {
+                            const isSelected = activeDoc?.id === doc.id;
+                            const hasBridge =
+                              doc.linked_recipes.length > 0 ||
+                              getToolsForDoc(doc).length > 0;
+                            return (
+                              <button
+                                key={doc.id}
+                                type="button"
+                                onClick={() => handlePickTopic(doc)}
+                                aria-current={isSelected ? "page" : undefined}
+                                data-active={isSelected ? "true" : "false"}
+                                className="vk-kb-doc-btn"
                               >
-                                {doc.title}
-                              </span>
-                              <span className="vk-meta mt-0.5 block font-mono">
-                                {doc.id}
-                              </span>
-                            </button>
-                          );
-                        })}
+                                <span className="vk-kb-doc-title">
+                                  {doc.title}
+                                </span>
+                                <span className="vk-kb-doc-meta">
+                                  <span>{doc.id}</span>
+                                  {hasBridge && (
+                                    <span
+                                      aria-hidden="true"
+                                      className="inline-block h-1.5 w-1.5 rounded-full"
+                                      style={{
+                                        backgroundColor:
+                                          "var(--vk-accent-signal)",
+                                      }}
+                                    />
+                                  )}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -524,7 +545,7 @@ export function KnowledgeBasePage({
             type="button"
             onClick={() => setEmbeddedDirOpen((prev) => !prev)}
             aria-expanded={embeddedDirOpen}
-            className="vk-editorial-card w-full flex-row items-center justify-between py-1"
+            className="vk-kb-drawer-toggle"
           >
             <span className="vk-eyebrow">
               {isEn
@@ -535,10 +556,10 @@ export function KnowledgeBasePage({
               size={14}
               strokeWidth={1.6}
               aria-hidden="true"
-              className={`transition-transform ${embeddedDirOpen ? "rotate-180" : ""}`}
+              className={`shrink-0 transition-transform ${embeddedDirOpen ? "rotate-180" : ""}`}
             />
           </button>
-          {embeddedDirOpen && <div className="mt-4">{sidebarContent}</div>}
+          {embeddedDirOpen && <div className="mt-3">{sidebarContent}</div>}
         </div>
       )}
 
@@ -546,16 +567,15 @@ export function KnowledgeBasePage({
         className={
           isEmbedded
             ? "grid grid-cols-1 items-start gap-6"
-            : "grid grid-cols-1 items-start gap-8 lg:grid-cols-[256px_minmax(0,1fr)]"
+            : "grid grid-cols-1 items-start gap-8 lg:grid-cols-[264px_minmax(0,1fr)]"
         }
       >
         {/* Left Hairline Directory Column (Standalone) */}
         {!isEmbedded && (
           <aside
             aria-label={isEn ? "Archive navigation" : "知识库目录导航"}
-            className="border-b pb-6 lg:sticky lg:border-r lg:border-b-0 lg:pr-6 lg:pb-0"
+            className="vk-kb-sidebar border-b pb-6 lg:border-r lg:border-b-0 lg:pr-6 lg:pb-0"
             style={{
-              top: "calc(var(--vk-utility-bar-h) + 20px)",
               borderColor: "var(--vk-border-default)",
             }}
           >
