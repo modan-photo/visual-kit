@@ -21,6 +21,15 @@ export const TOOL_REGISTRY: ToolManifest[] = [
     supportsEmbed: true,
     component: lazy(() => import("./modules/prompt-studio/View")),
   },
+  {
+    id: "skill-studio",
+    category: "ai-workflow",
+    titleKey: "tools.skill-studio.title",
+    summaryKey: "tools.skill-studio.summary",
+    status: "beta",
+    supportsEmbed: true,
+    component: lazy(() => import("./modules/skill-studio/View")),
+  },
 ];
 
 export function getToolById(id: string): ToolManifest | undefined {

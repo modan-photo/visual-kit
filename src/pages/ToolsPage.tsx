@@ -80,18 +80,6 @@ const TOOL_SLOTS = [
     relatedTopicLabel: "可重复 RAW 显影工作流",
   },
   {
-    id: "skill-studio",
-    title: "Skill 定制与打包台",
-    titleEn: "Skill Customizer & Package Studio",
-    alias: "@tools/modules/skill-studio",
-    type: "ai-workflow",
-    status: "PLANNED",
-    description:
-      "基于 SKILL.md 与 skill.meta.json 配置变量、挂载知识库文档与可选脚本，一键导出可被 Agent 加载的 Skill 包。",
-    relatedTopicId: "ENG-OUT-001",
-    relatedTopicLabel: "导出交付与标准参数契约",
-  },
-  {
     id: "recipe-verifier",
     title: "Agent 产出验效台",
     titleEn: "Agent Output & Recipe Verifier",

@@ -24,6 +24,11 @@ const en = {
   "tools.prompt-studio.summary":
     "Parameterized prompt workbench: tune variable slots, preview live with change highlights and copy a clean prompt to any AI agent.",
 
+  /* ---- skill-studio manifest ---- */
+  "tools.skill-studio.title": "Skill Studio",
+  "tools.skill-studio.summary":
+    "Customize Agent Skills, mount sliced knowledge notes, toggle Python scripts, lint conflicts and export as .zip, System Prompt or IDE Rules.",
+
   /* ---- prompt-studio: header & library ---- */
   "ps.eyebrow": "MODAN STUDIO · AI WORKFLOW",
   "ps.deck":
@@ -138,6 +143,81 @@ const en = {
   "ps.ingest.builtin": "Using built-in fallback meta-prompt.",
   "ps.ingest.sourceDoc": "Source: content/00-templates/meta-prompt-ingest.md",
   "ps.ingest.close": "Close",
+
+  /* ---- skill-studio ---- */
+  "ss.eyebrow": "MODAN STUDIO · SKILL PACKAGING",
+  "ss.deck":
+    "Configure a base visual skill or compose one from scratch, mount sliced archive knowledge, toggle scripts and export for any Agent or IDE.",
+  "ss.libraryCount": "{count} SKILLS",
+  "ss.customComposer": "CUSTOM COMPOSER",
+  "ss.customTitle": "Custom Skill Composer",
+  "ss.customDesc":
+    "Assemble a fresh Agent Skill from scratch by naming it, writing instructions and mounting sliced archive notes.",
+  "ss.customNameLabel": "Skill name (kebab-case)",
+  "ss.customNamePlaceholder": "e.g. portrait-film-grader",
+  "ss.customDescLabel": "Trigger description",
+  "ss.customDescPlaceholder":
+    "Describe what this skill does and when an Agent should trigger it…",
+  "ss.customBodyLabel": "Workflow instructions (Markdown)",
+  "ss.version": "v{version}",
+  "ss.presets": "SAVED CONFIGS",
+  "ss.presetName": "Config name…",
+  "ss.savePreset": "SAVE CONFIG",
+  "ss.noPresets": "No saved configurations for this skill yet.",
+  "ss.presetSaved": "Saved config \"{name}\"",
+  "ss.presetApplied": "Applied config \"{name}\"",
+  "ss.presetDefaultName": "Config {n}",
+  "ss.knowledge": "KNOWLEDGE MOUNTING",
+  "ss.knowledgeCount": "{count} MOUNTED",
+  "ss.knowledgeSearch": "Search notes in allowed modules…",
+  "ss.knowledgeEmpty": "No matching notes in allowed modules.",
+  "ss.knowledgeAllModules": "ALL ARCHIVE NOTES",
+  "ss.viewSourceNote": "Open note",
+  "ss.scripts": "OPTIONAL SCRIPTS",
+  "ss.scriptsCount": "{enabled} / {total} ENABLED",
+  "ss.noScripts": "This skill has no optional scripts.",
+  "ss.buildSummary": "BUILD INSPECTOR",
+  "ss.filesCount": "{count} FILES",
+  "ss.totalTokens": "~{count} TOTAL TOKENS",
+  "ss.lintClean": "0 ISSUES",
+  "ss.lintIssues": "{errors} ERR · {warnings} WARN",
+  "ss.lintToggle": "INSPECT LINT",
+  "ss.tree": "VIRTUAL PACKAGE TREE",
+  "ss.downloadZip": "DOWNLOAD .ZIP",
+  "ss.downloading": "PACKAGING…",
+  "ss.copySystemPrompt": "SYSTEM PROMPT",
+  "ss.copyIdeRules": "IDE RULES",
+  "ss.copiedSystemPrompt": "COPIED SYSTEM PROMPT",
+  "ss.copiedIdeRules": "COPIED IDE RULES",
+  "ss.loadingAssets": "Loading skill assets…",
+  "ss.autoMounted": "Auto-mounted from source note {id}",
+  "ss.ingest.button": "INGEST NEW SKILL",
+  "ss.ingest.title": "Generate a new Skill skeleton",
+  "ss.ingest.deck":
+    "Copy the Skill-architecture meta-prompt, paste it with your visual workflow description, then commit SKILL.md + skill.meta.json.",
+  "ss.ingest.step1":
+    "Copy the meta-prompt below and paste your retouching or visual workflow steps.",
+  "ss.ingest.step2":
+    "Keep SKILL.md frontmatter pure (name + description only) and verify source attribution in skill.meta.json.",
+  "ss.ingest.step3":
+    "Save files under the directory below and run npm run build:content (expect 0 warnings).",
+
+  /* ---- ai-compiler linter messages ---- */
+  "ss.lint.missingName": "SKILL.md frontmatter is missing a `name` field.",
+  "ss.lint.invalidName":
+    "SKILL.md `name` (\"{name}\") must be lowercase kebab-case.",
+  "ss.lint.missingDescription":
+    "SKILL.md frontmatter is missing a `description` trigger field.",
+  "ss.lint.missingReference":
+    "SKILL.md references `{path}`, which is not in the current bundle.",
+  "ss.lint.missingScript":
+    "SKILL.md mentions `{path}`, currently disabled in Optional Scripts (Agent will fall back to visual inspection).",
+  "ss.lint.conflictIntensitySkin":
+    "Aesthetic conflict: grading intensity ({intensity}/100) exceeds 85 while strict skin/memory-color protection is active.",
+  "ss.lint.conflictStyleSkin":
+    "Aesthetic conflict: mounted note tag \"{tag}\" implies strong stylization while strict skin/memory-color protection is active.",
+  "ss.lint.tokenBudget":
+    "SKILL.md is ~{tokens} tokens (recommended <= {limit}). Move detailed guidelines into references/ for progressive disclosure.",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -160,6 +240,10 @@ const zh: Record<MessageKey, string> = {
   "tools.prompt-studio.title": "参数化提示词工作台",
   "tools.prompt-studio.summary":
     "调整提示词模板的审美参数槽位，实时预览并高亮改动，一键复制无占位符的纯净 Prompt 交付给任意 AI Agent。",
+
+  "tools.skill-studio.title": "Skill 定制与打包台",
+  "tools.skill-studio.summary":
+    "定制 Agent Skill 参数、挂载知识库切片、开关确定性脚本、检测冲突与 Token 预算，一键导出 .zip / System Prompt / IDE Rules。",
 
   "ps.eyebrow": "MODAN STUDIO · AI 工作流",
   "ps.deck":
@@ -264,6 +348,77 @@ const zh: Record<MessageKey, string> = {
   "ps.ingest.builtin": "正在使用内置的备用元提示词。",
   "ps.ingest.sourceDoc": "来源：content/00-templates/meta-prompt-ingest.md",
   "ps.ingest.close": "关闭",
+
+  "ss.eyebrow": "MODAN STUDIO · SKILL 打包台",
+  "ss.deck":
+    "选择技能基座或从空白组装，挂载精炼后的知识库切片与确定性脚本，一键导出给任意 Agent 或 IDE。",
+  "ss.libraryCount": "{count} 个技能",
+  "ss.customComposer": "空白组装模式",
+  "ss.customTitle": "空白 Skill 组装器",
+  "ss.customDesc":
+    "从零填写技能名称、触发描述与执行步骤，并挑选知识库切片快速拼装标准 Skill 包。",
+  "ss.customNameLabel": "技能名称（kebab-case）",
+  "ss.customNamePlaceholder": "例如：portrait-film-grader",
+  "ss.customDescLabel": "触发描述（description）",
+  "ss.customDescPlaceholder": "说明该技能做什么、在什么场景下触发…",
+  "ss.customBodyLabel": "执行步骤（Markdown）",
+  "ss.version": "v{version}",
+  "ss.presets": "常用定制方案",
+  "ss.presetName": "方案名称…",
+  "ss.savePreset": "保存方案",
+  "ss.noPresets": "该技能暂无已保存的定制方案。",
+  "ss.presetSaved": "已保存方案「{name}」",
+  "ss.presetApplied": "已应用方案「{name}」",
+  "ss.presetDefaultName": "方案 {n}",
+  "ss.knowledge": "知识库动态挂载",
+  "ss.knowledgeCount": "已挂载 {count} 篇",
+  "ss.knowledgeSearch": "检索允许模块内的文档…",
+  "ss.knowledgeEmpty": "允许模块内没有匹配的文档。",
+  "ss.knowledgeAllModules": "全库知识文档",
+  "ss.viewSourceNote": "查看原文",
+  "ss.scripts": "随包脚本开关",
+  "ss.scriptsCount": "已启用 {enabled} / {total}",
+  "ss.noScripts": "该技能没有可选随包脚本。",
+  "ss.buildSummary": "构建与规范检视",
+  "ss.filesCount": "{count} 个文件",
+  "ss.totalTokens": "总计约 {count} Tokens",
+  "ss.lintClean": "0 预警",
+  "ss.lintIssues": "{errors} 错误 · {warnings} 预警",
+  "ss.lintToggle": "查看明细",
+  "ss.tree": "虚拟打包目录树",
+  "ss.downloadZip": "下载 Skill .ZIP",
+  "ss.downloading": "正在打包…",
+  "ss.copySystemPrompt": "复制 System Prompt",
+  "ss.copyIdeRules": "复制 IDE Rules",
+  "ss.copiedSystemPrompt": "已复制 System Prompt",
+  "ss.copiedIdeRules": "已复制 IDE Rules",
+  "ss.loadingAssets": "正在加载技能资产…",
+  "ss.autoMounted": "已从来源文档自动预挂载 {id}",
+  "ss.ingest.button": "生成新 Skill 骨架",
+  "ss.ingest.title": "拆解并生成新 Skill 骨架",
+  "ss.ingest.deck":
+    "复制 Skill 拆解元提示词，连同你的修图/视觉工作流步骤发送给任意 AI，再将 SKILL.md 与 skill.meta.json 落库。",
+  "ss.ingest.step1": "复制下方元提示词，并在末尾粘贴你的工作流描述或步骤清单。",
+  "ss.ingest.step2":
+    "保持 SKILL.md 顶部 Frontmatter 纯净（仅 name / description），并在 skill.meta.json 中补全 source 来源。",
+  "ss.ingest.step3":
+    "保存到下方目录并执行 npm run build:content（应输出 0 warnings）。",
+
+  "ss.lint.missingName": "SKILL.md 顶部 Frontmatter 缺少 `name` 字段。",
+  "ss.lint.invalidName":
+    "SKILL.md 的 `name`（\"{name}\"）必须为小写 kebab-case。",
+  "ss.lint.missingDescription":
+    "SKILL.md 顶部 Frontmatter 缺少 `description` 触发描述。",
+  "ss.lint.missingReference":
+    "SKILL.md 引用了 `{path}`，但当前打包清单中不包含该文件。",
+  "ss.lint.missingScript":
+    "SKILL.md 提及 `{path}`，当前未在随包脚本中勾选（Agent 将回退至纯视觉判断）。",
+  "ss.lint.conflictIntensitySkin":
+    "审美冲突预警：风格化调色强度（{intensity}/100）超过 85，同时启用了「严格锁定记忆色红线」。",
+  "ss.lint.conflictStyleSkin":
+    "审美冲突预警：已挂载文档标签「{tag}」包含强风格化/偏色倾向，与「严格锁定记忆色红线」可能冲突。",
+  "ss.lint.tokenBudget":
+    "SKILL.md 估算约 {tokens} Tokens（建议 ≤ {limit}），建议将长细则下沉至 references/ 实现渐进式披露。",
 };
 
 export const MESSAGES: Record<"en" | "zh", Record<MessageKey, string>> = {

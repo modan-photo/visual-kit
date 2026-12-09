@@ -1,0 +1,79 @@
+{
+  "id": "SKL-GRADE-001",
+  "name": "image-style-grader",
+  "title": "图像诊断与标准风格调色师",
+  "summary": "结合确定性像素量化脚本、风格 DNA 与排障 SOP 切片，输出结构化视觉诊断与符合 preset.schema.json 的标准调色配方。",
+  "version": "1.0.0",
+  "status": "verified",
+  "tags": ["grading", "diagnosis", "color-science", "preset-schema", "workflow"],
+  "linked_tools": ["skill-studio"],
+  "source": {
+    "type": "original",
+    "platform": "Modan Visual",
+    "author": "",
+    "url": "",
+    "collected_at": "",
+    "note": "核心视觉诊断与标准配方生成种子技能"
+  },
+  "variables": [
+    {
+      "key": "output_format",
+      "label": "目标输出形态",
+      "type": "select",
+      "default": "诊断报告 + JSON配方",
+      "options": [
+        "preset.schema.json",
+        "诊断报告 + JSON配方",
+        "Lightroom/C1 映射参数"
+      ]
+    },
+    {
+      "key": "skin_protection",
+      "label": "肤色与记忆色保护",
+      "type": "select",
+      "default": "严格锁定记忆色红线",
+      "options": [
+        "严格锁定记忆色红线",
+        "适度允许风格化偏移",
+        "不限（非人像）"
+      ]
+    },
+    {
+      "key": "target_aspect_ratio",
+      "label": "目标画幅比例",
+      "type": "select",
+      "default": "保持原画幅",
+      "options": ["保持原画幅", "2.39:1", "16:9", "4:5", "3:4"]
+    },
+    {
+      "key": "grading_intensity",
+      "label": "风格化调色强度",
+      "type": "number",
+      "default": 70,
+      "min": 1,
+      "max": 100
+    }
+  ],
+  "knowledge_slots": [
+    {
+      "key": "style_dna",
+      "label": "风格基因与案例参考",
+      "default_doc_ids": ["DNA-CLR-001"],
+      "allowed_modules": ["02-aesthetics-style-dna", "06-case-studies"]
+    },
+    {
+      "key": "diagnosis_sop",
+      "label": "排障诊断与基础理论",
+      "default_doc_ids": ["TH-COL-001"],
+      "allowed_modules": ["04-troubleshooting-sop", "01-theory-foundation"]
+    }
+  ],
+  "optional_scripts": [
+    {
+      "id": "analyze_image",
+      "label": "客观色卡与曝光量化脚本 (analyze_image.py)",
+      "path": "scripts/analyze_image.py",
+      "default_enabled": true
+    }
+  ]
+}

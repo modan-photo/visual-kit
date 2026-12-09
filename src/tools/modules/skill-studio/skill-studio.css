@@ -1,0 +1,159 @@
+/* ==========================================================================
+   skill-studio — Agent Skill Customizer & Packager (AI Workflow)
+   Scoped strictly under .vk-root, DESIGN.md tokens only (--vk-*), zero
+   shadows, 0px corners, 1px hairlines. Reuses .vk-ps-* layout primitives.
+   ========================================================================== */
+
+.vk-root .vk-ss-check-list {
+  display: flex;
+  flex-direction: column;
+  border-top: 1px solid var(--vk-border-default);
+}
+
+.vk-root .vk-ss-check-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--vk-space-2);
+  padding: var(--vk-space-2) var(--vk-space-2);
+  border-bottom: 1px solid var(--vk-border-default);
+  background-color: transparent;
+  transition: background-color 140ms ease;
+}
+
+.vk-root .vk-ss-check-row[data-checked="true"] {
+  background-color: var(--vk-bg-featured);
+}
+
+.vk-root .vk-ss-check-label {
+  display: flex;
+  flex: 1 1 auto;
+  min-width: 0;
+  align-items: flex-start;
+  gap: var(--vk-space-2);
+  cursor: pointer;
+}
+
+.vk-root .vk-ss-check-label input[type="checkbox"] {
+  margin-top: 2px;
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  accent-color: var(--vk-text-primary);
+  cursor: pointer;
+}
+
+.vk-root .vk-ss-slot-box {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vk-space-2);
+  padding: var(--vk-space-3);
+  background-color: var(--vk-bg-surface);
+  border: 1px solid var(--vk-border-default);
+}
+
+.vk-root .vk-ss-scroll-list {
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+/* ---- Build inspector & lint bar ------------------------------------------- */
+
+.vk-root .vk-ss-lint-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: var(--vk-space-3);
+  background-color: var(--vk-bg-featured);
+  border: 1px solid var(--vk-border-default);
+}
+
+.vk-root .vk-ss-lint-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-family: var(--vk-font-sans);
+  font-size: var(--vk-text-caption);
+  line-height: 1.4;
+}
+
+.vk-root .vk-ss-lint-item[data-severity="error"] {
+  color: var(--vk-status-danger);
+}
+
+.vk-root .vk-ss-lint-item[data-severity="warning"] {
+  color: var(--vk-status-warning);
+}
+
+/* ---- Virtual directory tree ----------------------------------------------- */
+
+.vk-root .vk-ss-tree {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--vk-border-default);
+  background-color: var(--vk-bg-surface);
+}
+
+.vk-root .vk-ss-tree-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vk-space-2);
+  padding: 8px 12px;
+  background-color: var(--vk-bg-featured);
+  border-bottom: 1px solid var(--vk-border-default);
+}
+
+.vk-root .vk-ss-tree-item {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vk-space-2);
+  padding: 8px 12px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--vk-border-default);
+  border-left: 2px solid transparent;
+  border-radius: var(--vk-radius-none);
+  text-align: left;
+  font-family: var(--vk-font-mono);
+  font-size: 12px;
+  line-height: 1.3;
+  color: var(--vk-text-primary);
+  cursor: pointer;
+}
+
+.vk-root .vk-ss-tree-item:last-child {
+  border-bottom: none;
+}
+
+.vk-root .vk-ss-tree-item:hover {
+  background-color: var(--vk-bg-base);
+}
+
+.vk-root .vk-ss-tree-item[data-active="true"] {
+  background-color: var(--vk-bg-base);
+  border-left-color: var(--vk-text-primary);
+  font-weight: 700;
+}
+
+.vk-root .vk-ss-tree-item:focus-visible {
+  outline: 1px solid var(--vk-border-strong);
+  outline-offset: -1px;
+}
+
+.vk-root .vk-ss-file-code {
+  margin: 0;
+  max-height: 520px;
+  overflow: auto;
+  padding: var(--vk-card-padding);
+  background-color: var(--vk-bg-base);
+  border: 1px solid var(--vk-border-default);
+  font-family: var(--vk-font-mono);
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--vk-text-primary);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

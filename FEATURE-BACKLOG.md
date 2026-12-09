@@ -23,6 +23,6 @@
 
 | 优先级 | 来源模块 | 知识点 | 目标工具/功能 | 类型 | 状态 |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| P1 | `03-parameters-recipes/prompts` | 参数化提示词模板（`PRM-POSTER-001` 等，`variables` 槽位 + `{{key}}` 骨架） | `prompt-studio`：参数化提示词工作台（按 `variables` 生成表单、实时渲染 Prompt、展示 `source` 出处并一键复制） | `ai-workflow` | 待开发（阶段二） |
-| P1 | `03-parameters-recipes/skills` | Agent Skill 资产（`SKILL.md` + `skill.meta.json`，含 `knowledge_slots` / `optional_scripts`） | `skill-studio`：Skill 定制与打包台（变量替换、挂载 `content/` 知识文档、勾选脚本并以 JSZip 导出 Skill 包） | `ai-workflow` | 待开发（阶段三） |
-| P2 | `03-parameters-recipes/prompts` · `skills` | Prompt / Skill 产出效果的可复现评估 | `recipe-verifier`：Agent 产出验效台（对照参考图与验收清单比对 Agent 产出，回写 `status: verified`） | `ai-workflow` | 待开发 |
+| P1 | `03-parameters-recipes/prompts` | 参数化提示词模板（`PRM-POSTER-001` 等，`variables` 槽位 + `{{key}}` 骨架） | `prompt-studio`：参数化提示词工作台（按 `variables` 生成表单、实时渲染 Prompt、展示 `source` 出处并一键复制） | `ai-workflow` | 已上线（beta，阶段二） |
+| P1 | `03-parameters-recipes/skills` | Agent Skill 资产（`SKILL.md` + `skill.meta.json`，含 `knowledge_slots` / `optional_scripts`） | `skill-studio`：Skill 定制与打包台（变量替换、挂载 `content/` 知识文档、勾选脚本并以 JSZip 导出 Skill 包） | `ai-workflow` | 已上线（beta，阶段三） |
+| P2 | `03-parameters-recipes/prompts` · `skills` | Prompt / Skill 产出效果的可复现评估 | `recipe-verifier`：Agent 产出验效台（对照参考图与验收清单比对 Agent 产出，回写 `status: verified`） | `ai-workflow` | 待开发（阶段四） |

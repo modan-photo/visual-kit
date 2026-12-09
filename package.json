@@ -36,6 +36,7 @@
     "build:micro": "tsc --noEmit && vite build --mode micro && tsc -p tsconfig.micro.json"
   },
   "dependencies": {
+    "jszip": "^3.10.2",
     "lucide-react": "^1.88.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
