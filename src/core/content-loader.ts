@@ -105,6 +105,7 @@ const BUILTIN_INGEST_META_PROMPT = `你是「visual-kit」提示词资产入库�
 5. 将完整文件放在一个 markdown 代码块中输出；随后一行以「⚠️ 来源待补全：」列出 source 中仍为空的字段。
 
 # 输入
+<!-- RAW_PROMPTS_INPUT -->
 - 来源信息（可选）：类型=；平台=；作者=；链接=；收集日期=；备注=
 - 原始 Prompt：
 <<<
