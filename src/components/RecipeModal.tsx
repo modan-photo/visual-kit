@@ -1,12 +1,16 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { ArrowRight, Check, Copy, X } from "lucide-react";
+import { DialogShell } from "./DialogShell";
 import type { Locale } from "../config/modules";
 import { t } from "../i18n";
+import { copyPlainText } from "../lib/clipboard";
+import type { VisualKitMode } from "../types/contract";
 
 interface RecipeModalProps {
   preset: Record<string, unknown> | null;
   presetLabel?: string;
   locale?: Locale;
+  mode?: VisualKitMode;
   onClose: () => void;
   onApplyPreset?: (preset: Record<string, unknown>) => void;
 }
@@ -135,21 +139,13 @@ export function RecipeModal({
   preset,
   presetLabel,
   locale = "zh",
+  mode = "standalone",
   onClose,
   onApplyPreset,
 }: RecipeModalProps) {
   const [copied, setCopied] = useState(false);
   const [applied, setApplied] = useState(false);
   const isEn = locale === "en";
-
-  useEffect(() => {
-    if (!preset) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
-  }, [preset, onClose]);
 
   if (!preset) return null;
 
@@ -164,12 +160,9 @@ export function RecipeModal({
   const rawJson = JSON.stringify(preset, null, 2);
 
   const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(rawJson);
+    if (await copyPlainText(rawJson)) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // Clipboard may be unavailable in restricted contexts
     }
   };
 
@@ -180,13 +173,12 @@ export function RecipeModal({
   };
 
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={`${isEn ? "Recipe preview" : "配方预览"} ${name}`}
-      className="fixed inset-0 z-50 flex items-center justify-center p-4"
-      style={{ backgroundColor: "var(--vk-scrim)" }}
-      onClick={onClose}
+    <DialogShell
+      open={Boolean(preset)}
+      ariaLabel={`${isEn ? "Recipe preview" : "配方预览"} ${name}`}
+      variant="modal"
+      embedded={mode === "embedded"}
+      onClose={onClose}
     >
       <div
         className="flex max-h-[86vh] w-full max-w-3xl flex-col overflow-hidden border"
@@ -195,7 +187,6 @@ export function RecipeModal({
           borderColor: "var(--vk-border-strong)",
           borderRadius: "var(--vk-radius-none)",
         }}
-        onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
         <div
@@ -361,6 +352,6 @@ export function RecipeModal({
           </div>
         </div>
       </div>
-    </div>
+    </DialogShell>
   );
 }

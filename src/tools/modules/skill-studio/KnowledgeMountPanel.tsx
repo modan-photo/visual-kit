@@ -52,21 +52,26 @@ export function KnowledgeMountPanel({
       <div className="flex flex-col gap-3">
         {effectiveSlots.map((slot) => {
           const query = (queryBySlot[slot.key] ?? "").trim().toLowerCase();
-          const eligibleDocs = allDocs.filter((doc) => {
+          const moduleDocs = allDocs.filter((doc) => {
             if (
               slot.allowed_modules.length > 0 &&
               !slot.allowed_modules.includes(doc.module)
             ) {
               return false;
             }
-            if (!query) return true;
-            return [doc.id, doc.title, doc.summary, doc.module, ...doc.tags]
-              .join(" ")
-              .toLowerCase()
-              .includes(query);
+            return true;
           });
 
-          const slotMountedCount = eligibleDocs.filter((doc) =>
+          const eligibleDocs = !query
+            ? moduleDocs
+            : moduleDocs.filter((doc) =>
+                [doc.id, doc.title, doc.summary, doc.module, ...doc.tags]
+                  .join(" ")
+                  .toLowerCase()
+                  .includes(query),
+              );
+
+          const slotMountedCount = moduleDocs.filter((doc) =>
             mountedSet.has(doc.id),
           ).length;
 
@@ -124,7 +129,10 @@ export function KnowledgeMountPanel({
                             onChange={() => onToggleDoc(doc.id)}
                           />
                           <span className="flex min-w-0 flex-col gap-0.5">
-                            <span className="vk-ui-label truncate">
+                            <span
+                              className="vk-ui-label truncate"
+                              title={doc.title}
+                            >
                               {doc.title}
                             </span>
                             <span className="vk-ps-key">{doc.id}</span>

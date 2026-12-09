@@ -40,7 +40,7 @@ export function EditorialPlate({
   return (
     <div className={wrapperClass}>
       {resolvedImageUrl ? (
-        <div className={`vk-proof-frame ${aspectClass} w-full p-0`}>
+        <div className={`vk-proof-frame ${aspectClass} w-full`}>
           <img
             src={resolvedImageUrl}
             alt={doc.title}

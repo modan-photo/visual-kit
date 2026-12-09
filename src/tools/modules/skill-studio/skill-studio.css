@@ -43,6 +43,11 @@
   cursor: pointer;
 }
 
+.vk-root .vk-ss-check-label input[type="checkbox"]:focus-visible {
+  outline: 1px solid var(--vk-border-strong);
+  outline-offset: 2px;
+}
+
 .vk-root .vk-ss-slot-box {
   display: flex;
   flex-direction: column;
@@ -118,7 +123,8 @@
   border-radius: var(--vk-radius-none);
   text-align: left;
   font-family: var(--vk-font-mono);
-  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--vk-text-caption);
   line-height: 1.3;
   color: var(--vk-text-primary);
   cursor: pointer;
@@ -143,17 +149,38 @@
   outline-offset: -1px;
 }
 
-.vk-root .vk-ss-file-code {
+.vk-root .vk-ss-file-code,
+.vk-root .vk-ss-skill-preview {
   margin: 0;
-  max-height: 520px;
+  max-height: calc(100vh - var(--vk-utility-bar-h) - 180px);
   overflow: auto;
   padding: var(--vk-card-padding);
   background-color: var(--vk-bg-base);
   border: 1px solid var(--vk-border-default);
   font-family: var(--vk-font-mono);
-  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--vk-text-caption);
   line-height: 1.6;
+  letter-spacing: 0;
   color: var(--vk-text-primary);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+.vk-root .vk-ss-skill-preview[data-highlight="false"] .vk-ps-slot {
+  background: transparent;
+  border-bottom: none;
+  cursor: text;
+}
+
+@media (max-width: 767px) {
+  .vk-root .vk-ss-tree-item,
+  .vk-root .vk-ss-check-row {
+    min-height: 44px;
+  }
+
+  .vk-root .vk-ss-check-row .vk-utility-icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
 }

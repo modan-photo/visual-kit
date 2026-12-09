@@ -84,15 +84,14 @@ export default function SkillStudioView({
   const skills = useMemo(() => getSkillList(index), [index]);
   const allDocs = useMemo(() => index?.docs ?? [], [index]);
 
-  const [selectedId, setSelectedId] = useState<string>(
-    () => skills[0]?.id ?? CUSTOM_MODE_ID,
-  );
-  const isCustomMode = selectedId === CUSTOM_MODE_ID;
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const effectiveId = selectedId ?? skills[0]?.id ?? CUSTOM_MODE_ID;
+  const isCustomMode = effectiveId === CUSTOM_MODE_ID;
 
   const activeSkill: ContentSkillItem | null = useMemo(() => {
     if (isCustomMode) return null;
-    return skills.find((s) => s.id === selectedId) ?? skills[0] ?? null;
-  }, [isCustomMode, selectedId, skills]);
+    return skills.find((s) => s.id === effectiveId) ?? skills[0] ?? null;
+  }, [effectiveId, isCustomMode, skills]);
 
   // Custom composer state (defaults follow active locale until user edits)
   const [customName, setCustomName] = useState("custom-visual-skill");
@@ -129,22 +128,30 @@ export default function SkillStudioView({
 
   const [ingestOpen, setIngestOpen] = useState(false);
   const [flashedKey, setFlashedKey] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{
+    tone: "ok" | "error";
+    text: string;
+  } | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const fieldRefs = useRef<Map<string, HTMLElement>>(new Map());
   const flashTimerRef = useRef<number | null>(null);
   const feedbackTimerRef = useRef<number | null>(null);
+  const confirmTimerRef = useRef<number | null>(null);
 
-  const showFeedback = useCallback((message: string) => {
-    setFeedback(message);
-    if (feedbackTimerRef.current !== null) {
-      window.clearTimeout(feedbackTimerRef.current);
-    }
-    feedbackTimerRef.current = window.setTimeout(() => {
-      setFeedback(null);
-      feedbackTimerRef.current = null;
-    }, 2200);
-  }, []);
+  const showFeedback = useCallback(
+    (text: string, tone: "ok" | "error" = "ok") => {
+      setFeedback({ text, tone });
+      if (feedbackTimerRef.current !== null) {
+        window.clearTimeout(feedbackTimerRef.current);
+      }
+      feedbackTimerRef.current = window.setTimeout(() => {
+        setFeedback(null);
+        feedbackTimerRef.current = null;
+      }, 2800);
+    },
+    [],
+  );
 
   useEffect(() => {
     return () => {
@@ -152,6 +159,9 @@ export default function SkillStudioView({
         window.clearTimeout(flashTimerRef.current);
       if (feedbackTimerRef.current !== null) {
         window.clearTimeout(feedbackTimerRef.current);
+      }
+      if (confirmTimerRef.current !== null) {
+        window.clearTimeout(confirmTimerRef.current);
       }
     };
   }, []);
@@ -479,14 +489,18 @@ export default function SkillStudioView({
     const name =
       configName.trim() ||
       t(locale, "ss.presetDefaultName", { n: savedConfigs.length + 1 });
-    const next = saveSkillConfig(activeSkill.id, name, {
+    const { configs: next, persisted } = saveSkillConfig(activeSkill.id, name, {
       values,
       mountedDocIds,
       enabledScriptIds,
     });
     setSavedConfigs(next);
+    if (!persisted) {
+      showFeedback(t(locale, "ps.storageError"), "error");
+      return;
+    }
     setConfigName("");
-    showFeedback(t(locale, "ss.presetSaved", { name }));
+    showFeedback(t(locale, "ss.presetSaved", { name }), "ok");
   }, [
     activeSkill,
     configName,
@@ -511,17 +525,39 @@ export default function SkillStudioView({
       setValues(hydrated);
       setMountedDocIds(cfg.mountedDocIds);
       setEnabledScriptIds(cfg.enabledScriptIds);
-      showFeedback(t(locale, "ss.presetApplied", { name: cfg.name }));
+      setConfirmDeleteId(null);
+      showFeedback(t(locale, "ss.presetApplied", { name: cfg.name }), "ok");
     },
     [activeSkill, locale, showFeedback],
   );
 
   const handleDeleteConfig = useCallback(
-    (cfgId: string) => {
+    (cfg: SkillSavedConfig) => {
       if (!activeSkill) return;
-      setSavedConfigs(deleteSkillConfig(activeSkill.id, cfgId));
+      if (confirmDeleteId !== cfg.id) {
+        setConfirmDeleteId(cfg.id);
+        if (confirmTimerRef.current !== null) {
+          window.clearTimeout(confirmTimerRef.current);
+        }
+        confirmTimerRef.current = window.setTimeout(() => {
+          setConfirmDeleteId(null);
+          confirmTimerRef.current = null;
+        }, 3200);
+        return;
+      }
+      setConfirmDeleteId(null);
+      const { configs: next, persisted } = deleteSkillConfig(
+        activeSkill.id,
+        cfg.id,
+      );
+      setSavedConfigs(next);
+      if (!persisted) {
+        showFeedback(t(locale, "ps.storageError"), "error");
+        return;
+      }
+      showFeedback(t(locale, "ss.presetDeleted", { name: cfg.name }), "ok");
     },
-    [activeSkill],
+    [activeSkill, confirmDeleteId, locale, showFeedback],
   );
 
   const registerFieldRef = useCallback(
@@ -614,7 +650,7 @@ export default function SkillStudioView({
               key={skill.id}
               type="button"
               onClick={() => setSelectedId(skill.id)}
-              data-active={selectedId === skill.id ? "true" : "false"}
+              data-active={effectiveId === skill.id ? "true" : "false"}
               className="vk-tag-rule"
             >
               <span className="font-mono">{skill.id}</span>
@@ -677,21 +713,6 @@ export default function SkillStudioView({
               </button>
             )}
           </div>
-
-          {feedback && (
-            <div
-              role="status"
-              aria-live="polite"
-              className="vk-ps-status border px-3 py-2"
-              style={{
-                backgroundColor: "var(--vk-bg-surface)",
-                borderColor: "var(--vk-border-default)",
-                color: "var(--vk-status-success)",
-              }}
-            >
-              {feedback}
-            </div>
-          )}
 
           {isCustomMode ? (
             <div
@@ -853,36 +874,72 @@ export default function SkillStudioView({
                 </button>
               </div>
 
+              {feedback && (
+                <div
+                  role="status"
+                  aria-live="polite"
+                  className="vk-ps-status border px-3 py-2"
+                  style={{
+                    backgroundColor: "var(--vk-bg-surface)",
+                    borderColor:
+                      feedback.tone === "error"
+                        ? "var(--vk-status-danger)"
+                        : "var(--vk-border-default)",
+                    color:
+                      feedback.tone === "error"
+                        ? "var(--vk-status-danger)"
+                        : "var(--vk-status-success)",
+                  }}
+                >
+                  {feedback.text}
+                </div>
+              )}
+
               {savedConfigs.length === 0 ? (
                 <p className="vk-meta">{t(locale, "ss.noPresets")}</p>
               ) : (
                 <div className="flex flex-wrap gap-2">
-                  {savedConfigs.map((cfg) => (
-                    <div key={cfg.id} className="vk-ps-variant">
-                      <button
-                        type="button"
-                        onClick={() => handleApplyConfig(cfg)}
-                        aria-label={t(locale, "ps.applyVariant", {
-                          name: cfg.name,
-                        })}
-                      >
-                        {cfg.name}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteConfig(cfg.id)}
-                        aria-label={t(locale, "ps.deleteVariant", {
-                          name: cfg.name,
-                        })}
-                      >
-                        <Trash2
-                          size={12}
-                          strokeWidth={1.6}
-                          aria-hidden="true"
-                        />
-                      </button>
-                    </div>
-                  ))}
+                  {savedConfigs.map((cfg) => {
+                    const isConfirming = confirmDeleteId === cfg.id;
+                    return (
+                      <div key={cfg.id} className="vk-ps-variant">
+                        <button
+                          type="button"
+                          onClick={() => handleApplyConfig(cfg)}
+                          aria-label={t(locale, "ss.applyPreset", {
+                            name: cfg.name,
+                          })}
+                        >
+                          {cfg.name}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteConfig(cfg)}
+                          aria-label={t(locale, "ss.deletePreset", {
+                            name: cfg.name,
+                          })}
+                          style={
+                            isConfirming
+                              ? {
+                                  color: "var(--vk-status-danger)",
+                                  fontWeight: 700,
+                                }
+                              : undefined
+                          }
+                        >
+                          {isConfirming ? (
+                            <span>{t(locale, "ps.confirmDelete")}</span>
+                          ) : (
+                            <Trash2
+                              size={12}
+                              strokeWidth={1.6}
+                              aria-hidden="true"
+                            />
+                          )}
+                        </button>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>

@@ -35,7 +35,12 @@ export function SkillSourceHeader({ skill, locale }: SkillSourceHeaderProps) {
           <span aria-hidden="true" className="vk-pipe-sep">
             |
           </span>
-          <span className="vk-eyebrow font-mono">{skill.name}</span>
+          <span
+            className="font-mono text-[13px] font-bold normal-case"
+            style={{ color: "var(--vk-text-primary)" }}
+          >
+            {skill.name}
+          </span>
           <span aria-hidden="true" className="vk-pipe-sep">
             |
           </span>

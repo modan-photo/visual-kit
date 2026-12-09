@@ -68,22 +68,35 @@ export default function PromptStudioView({
   const [ingestOpen, setIngestOpen] = useState(false);
 
   const [flashedKey, setFlashedKey] = useState<string | null>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<{
+    tone: "ok" | "error";
+    text: string;
+    scope: "top" | "variants";
+  } | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const fieldRefs = useRef<Map<string, HTMLElement>>(new Map());
   const flashTimerRef = useRef<number | null>(null);
   const feedbackTimerRef = useRef<number | null>(null);
+  const confirmTimerRef = useRef<number | null>(null);
 
-  const showFeedback = useCallback((message: string) => {
-    setFeedback(message);
-    if (feedbackTimerRef.current !== null) {
-      window.clearTimeout(feedbackTimerRef.current);
-    }
-    feedbackTimerRef.current = window.setTimeout(() => {
-      setFeedback(null);
-      feedbackTimerRef.current = null;
-    }, 2200);
-  }, []);
+  const showFeedback = useCallback(
+    (
+      text: string,
+      tone: "ok" | "error" = "ok",
+      scope: "top" | "variants" = "top",
+    ) => {
+      setFeedback({ text, tone, scope });
+      if (feedbackTimerRef.current !== null) {
+        window.clearTimeout(feedbackTimerRef.current);
+      }
+      feedbackTimerRef.current = window.setTimeout(() => {
+        setFeedback(null);
+        feedbackTimerRef.current = null;
+      }, 2800);
+    },
+    [],
+  );
 
   useEffect(() => {
     return () => {
@@ -91,6 +104,9 @@ export default function PromptStudioView({
         window.clearTimeout(flashTimerRef.current);
       if (feedbackTimerRef.current !== null) {
         window.clearTimeout(feedbackTimerRef.current);
+      }
+      if (confirmTimerRef.current !== null) {
+        window.clearTimeout(confirmTimerRef.current);
       }
     };
   }, []);
@@ -232,10 +248,18 @@ export default function PromptStudioView({
     const name =
       variantName.trim() ||
       t(locale, "ps.variantDefaultName", { n: variants.length + 1 });
-    const next = saveVariant(activePrompt.id, name, values);
+    const { variants: next, persisted } = saveVariant(
+      activePrompt.id,
+      name,
+      values,
+    );
     setVariants(next);
+    if (!persisted) {
+      showFeedback(t(locale, "ps.storageError"), "error", "variants");
+      return;
+    }
     setVariantName("");
-    showFeedback(t(locale, "ps.variantSaved", { name }));
+    showFeedback(t(locale, "ps.variantSaved", { name }), "ok", "variants");
   }, [
     activePrompt,
     locale,
@@ -256,17 +280,47 @@ export default function PromptStudioView({
         );
       }
       setValues(hydrated);
-      showFeedback(t(locale, "ps.variantApplied", { name: variant.name }));
+      setConfirmDeleteId(null);
+      showFeedback(
+        t(locale, "ps.variantApplied", { name: variant.name }),
+        "ok",
+        "variants",
+      );
     },
     [activePrompt, locale, showFeedback],
   );
 
   const handleDeleteVariant = useCallback(
-    (variantId: string) => {
+    (variant: PromptVariant) => {
       if (!activePrompt) return;
-      setVariants(deleteVariant(activePrompt.id, variantId));
+      if (confirmDeleteId !== variant.id) {
+        setConfirmDeleteId(variant.id);
+        if (confirmTimerRef.current !== null) {
+          window.clearTimeout(confirmTimerRef.current);
+        }
+        confirmTimerRef.current = window.setTimeout(() => {
+          setConfirmDeleteId(null);
+          confirmTimerRef.current = null;
+        }, 3200);
+        return;
+      }
+      setConfirmDeleteId(null);
+      const { variants: next, persisted } = deleteVariant(
+        activePrompt.id,
+        variant.id,
+      );
+      setVariants(next);
+      if (!persisted) {
+        showFeedback(t(locale, "ps.storageError"), "error", "variants");
+        return;
+      }
+      showFeedback(
+        t(locale, "ps.variantDeleted", { name: variant.name }),
+        "ok",
+        "variants",
+      );
     },
-    [activePrompt],
+    [activePrompt, confirmDeleteId, locale, showFeedback],
   );
 
   const registerFieldRef = useCallback(
@@ -311,13 +365,39 @@ export default function PromptStudioView({
         const current = Array.isArray(values[targetKey])
           ? (values[targetKey] as string[])
           : [];
-        if (!current.includes(doc.summary)) {
-          handleFieldChange(targetKey, [...current, doc.summary]);
+        if (current.includes(doc.summary)) {
+          showFeedback(
+            t(locale, "ps.kb.alreadyPresent", { label: variable.label }),
+            "ok",
+            "top",
+          );
+          return;
         }
+        handleFieldChange(targetKey, [...current, doc.summary]);
+        showFeedback(
+          t(locale, "ps.kb.injected", { label: variable.label }),
+          "ok",
+          "top",
+        );
       } else {
+        const prevText = String(values[targetKey] ?? "").trim();
+        if (prevText === doc.summary.trim()) {
+          showFeedback(
+            t(locale, "ps.kb.alreadyPresent", { label: variable.label }),
+            "ok",
+            "top",
+          );
+          return;
+        }
         handleFieldChange(targetKey, doc.summary);
+        showFeedback(
+          t(locale, prevText ? "ps.kb.replaced" : "ps.kb.injected", {
+            label: variable.label,
+          }),
+          "ok",
+          "top",
+        );
       }
-      showFeedback(t(locale, "ps.kb.injected", { label: variable.label }));
     },
     [activePrompt, handleFieldChange, locale, showFeedback, values],
   );
@@ -332,19 +412,43 @@ export default function PromptStudioView({
           ? (values[targetKey] as string[])
           : [];
         const merged = [...current];
+        let added = 0;
         for (const tag of doc.tags) {
-          if (!merged.includes(tag)) merged.push(tag);
+          if (!merged.includes(tag)) {
+            merged.push(tag);
+            added += 1;
+          }
+        }
+        if (added === 0) {
+          showFeedback(
+            t(locale, "ps.kb.alreadyPresent", { label: variable.label }),
+            "ok",
+            "top",
+          );
+          return;
         }
         handleFieldChange(targetKey, merged);
       } else {
         const currentText = String(values[targetKey] ?? "").trim();
         const joined = joinTags(doc.tags);
+        if (currentText.includes(joined)) {
+          showFeedback(
+            t(locale, "ps.kb.alreadyPresent", { label: variable.label }),
+            "ok",
+            "top",
+          );
+          return;
+        }
         handleFieldChange(
           targetKey,
           currentText ? `${currentText} · ${joined}` : joined,
         );
       }
-      showFeedback(t(locale, "ps.kb.injected", { label: variable.label }));
+      showFeedback(
+        t(locale, "ps.kb.injected", { label: variable.label }),
+        "ok",
+        "top",
+      );
     },
     [activePrompt, handleFieldChange, locale, showFeedback, values],
   );
@@ -557,18 +661,24 @@ export default function PromptStudioView({
                 </div>
               </div>
 
-              {feedback && (
+              {feedback && feedback.scope === "top" && (
                 <div
                   role="status"
                   aria-live="polite"
                   className="vk-ps-status border px-3 py-2"
                   style={{
                     backgroundColor: "var(--vk-bg-surface)",
-                    borderColor: "var(--vk-border-default)",
-                    color: "var(--vk-status-success)",
+                    borderColor:
+                      feedback.tone === "error"
+                        ? "var(--vk-status-danger)"
+                        : "var(--vk-border-default)",
+                    color:
+                      feedback.tone === "error"
+                        ? "var(--vk-status-danger)"
+                        : "var(--vk-status-success)",
                   }}
                 >
-                  {feedback}
+                  {feedback.text}
                 </div>
               )}
 
@@ -631,36 +741,72 @@ export default function PromptStudioView({
                   </button>
                 </div>
 
+                {feedback && feedback.scope === "variants" && (
+                  <div
+                    role="status"
+                    aria-live="polite"
+                    className="vk-ps-status border px-3 py-2"
+                    style={{
+                      backgroundColor: "var(--vk-bg-surface)",
+                      borderColor:
+                        feedback.tone === "error"
+                          ? "var(--vk-status-danger)"
+                          : "var(--vk-border-default)",
+                      color:
+                        feedback.tone === "error"
+                          ? "var(--vk-status-danger)"
+                          : "var(--vk-status-success)",
+                    }}
+                  >
+                    {feedback.text}
+                  </div>
+                )}
+
                 {variants.length === 0 ? (
                   <p className="vk-meta">{t(locale, "ps.noVariants")}</p>
                 ) : (
                   <div className="flex flex-wrap gap-2">
-                    {variants.map((variant) => (
-                      <div key={variant.id} className="vk-ps-variant">
-                        <button
-                          type="button"
-                          onClick={() => handleApplyVariant(variant)}
-                          aria-label={t(locale, "ps.applyVariant", {
-                            name: variant.name,
-                          })}
-                        >
-                          {variant.name}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteVariant(variant.id)}
-                          aria-label={t(locale, "ps.deleteVariant", {
-                            name: variant.name,
-                          })}
-                        >
-                          <Trash2
-                            size={12}
-                            strokeWidth={1.6}
-                            aria-hidden="true"
-                          />
-                        </button>
-                      </div>
-                    ))}
+                    {variants.map((variant) => {
+                      const isConfirming = confirmDeleteId === variant.id;
+                      return (
+                        <div key={variant.id} className="vk-ps-variant">
+                          <button
+                            type="button"
+                            onClick={() => handleApplyVariant(variant)}
+                            aria-label={t(locale, "ps.applyVariant", {
+                              name: variant.name,
+                            })}
+                          >
+                            {variant.name}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteVariant(variant)}
+                            aria-label={t(locale, "ps.deleteVariant", {
+                              name: variant.name,
+                            })}
+                            style={
+                              isConfirming
+                                ? {
+                                    color: "var(--vk-status-danger)",
+                                    fontWeight: 700,
+                                  }
+                                : undefined
+                            }
+                          >
+                            {isConfirming ? (
+                              <span>{t(locale, "ps.confirmDelete")}</span>
+                            ) : (
+                              <Trash2
+                                size={12}
+                                strokeWidth={1.6}
+                                aria-hidden="true"
+                              />
+                            )}
+                          </button>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>

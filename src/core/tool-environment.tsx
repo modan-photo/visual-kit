@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useMemo, type ReactNode } from "react";
 import type { Locale } from "@/config/modules";
 import type { ContentIndex } from "@/types/content";
 import type { VisualKitMode, VisualKitTheme } from "@/types/contract";
@@ -33,8 +33,25 @@ export function ToolEnvironmentProvider({
   value: ToolEnvironment;
   children: ReactNode;
 }) {
+  const memoizedValue = useMemo<ToolEnvironment>(
+    () => ({
+      index: value.index,
+      locale: value.locale,
+      assetBaseUrl: value.assetBaseUrl,
+      hostMode: value.hostMode,
+      theme: value.theme,
+    }),
+    [
+      value.assetBaseUrl,
+      value.hostMode,
+      value.index,
+      value.locale,
+      value.theme,
+    ],
+  );
+
   return (
-    <ToolEnvironmentContext.Provider value={value}>
+    <ToolEnvironmentContext.Provider value={memoizedValue}>
       {children}
     </ToolEnvironmentContext.Provider>
   );

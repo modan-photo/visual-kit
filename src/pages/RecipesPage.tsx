@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Check, SlidersHorizontal } from "lucide-react";
+import { ArrowRight, Check, Copy, SlidersHorizontal } from "lucide-react";
 import { extractRecipeMetrics } from "../components/RecipeModal";
 import type { Locale } from "../config/modules";
 import { t } from "../i18n";
+import { copyPlainText } from "../lib/clipboard";
 import { resolveContentUrl } from "../lib/paths";
 import type { ContentIndex, ContentRecipeItem } from "../types/content";
 import type { VisualKitMode } from "../types/contract";
@@ -69,7 +70,9 @@ export function RecipesPage({
     Record<string, Record<string, unknown>>
   >({});
   const [appliedId, setAppliedId] = useState<string | null>(null);
+  const [copiedJson, setCopiedJson] = useState(false);
   const requestedKeysRef = useRef<Set<string>>(new Set());
+  const inspectorRef = useRef<HTMLElement | null>(null);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
@@ -125,6 +128,29 @@ export function RecipesPage({
   const activeMetrics = activeJson
     ? extractRecipeMetrics(activeJson, locale)
     : null;
+
+  const handleSelectRecipeCard = (recipeId: string) => {
+    onSelectRecipe(recipeId);
+    if (
+      isEmbedded ||
+      (typeof window !== "undefined" && window.innerWidth <= 767)
+    ) {
+      window.requestAnimationFrame(() => {
+        inspectorRef.current?.scrollIntoView({
+          behavior: "smooth",
+          block: "start",
+        });
+      });
+    }
+  };
+
+  const handleCopyInspectorJson = async () => {
+    if (!activeJson) return;
+    if (await copyPlainText(JSON.stringify(activeJson, null, 2))) {
+      setCopiedJson(true);
+      window.setTimeout(() => setCopiedJson(false), 1800);
+    }
+  };
 
   const handleApply = (recipe: ContentRecipeItem) => {
     const data = loadedPresets[recipe.preset_id];
@@ -249,7 +275,7 @@ export function RecipesPage({
                 >
                   <button
                     type="button"
-                    onClick={() => onSelectRecipe(recipe.preset_id)}
+                    onClick={() => handleSelectRecipeCard(recipe.preset_id)}
                     className="vk-editorial-card gap-2"
                   >
                     {/* Neutral-Gray Proofing Swatch Strip (--vk-canvas-proof) */}
@@ -345,6 +371,7 @@ export function RecipesPage({
       {/* Active Recipe Inspector Band (Margin White Featured Surface) */}
       {activeRecipe && (
         <section
+          ref={inspectorRef}
           aria-label={isEn ? "Active recipe inspector" : "当前选中配方参数详情"}
           className="mt-6 border p-5 md:p-6"
           style={{
@@ -463,8 +490,34 @@ export function RecipesPage({
           )}
 
           <div className="mt-6">
-            <div className="vk-meta mb-2 font-mono">
-              {isEn ? "RAW JSON" : "原始 JSON 配方"} · {activeRecipe.path}
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+              <div className="vk-meta font-mono">
+                {isEn ? "RAW JSON" : "原始 JSON 配方"} · {activeRecipe.path}
+              </div>
+              {activeJson && (
+                <button
+                  type="button"
+                  onClick={handleCopyInspectorJson}
+                  className="vk-action-link"
+                  style={
+                    copiedJson
+                      ? { color: "var(--vk-status-success)" }
+                      : undefined
+                  }
+                >
+                  {copiedJson ? (
+                    <>
+                      <Check size={13} strokeWidth={1.6} aria-hidden="true" />
+                      <span>{isEn ? "COPIED" : "已复制"}</span>
+                    </>
+                  ) : (
+                    <>
+                      <Copy size={13} strokeWidth={1.6} aria-hidden="true" />
+                      <span>{isEn ? "COPY JSON" : "复制 JSON"}</span>
+                    </>
+                  )}
+                </button>
+              )}
             </div>
             <pre
               className="max-h-[400px] overflow-auto border p-4 font-mono text-[13px] leading-[1.65]"

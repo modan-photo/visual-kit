@@ -73,12 +73,17 @@ export function listVariants(promptId: string): PromptVariant[] {
   return readStore()[promptId] ?? [];
 }
 
-/** Saves (or overwrites a same-named) variant and returns the updated list. */
+export interface VariantMutationResult {
+  variants: PromptVariant[];
+  persisted: boolean;
+}
+
+/** Saves (or overwrites a same-named) variant and returns the updated list + persistence status. */
 export function saveVariant(
   promptId: string,
   name: string,
   values: TemplateValues,
-): PromptVariant[] {
+): VariantMutationResult {
   const store = readStore();
   const list = store[promptId] ?? [];
   const trimmed = name.trim();
@@ -96,21 +101,22 @@ export function saveVariant(
         )
       : [...list, variant];
   store[promptId] = next;
-  writeStore(store);
-  return next;
+  const persisted = writeStore(store);
+  return { variants: persisted ? next : list, persisted };
 }
 
 export function deleteVariant(
   promptId: string,
   variantId: string,
-): PromptVariant[] {
+): VariantMutationResult {
   const store = readStore();
-  const next = (store[promptId] ?? []).filter((item) => item.id !== variantId);
+  const prev = store[promptId] ?? [];
+  const next = prev.filter((item) => item.id !== variantId);
   if (next.length) {
     store[promptId] = next;
   } else {
     delete store[promptId];
   }
-  writeStore(store);
-  return next;
+  const persisted = writeStore(store);
+  return { variants: persisted ? next : prev, persisted };
 }

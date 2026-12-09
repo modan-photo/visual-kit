@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy, X } from "lucide-react";
+import { DialogShell } from "@/components/DialogShell";
 import type { Locale } from "@/config/modules";
 import {
   loadIngestMetaPrompt,
   PROMPTS_CONTENT_DIR,
   type IngestMetaPrompt,
 } from "@/core/content-loader";
+import { useToolEnvironment } from "@/core/tool-environment";
 import { t } from "@/i18n";
+import { copyPlainText } from "@/lib/clipboard";
 
 interface IngestDrawerProps {
   open: boolean;
@@ -15,8 +18,11 @@ interface IngestDrawerProps {
 }
 
 export function IngestDrawer({ open, locale, onClose }: IngestDrawerProps) {
+  const { hostMode } = useToolEnvironment();
   const [metaPrompt, setMetaPrompt] = useState<IngestMetaPrompt | null>(null);
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">(
+    "idle",
+  );
   const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -25,15 +31,10 @@ export function IngestDrawer({ open, locale, onClose }: IngestDrawerProps) {
     loadIngestMetaPrompt().then((result) => {
       if (active) setMetaPrompt(result);
     });
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKeyDown);
     return () => {
       active = false;
-      window.removeEventListener("keydown", onKeyDown);
     };
-  }, [open, onClose]);
+  }, [open]);
 
   useEffect(() => {
     return () => {
@@ -45,28 +46,22 @@ export function IngestDrawer({ open, locale, onClose }: IngestDrawerProps) {
 
   const handleCopy = async () => {
     if (!metaPrompt) return;
-    try {
-      await navigator.clipboard.writeText(metaPrompt.text);
-      setCopied(true);
-      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-      timerRef.current = window.setTimeout(() => {
-        setCopied(false);
-        timerRef.current = null;
-      }, 2200);
-    } catch {
-      // Clipboard denied — user can copy from the code block below
-    }
+    const ok = await copyPlainText(metaPrompt.text);
+    setCopyState(ok ? "copied" : "failed");
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = window.setTimeout(() => {
+      setCopyState("idle");
+      timerRef.current = null;
+    }, 2400);
   };
 
   return (
-    <div
-      className="vk-ps-drawer-backdrop"
-      role="dialog"
-      aria-modal="true"
-      aria-label={t(locale, "ps.ingest.title")}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <DialogShell
+      open={open}
+      ariaLabel={t(locale, "ps.ingest.title")}
+      variant="drawer"
+      embedded={hostMode === "embedded"}
+      onClose={onClose}
     >
       <div className="vk-ps-drawer">
         <div
@@ -78,21 +73,19 @@ export function IngestDrawer({ open, locale, onClose }: IngestDrawerProps) {
             <h2 className="vk-title-md mt-1.5">
               {t(locale, "ps.ingest.title")}
             </h2>
-            <p className="vk-deck mt-2 text-[14px]">
-              {t(locale, "ps.ingest.deck")}
-            </p>
+            <p className="vk-deck mt-2">{t(locale, "ps.ingest.deck")}</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="vk-utility-icon-btn shrink-0"
+            className="vk-utility-icon-btn vk-icon-touch shrink-0"
             aria-label={t(locale, "ps.ingest.close")}
           >
             <X size={16} strokeWidth={1.6} aria-hidden="true" />
           </button>
         </div>
 
-        <ol className="vk-ps-steps vk-deck text-[14px]">
+        <ol className="vk-ps-steps vk-deck">
           <li>{t(locale, "ps.ingest.step1")}</li>
           <li>{t(locale, "ps.ingest.step2")}</li>
           <li>{t(locale, "ps.ingest.step3")}</li>
@@ -116,29 +109,42 @@ export function IngestDrawer({ open, locale, onClose }: IngestDrawerProps) {
             disabled={!metaPrompt}
             className="vk-ps-primary"
           >
-            {copied ? (
+            {copyState === "copied" ? (
               <Check size={13} strokeWidth={1.75} aria-hidden="true" />
             ) : (
               <Copy size={13} strokeWidth={1.75} aria-hidden="true" />
             )}
             <span>
-              {copied
+              {copyState === "copied"
                 ? t(locale, "ps.ingest.copied")
                 : t(locale, "ps.ingest.copy")}
             </span>
           </button>
 
-          <span className="vk-meta font-mono">
-            {metaPrompt?.origin === "builtin"
-              ? t(locale, "ps.ingest.builtin")
-              : t(locale, "ps.ingest.sourceDoc")}
-          </span>
+          {metaPrompt && (
+            <span className="vk-meta font-mono">
+              {metaPrompt.origin === "builtin"
+                ? t(locale, "ps.ingest.builtin")
+                : t(locale, "ps.ingest.sourceDoc")}
+            </span>
+          )}
         </div>
+
+        {copyState === "failed" && (
+          <p
+            role="status"
+            aria-live="polite"
+            className="vk-meta"
+            style={{ color: "var(--vk-status-danger)" }}
+          >
+            {t(locale, "ps.copyFailed")}
+          </p>
+        )}
 
         <pre className="vk-ps-code">
           {metaPrompt ? metaPrompt.text : t(locale, "ps.ingest.loading")}
         </pre>
       </div>
-    </div>
+    </DialogShell>
   );
 }

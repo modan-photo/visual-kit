@@ -51,6 +51,7 @@
    ========================================================================== */
 
 .vk-root {
+  position: relative;
   min-height: 100%;
   background-color: var(--vk-bg-base);
   color: var(--vk-text-primary);

@@ -5,14 +5,16 @@ import {
   ArrowRight,
   ChevronDown,
   ChevronRight,
+  RotateCcw,
   Search,
   SlidersHorizontal,
   Wrench,
   X,
 } from "lucide-react";
+import { DialogShell } from "../components/DialogShell";
 import { getModuleEyebrow, type Locale } from "../config/modules";
 import { getToolsForDoc } from "../core/content-tool-bridge";
-import { tDynamic } from "../i18n";
+import { t, tDynamic } from "../i18n";
 import {
   formatFeaturePotential,
   formatStatusLabel,
@@ -71,6 +73,11 @@ export function KnowledgeBasePage({
   const [markdownBody, setMarkdownBody] = useState<string>("");
   const [docLoading, setDocLoading] = useState(false);
   const [docError, setDocError] = useState<string | null>(null);
+  const [docReloadTick, setDocReloadTick] = useState(0);
+  const [lightboxImage, setLightboxImage] = useState<{
+    src: string;
+    alt: string;
+  } | null>(null);
   const docCacheRef = useRef<Map<string, string>>(new Map());
   const searchInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -285,7 +292,7 @@ export function KnowledgeBasePage({
       });
 
     return () => controller.abort();
-  }, [activeDoc, assetBaseUrl, isEn]);
+  }, [activeDoc, assetBaseUrl, docReloadTick, isEn]);
 
   const toggleModuleAccordion = (moduleKey: string) => {
     setExpandedModuleKey((prev) => (prev === moduleKey ? null : moduleKey));
@@ -864,6 +871,18 @@ export function KnowledgeBasePage({
                       {isEn ? "FAILED TO LOAD NOTE" : "文档加载失败"}
                     </p>
                     <p className="vk-meta mt-1 font-mono">{docError}</p>
+                    <button
+                      type="button"
+                      onClick={() => setDocReloadTick((prev) => prev + 1)}
+                      className="vk-action-btn mt-3"
+                    >
+                      <RotateCcw
+                        size={13}
+                        strokeWidth={1.6}
+                        aria-hidden="true"
+                      />
+                      <span>{t(locale, "common.retry")}</span>
+                    </button>
                   </div>
                 ) : (
                   <div className="vk-prose">
@@ -879,12 +898,29 @@ export function KnowledgeBasePage({
                           return (
                             <figure className="my-6">
                               <div className="vk-proof-frame">
-                                <img
-                                  src={resolvedSrc}
-                                  alt={alt ?? ""}
-                                  loading="lazy"
-                                  {...rest}
-                                />
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setLightboxImage({
+                                      src: resolvedSrc,
+                                      alt: alt ?? activeDoc.title,
+                                    })
+                                  }
+                                  title={t(locale, "common.zoomImage")}
+                                  aria-label={
+                                    alt
+                                      ? `${alt} — ${t(locale, "common.zoomImage")}`
+                                      : t(locale, "common.zoomImage")
+                                  }
+                                  className="block w-full cursor-zoom-in border-0 bg-transparent p-0"
+                                >
+                                  <img
+                                    src={resolvedSrc}
+                                    alt={alt ?? ""}
+                                    loading="lazy"
+                                    {...rest}
+                                  />
+                                </button>
                               </div>
                               {alt && (
                                 <figcaption className="vk-meta mt-2 text-left">
@@ -975,6 +1011,42 @@ export function KnowledgeBasePage({
           )}
         </section>
       </div>
+      {/* 18% Neutral-Gray Proofing Image Lightbox */}
+      <DialogShell
+        open={Boolean(lightboxImage)}
+        ariaLabel={lightboxImage?.alt || t(locale, "common.closeLightbox")}
+        variant="lightbox"
+        embedded={isEmbedded}
+        onClose={() => setLightboxImage(null)}
+      >
+        {lightboxImage && (
+          <div className="flex max-h-[90vh] max-w-[92vw] flex-col items-center gap-3">
+            <div className="flex w-full items-center justify-between gap-4">
+              <span className="font-mono text-[13px] text-white">
+                {lightboxImage.alt}
+              </span>
+              <button
+                type="button"
+                onClick={() => setLightboxImage(null)}
+                aria-label={t(locale, "common.closeLightbox")}
+                className="vk-action-btn shrink-0"
+                style={{
+                  backgroundColor: "var(--vk-bg-surface)",
+                  borderColor: "var(--vk-border-strong)",
+                  color: "var(--vk-text-primary)",
+                }}
+              >
+                <X size={14} strokeWidth={1.6} aria-hidden="true" />
+              </button>
+            </div>
+            <img
+              src={lightboxImage.src}
+              alt={lightboxImage.alt}
+              className="max-h-[80vh] max-w-full object-contain"
+            />
+          </div>
+        )}
+      </DialogShell>
     </div>
   );
 }

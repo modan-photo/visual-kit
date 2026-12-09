@@ -234,6 +234,10 @@ export function VariableForm({
           hasStyleDocs &&
           (variable.type === "text" || variable.type === "tags");
 
+        const isRadioGroup =
+          variable.type === "select" && variable.options.length <= 4;
+        const labelId = `${inputId}-label`;
+
         return (
           <div
             key={variable.key}
@@ -244,9 +248,15 @@ export function VariableForm({
           >
             <div className="vk-ps-field-head">
               <div className="flex min-w-0 flex-wrap items-baseline gap-2">
-                <label htmlFor={inputId} className="vk-ui-label">
-                  {variable.label}
-                </label>
+                {isRadioGroup ? (
+                  <span id={labelId} className="vk-ui-label">
+                    {variable.label}
+                  </span>
+                ) : (
+                  <label htmlFor={inputId} className="vk-ui-label">
+                    {variable.label}
+                  </label>
+                )}
                 <span className="vk-ps-key">{`{{${variable.key}}}`}</span>
               </div>
 
@@ -284,10 +294,34 @@ export function VariableForm({
             {variable.type === "select" &&
               (variable.options.length <= 4 ? (
                 <div
-                  id={inputId}
                   role="radiogroup"
-                  aria-label={variable.label}
+                  aria-labelledby={labelId}
                   className="vk-ps-seg"
+                  onKeyDown={(e) => {
+                    const currentVal = String(value ?? variable.default);
+                    const idx = variable.options.indexOf(currentVal);
+                    let nextIdx = -1;
+                    if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+                      nextIdx = (idx + 1) % variable.options.length;
+                    } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+                      nextIdx =
+                        (idx - 1 + variable.options.length) %
+                        variable.options.length;
+                    } else if (e.key === "Home") {
+                      nextIdx = 0;
+                    } else if (e.key === "End") {
+                      nextIdx = variable.options.length - 1;
+                    }
+                    if (nextIdx >= 0) {
+                      e.preventDefault();
+                      onChange(variable.key, variable.options[nextIdx]);
+                      const buttons =
+                        e.currentTarget.querySelectorAll<HTMLButtonElement>(
+                          'button[role="radio"]',
+                        );
+                      buttons[nextIdx]?.focus();
+                    }
+                  }}
                 >
                   {variable.options.map((option) => {
                     const checked =
@@ -297,6 +331,7 @@ export function VariableForm({
                         key={option}
                         type="button"
                         role="radio"
+                        tabIndex={checked ? 0 : -1}
                         aria-checked={checked}
                         onClick={() => onChange(variable.key, option)}
                         className="vk-ps-seg-btn"

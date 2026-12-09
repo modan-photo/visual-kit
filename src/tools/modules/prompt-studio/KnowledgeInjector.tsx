@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, Search, Sparkles, X } from "lucide-react";
 import type { Locale } from "@/config/modules";
 import { t, tDynamic } from "@/i18n";
@@ -30,6 +30,19 @@ export function KnowledgeInjector({
   const [selectedDocId, setSelectedDocId] = useState<string>(
     () => docs[0]?.id ?? "",
   );
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    sectionRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "nearest",
+    });
+    const timer = window.setTimeout(() => {
+      searchInputRef.current?.focus({ preventScroll: true });
+    }, 60);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   const filteredDocs = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -50,7 +63,11 @@ export function KnowledgeInjector({
     : (targetVariables[0]?.key ?? "");
 
   return (
-    <section className="vk-ps-kb" aria-label={t(locale, "ps.kb.title")}>
+    <section
+      ref={sectionRef}
+      className="vk-ps-kb"
+      aria-label={t(locale, "ps.kb.title")}
+    >
       <div className="flex items-start justify-between gap-3">
         <div>
           <span className="vk-eyebrow">{t(locale, "ps.kb.title")}</span>
@@ -80,6 +97,7 @@ export function KnowledgeInjector({
                 aria-hidden="true"
               />
               <input
+                ref={searchInputRef}
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -120,6 +138,27 @@ export function KnowledgeInjector({
                 className="vk-ps-kb-list"
                 role="listbox"
                 aria-label={t(locale, "ps.kb.title")}
+                onKeyDown={(e) => {
+                  if (filteredDocs.length === 0) return;
+                  const idx = filteredDocs.findIndex(
+                    (d) => d.id === activeDoc?.id,
+                  );
+                  let nextIdx = -1;
+                  if (e.key === "ArrowDown") {
+                    nextIdx = (idx + 1) % filteredDocs.length;
+                  } else if (e.key === "ArrowUp") {
+                    nextIdx =
+                      (idx - 1 + filteredDocs.length) % filteredDocs.length;
+                  } else if (e.key === "Home") {
+                    nextIdx = 0;
+                  } else if (e.key === "End") {
+                    nextIdx = filteredDocs.length - 1;
+                  }
+                  if (nextIdx >= 0) {
+                    e.preventDefault();
+                    setSelectedDocId(filteredDocs[nextIdx].id);
+                  }
+                }}
               >
                 {filteredDocs.map((doc) => {
                   const selected = activeDoc?.id === doc.id;

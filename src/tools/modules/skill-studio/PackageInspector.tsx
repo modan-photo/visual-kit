@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import type { Locale } from "@/config/modules";
 import { t, tDynamic } from "@/i18n";
+import { copyPlainText } from "@/lib/clipboard";
 import type { LintSkillResult } from "@tools/shared/ai-compiler/linter-token";
 import {
   buildSkillZip,
@@ -45,33 +46,6 @@ interface PackageInspectorProps {
   onFocusField: (key: string) => void;
 }
 
-async function copyText(text: string): Promise<boolean> {
-  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch {
-      // Fallback below
-    }
-  }
-  if (typeof document === "undefined") return false;
-  const textarea = document.createElement("textarea");
-  textarea.value = text;
-  textarea.setAttribute("readonly", "");
-  textarea.style.position = "fixed";
-  textarea.style.opacity = "0";
-  document.body.appendChild(textarea);
-  textarea.select();
-  let ok = false;
-  try {
-    ok = document.execCommand("copy");
-  } catch {
-    ok = false;
-  }
-  document.body.removeChild(textarea);
-  return ok;
-}
-
 export function PackageInspector({
   skillName,
   files,
@@ -97,6 +71,10 @@ export function PackageInspector({
   } | null>(null);
   const timerRef = useRef<number | null>(null);
   const noticeTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setSelectedPath("SKILL.md");
+  }, [skillName]);
 
   useEffect(() => {
     return () => {
@@ -166,7 +144,7 @@ export function PackageInspector({
   const handleCopySystemPrompt = async () => {
     if (exportBlocked || !compiledSkillMd) return;
     const output = exportAsSystemPrompt(compiledSkillMd, mountedRefs);
-    if (await copyText(output)) {
+    if (await copyPlainText(output)) {
       triggerCopied("system");
       showNotice("ok", t(locale, "ss.copiedSystemPrompt"));
     } else {
@@ -177,7 +155,7 @@ export function PackageInspector({
   const handleCopyIdeRules = async () => {
     if (exportBlocked || !compiledSkillMd) return;
     const output = exportAsIdeRules(compiledSkillMd, mountedRefs, skillName);
-    if (await copyText(output)) {
+    if (await copyPlainText(output)) {
       triggerCopied("ide");
       showNotice("ok", t(locale, "ss.copiedIdeRules"));
     } else {
@@ -202,36 +180,33 @@ export function PackageInspector({
           </div>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setLintExpanded((prev) => !prev)}
-          data-active={totalIssues > 0 ? "true" : "false"}
-          className="vk-tag-rule"
-          aria-expanded={lintExpanded}
-        >
-          {totalIssues > 0 ? (
-            <>
-              <AlertTriangle size={12} strokeWidth={1.6} aria-hidden="true" />
-              <span>
-                {t(locale, "ss.lintIssues", {
-                  errors: lint.errors.length,
-                  warnings: lint.warnings.length,
-                })}
-              </span>
-            </>
-          ) : (
-            <>
-              <Check size={12} strokeWidth={1.75} aria-hidden="true" />
-              <span>{t(locale, "ss.lintClean")}</span>
-            </>
-          )}
-          {totalIssues > 0 &&
-            (lintExpanded ? (
+        {totalIssues > 0 ? (
+          <button
+            type="button"
+            onClick={() => setLintExpanded((prev) => !prev)}
+            data-active="true"
+            className="vk-tag-rule"
+            aria-expanded={lintExpanded}
+          >
+            <AlertTriangle size={12} strokeWidth={1.6} aria-hidden="true" />
+            <span>
+              {t(locale, "ss.lintIssues", {
+                errors: lint.errors.length,
+                warnings: lint.warnings.length,
+              })}
+            </span>
+            {lintExpanded ? (
               <ChevronUp size={12} strokeWidth={1.6} aria-hidden="true" />
             ) : (
               <ChevronDown size={12} strokeWidth={1.6} aria-hidden="true" />
-            ))}
-        </button>
+            )}
+          </button>
+        ) : (
+          <span className="vk-ps-chip font-mono">
+            <Check size={12} strokeWidth={1.75} aria-hidden="true" />
+            <span className="ml-1">{t(locale, "ss.lintClean")}</span>
+          </span>
+        )}
       </div>
 
       {/* 3 One-Click Delivery Actions */}
@@ -382,14 +357,43 @@ export function PackageInspector({
       {/* Virtual Directory Tree */}
       <div className="vk-ss-tree">
         <div className="vk-ss-tree-head">
-          <span className="vk-eyebrow flex items-center gap-1.5">
+          <span
+            className="flex items-center gap-1.5 font-mono text-[13px] font-bold normal-case"
+            style={{ color: "var(--vk-text-primary)" }}
+          >
             <FolderOpen size={12} strokeWidth={1.6} aria-hidden="true" />
             <span>{skillName || "custom-skill"}/</span>
           </span>
           <span className="vk-meta font-mono">{t(locale, "ss.tree")}</span>
         </div>
 
-        <div role="listbox" aria-label={t(locale, "ss.tree")}>
+        <div
+          role="listbox"
+          aria-label={t(locale, "ss.tree")}
+          onKeyDown={(e) => {
+            if (files.length === 0) return;
+            const idx = files.findIndex((f) => f.path === activeFile?.path);
+            let nextIdx = -1;
+            if (e.key === "ArrowDown") {
+              nextIdx = (idx + 1) % files.length;
+            } else if (e.key === "ArrowUp") {
+              nextIdx = (idx - 1 + files.length) % files.length;
+            } else if (e.key === "Home") {
+              nextIdx = 0;
+            } else if (e.key === "End") {
+              nextIdx = files.length - 1;
+            }
+            if (nextIdx >= 0) {
+              e.preventDefault();
+              setSelectedPath(files[nextIdx].path);
+              const items =
+                e.currentTarget.querySelectorAll<HTMLButtonElement>(
+                  'button[role="option"]',
+                );
+              items[nextIdx]?.focus();
+            }
+          }}
+        >
           {files.map((file) => {
             const isSelected = activeFile?.path === file.path;
             const isScript = file.path.startsWith("scripts/");
@@ -446,24 +450,26 @@ export function PackageInspector({
         <div className="flex flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="vk-ps-key">SKILL.md</span>
-            <button
-              type="button"
-              onClick={() => setShowChanges((prev) => !prev)}
-              data-active={showChanges ? "true" : "false"}
-              className="vk-tag-rule"
-              aria-pressed={showChanges}
-            >
-              {showChanges ? (
-                <Eye size={12} strokeWidth={1.6} aria-hidden="true" />
-              ) : (
-                <EyeOff size={12} strokeWidth={1.6} aria-hidden="true" />
-              )}
-              <span>{t(locale, "ps.highlight")}</span>
-            </button>
+            {variables.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setShowChanges((prev) => !prev)}
+                data-active={showChanges ? "true" : "false"}
+                className="vk-tag-rule"
+                aria-pressed={showChanges}
+              >
+                {showChanges ? (
+                  <Eye size={12} strokeWidth={1.6} aria-hidden="true" />
+                ) : (
+                  <EyeOff size={12} strokeWidth={1.6} aria-hidden="true" />
+                )}
+                <span>{t(locale, "ps.highlight")}</span>
+              </button>
+            )}
           </div>
 
           <div
-            className="vk-ps-preview"
+            className="vk-ss-skill-preview"
             data-highlight={showChanges ? "true" : "false"}
           >
             {frontmatterHeader && (

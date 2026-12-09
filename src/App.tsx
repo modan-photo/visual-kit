@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Check } from "lucide-react";
+import { AlertTriangle, Check, RotateCcw } from "lucide-react";
 import { RecipeModal } from "./components/RecipeModal";
 import { TopNav } from "./components/TopNav";
 import { BRAND_CONFIG, type Locale } from "./config/modules";
 import { ToolEnvironmentProvider } from "./core/tool-environment";
-import { tDynamic } from "./i18n";
+import { t, tDynamic } from "./i18n";
 import { resolveContentUrl, resolveIndexUrl } from "./lib/paths";
 import { useVisualKitRouter } from "./lib/router";
 import { KnowledgeBasePage } from "./pages/KnowledgeBasePage";
@@ -73,6 +73,7 @@ export function App({
   const [index, setIndex] = useState<ContentIndex | null>(null);
   const [indexLoading, setIndexLoading] = useState(true);
   const [indexError, setIndexError] = useState<string | null>(null);
+  const [indexReloadTick, setIndexReloadTick] = useState(0);
 
   const [modalPreset, setModalPreset] = useState<Record<
     string,
@@ -122,7 +123,7 @@ export function App({
       });
 
     return () => controller.abort();
-  }, [assetBaseUrl]);
+  }, [assetBaseUrl, indexReloadTick]);
 
   const showToast = useCallback((message: string) => {
     setToastMessage(message);
@@ -427,6 +428,14 @@ export function App({
                   </>
                 )}
               </p>
+              <button
+                type="button"
+                onClick={() => setIndexReloadTick((prev) => prev + 1)}
+                className="vk-action-btn mt-4"
+              >
+                <RotateCcw size={13} strokeWidth={1.6} aria-hidden="true" />
+                <span>{t(locale, "common.retry")}</span>
+              </button>
             </div>
           </div>
         )}
@@ -546,6 +555,7 @@ export function App({
         preset={modalPreset}
         presetLabel={modalPresetLabel}
         locale={locale}
+        mode={mode}
         onClose={() => setModalPreset(null)}
         onApplyPreset={handleApplyPreset}
       />

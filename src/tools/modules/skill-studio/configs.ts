@@ -76,6 +76,11 @@ export function listSkillConfigs(skillId: string): SkillSavedConfig[] {
   return readStore()[skillId] ?? [];
 }
 
+export interface SkillConfigMutationResult {
+  configs: SkillSavedConfig[];
+  persisted: boolean;
+}
+
 export function saveSkillConfig(
   skillId: string,
   name: string,
@@ -83,7 +88,7 @@ export function saveSkillConfig(
     SkillSavedConfig,
     "values" | "mountedDocIds" | "enabledScriptIds"
   >,
-): SkillSavedConfig[] {
+): SkillConfigMutationResult {
   const store = readStore();
   const list = store[skillId] ?? [];
   const trimmed = name.trim();
@@ -103,21 +108,22 @@ export function saveSkillConfig(
         )
       : [...list, item];
   store[skillId] = next;
-  writeStore(store);
-  return next;
+  const persisted = writeStore(store);
+  return { configs: persisted ? next : list, persisted };
 }
 
 export function deleteSkillConfig(
   skillId: string,
   configId: string,
-): SkillSavedConfig[] {
+): SkillConfigMutationResult {
   const store = readStore();
-  const next = (store[skillId] ?? []).filter((entry) => entry.id !== configId);
+  const prev = store[skillId] ?? [];
+  const next = prev.filter((entry) => entry.id !== configId);
   if (next.length) {
     store[skillId] = next;
   } else {
     delete store[skillId];
   }
-  writeStore(store);
-  return next;
+  const persisted = writeStore(store);
+  return { configs: persisted ? next : prev, persisted };
 }
