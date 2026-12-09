@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { ChevronDown, Search, Sparkles, X } from "lucide-react";
 import type { Locale } from "@/config/modules";
-import { t } from "@/i18n";
+import { t, tDynamic } from "@/i18n";
 import type { PromptVariable } from "@tools/types";
 import type { ContentDocItem } from "@/types/content";
 
@@ -98,7 +98,8 @@ export function KnowledgeInjector({
               >
                 {targetVariables.map((v) => (
                   <option key={v.key} value={v.key}>
-                    {t(locale, "ps.kb.target")}: {v.label} ({v.type})
+                    {t(locale, "ps.kb.target")}: {v.label} (
+                    {tDynamic(locale, `ps.varType.${v.type}`, v.type)})
                   </option>
                 ))}
               </select>

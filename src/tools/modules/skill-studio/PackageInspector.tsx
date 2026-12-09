@@ -11,6 +11,7 @@ import {
   FileCode2,
   FileText,
   FolderOpen,
+  RotateCcw,
 } from "lucide-react";
 import type { Locale } from "@/config/modules";
 import { t, tDynamic } from "@/i18n";
@@ -24,6 +25,11 @@ import {
 import type { CompileResult } from "@tools/shared/ai-compiler/template-engine";
 import type { PromptVariable } from "@tools/types";
 
+interface FailedAssetItem {
+  path: string;
+  message: string;
+}
+
 interface PackageInspectorProps {
   skillName: string;
   files: readonly SkillPackageFile[];
@@ -33,6 +39,8 @@ interface PackageInspectorProps {
   variables: readonly PromptVariable[];
   lint: LintSkillResult;
   loading: boolean;
+  failedAssets?: readonly FailedAssetItem[];
+  onRetryAssets?: () => void;
   locale: Locale;
   onFocusField: (key: string) => void;
 }
@@ -73,6 +81,8 @@ export function PackageInspector({
   variables,
   lint,
   loading,
+  failedAssets = [],
+  onRetryAssets,
   locale,
   onFocusField,
 }: PackageInspectorProps) {
@@ -81,13 +91,35 @@ export function PackageInspector({
   const [lintExpanded, setLintExpanded] = useState(true);
   const [packaging, setPackaging] = useState(false);
   const [copyKind, setCopyKind] = useState<"idle" | "system" | "ide">("idle");
+  const [actionNotice, setActionNotice] = useState<{
+    tone: "ok" | "error";
+    text: string;
+  } | null>(null);
   const timerRef = useRef<number | null>(null);
+  const noticeTimerRef = useRef<number | null>(null);
 
   useEffect(() => {
     return () => {
       if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      if (noticeTimerRef.current !== null) {
+        window.clearTimeout(noticeTimerRef.current);
+      }
     };
   }, []);
+
+  const showNotice = (tone: "ok" | "error", text: string) => {
+    setActionNotice({ tone, text });
+    if (noticeTimerRef.current !== null) {
+      window.clearTimeout(noticeTimerRef.current);
+    }
+    noticeTimerRef.current = window.setTimeout(() => {
+      setActionNotice(null);
+      noticeTimerRef.current = null;
+    }, 3200);
+  };
+
+  const hasAssetErrors = failedAssets.length > 0;
+  const exportBlocked = loading || hasAssetErrors;
 
   const activeFile =
     files.find((f) => f.path === selectedPath) ?? files[0] ?? null;
@@ -109,31 +141,48 @@ export function PackageInspector({
   };
 
   const handleDownloadZip = async () => {
-    if (files.length === 0 || packaging) return;
+    if (exportBlocked || files.length === 0 || packaging) return;
     setPackaging(true);
     try {
+      const filename = `${skillName || "custom-skill"}.zip`;
       const blob = await buildSkillZip(skillName, files);
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `${skillName || "custom-skill"}.zip`;
+      link.download = filename;
       document.body.appendChild(link);
       link.click();
       document.body.removeChild(link);
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showNotice("ok", t(locale, "ss.zipDownloaded", { filename }));
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      showNotice("error", t(locale, "ss.zipFailed", { message }));
     } finally {
       setPackaging(false);
     }
   };
 
   const handleCopySystemPrompt = async () => {
+    if (exportBlocked || !compiledSkillMd) return;
     const output = exportAsSystemPrompt(compiledSkillMd, mountedRefs);
-    if (await copyText(output)) triggerCopied("system");
+    if (await copyText(output)) {
+      triggerCopied("system");
+      showNotice("ok", t(locale, "ss.copiedSystemPrompt"));
+    } else {
+      showNotice("error", t(locale, "ps.copyFailed"));
+    }
   };
 
   const handleCopyIdeRules = async () => {
+    if (exportBlocked || !compiledSkillMd) return;
     const output = exportAsIdeRules(compiledSkillMd, mountedRefs, skillName);
-    if (await copyText(output)) triggerCopied("ide");
+    if (await copyText(output)) {
+      triggerCopied("ide");
+      showNotice("ok", t(locale, "ss.copiedIdeRules"));
+    } else {
+      showNotice("error", t(locale, "ps.copyFailed"));
+    }
   };
 
   return (
@@ -190,7 +239,7 @@ export function PackageInspector({
         <button
           type="button"
           onClick={handleDownloadZip}
-          disabled={loading || files.length === 0 || packaging}
+          disabled={exportBlocked || files.length === 0 || packaging}
           className="vk-ps-primary"
         >
           <Download size={13} strokeWidth={1.75} aria-hidden="true" />
@@ -204,7 +253,7 @@ export function PackageInspector({
         <button
           type="button"
           onClick={handleCopySystemPrompt}
-          disabled={loading || !compiledSkillMd}
+          disabled={exportBlocked || !compiledSkillMd}
           className="vk-action-btn"
         >
           {copyKind === "system" ? (
@@ -222,7 +271,7 @@ export function PackageInspector({
         <button
           type="button"
           onClick={handleCopyIdeRules}
-          disabled={loading || !compiledSkillMd}
+          disabled={exportBlocked || !compiledSkillMd}
           className="vk-action-btn"
         >
           {copyKind === "ide" ? (
@@ -237,6 +286,69 @@ export function PackageInspector({
           </span>
         </button>
       </div>
+
+      {/* Inline Delivery Status Notice */}
+      {actionNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="vk-ps-status"
+          style={{
+            color:
+              actionNotice.tone === "error"
+                ? "var(--vk-status-danger)"
+                : "var(--vk-status-success)",
+          }}
+        >
+          {actionNotice.tone === "error" ? (
+            <AlertTriangle size={13} strokeWidth={1.6} aria-hidden="true" />
+          ) : (
+            <Check size={13} strokeWidth={1.75} aria-hidden="true" />
+          )}
+          <span>{actionNotice.text}</span>
+        </div>
+      )}
+
+      {/* Asset Fetch Failure Banner with Retry */}
+      {hasAssetErrors && (
+        <div
+          role="alert"
+          className="flex flex-wrap items-center justify-between gap-3 border p-3"
+          style={{
+            backgroundColor: "var(--vk-bg-surface)",
+            borderColor: "var(--vk-status-danger)",
+          }}
+        >
+          <div className="flex min-w-0 items-start gap-2">
+            <AlertTriangle
+              size={14}
+              strokeWidth={1.6}
+              className="mt-0.5 shrink-0"
+              style={{ color: "var(--vk-status-danger)" }}
+              aria-hidden="true"
+            />
+            <span
+              className="vk-meta"
+              style={{ color: "var(--vk-status-danger)" }}
+            >
+              {t(locale, "ss.assetLoadError", {
+                count: failedAssets.length,
+                paths: failedAssets.map((a) => a.path).join(", "),
+              })}
+            </span>
+          </div>
+          {onRetryAssets && (
+            <button
+              type="button"
+              onClick={onRetryAssets}
+              className="vk-action-btn shrink-0"
+            >
+              <RotateCcw size={12} strokeWidth={1.6} aria-hidden="true" />
+              <span>{t(locale, "ss.retryAssets")}</span>
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Expandable Linter Details */}
       {lintExpanded && totalIssues > 0 && (

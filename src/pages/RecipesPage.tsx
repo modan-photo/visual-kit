@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, SlidersHorizontal } from "lucide-react";
 import { extractRecipeMetrics } from "../components/RecipeModal";
 import type { Locale } from "../config/modules";
+import { t } from "../i18n";
 import { resolveContentUrl } from "../lib/paths";
 import type { ContentIndex, ContentRecipeItem } from "../types/content";
 import type { VisualKitMode } from "../types/contract";
@@ -121,7 +122,9 @@ export function RecipesPage({
   const activeJson = activeRecipe
     ? (loadedPresets[activeRecipe.preset_id] ?? null)
     : null;
-  const activeMetrics = activeJson ? extractRecipeMetrics(activeJson) : null;
+  const activeMetrics = activeJson
+    ? extractRecipeMetrics(activeJson, locale)
+    : null;
 
   const handleApply = (recipe: ContentRecipeItem) => {
     const data = loadedPresets[recipe.preset_id];
@@ -415,10 +418,16 @@ export function RecipesPage({
               }
             >
               {[
-                { title: "LIGHT · 光影参数", items: activeMetrics.light },
-                { title: "COLOR · 色彩参数", items: activeMetrics.color },
                 {
-                  title: "FINISHING · 质感导出",
+                  title: t(locale, "recipe.group.light"),
+                  items: activeMetrics.light,
+                },
+                {
+                  title: t(locale, "recipe.group.color"),
+                  items: activeMetrics.color,
+                },
+                {
+                  title: t(locale, "recipe.group.finishing"),
                   items: activeMetrics.finishing,
                 },
               ].map((group) => (

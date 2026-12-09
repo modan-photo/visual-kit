@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { ArrowRight, Check, Copy, X } from "lucide-react";
 import type { Locale } from "../config/modules";
+import { t } from "../i18n";
 
 interface RecipeModalProps {
   preset: Record<string, unknown> | null;
@@ -31,7 +32,10 @@ function formatNum(val: unknown, suffix = ""): string {
   return "—";
 }
 
-export function extractRecipeMetrics(preset: Record<string, unknown>): {
+export function extractRecipeMetrics(
+  preset: Record<string, unknown>,
+  locale: Locale = "en",
+): {
   light: MetricItem[];
   color: MetricItem[];
   finishing: MetricItem[];
@@ -49,28 +53,52 @@ export function extractRecipeMetrics(preset: Record<string, unknown>): {
 
   return {
     light: [
-      { label: "曝光 Exposure", value: formatNum(light?.exposure, " EV") },
-      { label: "对比度 Contrast", value: formatNum(light?.contrast) },
-      { label: "高光 Highlights", value: formatNum(light?.highlights) },
-      { label: "阴影 Shadows", value: formatNum(light?.shadows) },
-      { label: "白色 Whites", value: formatNum(light?.whites) },
-      { label: "黑色 Blacks", value: formatNum(light?.blacks) },
+      {
+        label: t(locale, "recipe.metric.exposure"),
+        value: formatNum(light?.exposure, " EV"),
+      },
+      {
+        label: t(locale, "recipe.metric.contrast"),
+        value: formatNum(light?.contrast),
+      },
+      {
+        label: t(locale, "recipe.metric.highlights"),
+        value: formatNum(light?.highlights),
+      },
+      {
+        label: t(locale, "recipe.metric.shadows"),
+        value: formatNum(light?.shadows),
+      },
+      {
+        label: t(locale, "recipe.metric.whites"),
+        value: formatNum(light?.whites),
+      },
+      {
+        label: t(locale, "recipe.metric.blacks"),
+        value: formatNum(light?.blacks),
+      },
     ],
     color: [
       {
-        label: "白平衡模式 WB",
+        label: t(locale, "recipe.metric.wb"),
         value: typeof wb?.mode === "string" ? wb.mode : "—",
       },
-      { label: "自然饱和度 Vibrance", value: formatNum(color?.vibrance) },
-      { label: "饱和度 Saturation", value: formatNum(color?.saturation) },
       {
-        label: "暗部色偏 Shadows",
+        label: t(locale, "recipe.metric.vibrance"),
+        value: formatNum(color?.vibrance),
+      },
+      {
+        label: t(locale, "recipe.metric.saturation"),
+        value: formatNum(color?.saturation),
+      },
+      {
+        label: t(locale, "recipe.metric.shadowsTint"),
         value: shadowsGrade
           ? `H ${shadowsGrade.hue ?? 0}° / S ${shadowsGrade.saturation ?? 0}`
           : "—",
       },
       {
-        label: "高光色偏 Highlights",
+        label: t(locale, "recipe.metric.highlightsTint"),
         value: highlightsGrade
           ? `H ${highlightsGrade.hue ?? 0}° / S ${highlightsGrade.saturation ?? 0}`
           : "—",
@@ -78,22 +106,22 @@ export function extractRecipeMetrics(preset: Record<string, unknown>): {
     ],
     finishing: [
       {
-        label: "颗粒 Grain",
+        label: t(locale, "recipe.metric.grain"),
         value: grain ? `${grain.amount ?? 0} (Size ${grain.size ?? 0})` : "—",
       },
       {
-        label: "暗角 Vignette",
+        label: t(locale, "recipe.metric.vignette"),
         value: vignette ? formatNum(vignette.amount) : "—",
       },
       {
-        label: "输出色彩空间",
+        label: t(locale, "recipe.metric.colorSpace"),
         value:
           typeof exportCfg?.color_space === "string"
             ? exportCfg.color_space
             : "—",
       },
       {
-        label: "导出格式",
+        label: t(locale, "recipe.metric.format"),
         value:
           typeof exportCfg?.format === "string"
             ? `${exportCfg.format.toUpperCase()} Q${exportCfg.quality ?? ""}`
@@ -132,7 +160,7 @@ export function RecipeModal({
     (typeof meta?.name === "string" && meta.name) || presetLabel || id;
   const description =
     typeof meta?.description === "string" ? meta.description : "";
-  const metrics = extractRecipeMetrics(preset);
+  const metrics = extractRecipeMetrics(preset, locale);
   const rawJson = JSON.stringify(preset, null, 2);
 
   const handleCopy = async () => {
@@ -203,9 +231,12 @@ export function RecipeModal({
           {/* Parameter summary grids on Margin White featured surface */}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {[
-              { title: "LIGHT · 光影基线", items: metrics.light },
-              { title: "COLOR · 色彩关系", items: metrics.color },
-              { title: "FINISHING · 质感交付", items: metrics.finishing },
+              { title: t(locale, "recipe.group.light"), items: metrics.light },
+              { title: t(locale, "recipe.group.color"), items: metrics.color },
+              {
+                title: t(locale, "recipe.group.finishing"),
+                items: metrics.finishing,
+              },
             ].map((group) => (
               <div
                 key={group.title}

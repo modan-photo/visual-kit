@@ -21,77 +21,59 @@ interface ToolsPageProps {
 const TOOL_SLOTS = [
   {
     id: "preset-parser",
-    title: ".xmp / .costyle 预设解析与转换器",
-    titleEn: ".xmp / .costyle Preset Parser & Normalizer",
-    alias: "@tools/modules/preset-parser",
-    type: "preset-data",
-    status: "PLANNED",
-    description:
-      "解析 Lightroom (.xmp) 与 Capture One (.costyle) 原始调色文件，归一化为 Modan Visual 标准 JSON Schema 配方并校验字段完整性。",
+    titleKey: "tools.slot.preset-parser.title" as const,
+    descKey: "tools.slot.preset-parser.desc" as const,
+    topicKey: "tools.slot.preset-parser.topic" as const,
+    type: "preset-data" as const,
+    status: "planned" as const,
     relatedTopicId: "ENG-OUT-001",
-    relatedTopicLabel: "导出交付与标准参数契约",
   },
   {
     id: "webgl-previewer",
-    title: "WebGL / Shader 实时调色与黑白通道预览器",
-    titleEn: "WebGL / Shader Live Grading & B&W Channel Mixer",
-    alias: "@tools/modules/webgl-grader",
-    type: "shader-algo",
-    status: "PLANNED",
-    description:
-      "基于 GPU Shader 实现 8 通道 RGB 灰阶混合、S 曲线影调映射与中性灰防偏色检视画布，实时响应标准 JSON 配方参数。",
+    titleKey: "tools.slot.webgl-previewer.title" as const,
+    descKey: "tools.slot.webgl-previewer.desc" as const,
+    topicKey: "tools.slot.webgl-previewer.topic" as const,
+    type: "shader-algo" as const,
+    status: "planned" as const,
     relatedTopicId: "DNA-CLR-001",
-    relatedTopicLabel: "黑白影调与通道映射美学",
   },
   {
     id: "wb-simulator",
-    title: "白平衡与混合光源偏色模拟控件",
-    titleEn: "White Balance & Mixed-Light Cast Simulator",
-    alias: "@tools/modules/white-balance-sim",
-    type: "ui-helper",
-    status: "PLANNED",
-    description:
-      "提供色温（Temperature）与绿—洋红（Tint）二维交互坐标与典型光源光谱预设，实时演示 RGB 通道增益与溢出预警。",
+    titleKey: "tools.slot.wb-simulator.title" as const,
+    descKey: "tools.slot.wb-simulator.desc" as const,
+    topicKey: "tools.slot.wb-simulator.topic" as const,
+    type: "ui-helper" as const,
+    status: "planned" as const,
     relatedTopicId: "TH-COL-001",
-    relatedTopicLabel: "色温与白平衡",
   },
   {
     id: "exposure-dof-calc",
-    title: "曝光互易律与景深等效视角计算器",
-    titleEn: "Exposure Reciprocity, DoF & Equivalence Calculator",
-    alias: "@tools/modules/optics-calculator",
-    type: "ui-helper",
-    status: "PLANNED",
-    description:
-      "覆盖光圈/快门/ISO 等效 EV 换算、不同画幅等效焦距视角、超焦距景深边界以及无跟踪星野安全快门（NPF 法则）。",
+    titleKey: "tools.slot.exposure-dof-calc.title" as const,
+    descKey: "tools.slot.exposure-dof-calc.desc" as const,
+    topicKey: "tools.slot.exposure-dof-calc.topic" as const,
+    type: "ui-helper" as const,
+    status: "planned" as const,
     relatedTopicId: "TH-TON-001",
-    relatedTopicLabel: "曝光控制：光圈、快门与 ISO",
   },
   {
     id: "before-after-slider",
-    title: "Before / After 中性灰检视滑块对比组件",
-    titleEn: "Before / After Neutral-Gray Proofing Compare Slider",
-    alias: "@tools/modules/compare-slider",
-    type: "ui-helper",
-    status: "PLANNED",
-    description:
-      "支持键盘与触控交互的前后调色效果叠层对比组件，内置宽高比校验与 --vk-canvas-proof 中性灰防偏色背景框。",
+    titleKey: "tools.slot.before-after-slider.title" as const,
+    descKey: "tools.slot.before-after-slider.desc" as const,
+    topicKey: "tools.slot.before-after-slider.topic" as const,
+    type: "ui-helper" as const,
+    status: "planned" as const,
     relatedTopicId: "SOP-P2P-001",
-    relatedTopicLabel: "可重复 RAW 显影工作流",
   },
   {
     id: "recipe-verifier",
-    title: "Agent 产出验效台",
-    titleEn: "Agent Output & Recipe Verifier",
-    alias: "@tools/modules/recipe-verifier",
-    type: "ai-workflow",
-    status: "PLANNED",
-    description:
-      "对照参考图与验收清单比对 Prompt / Skill 产出效果，辅助资产从 draft 演进至 verified 状态。",
+    titleKey: "tools.slot.recipe-verifier.title" as const,
+    descKey: "tools.slot.recipe-verifier.desc" as const,
+    topicKey: "tools.slot.recipe-verifier.topic" as const,
+    type: "ai-workflow" as const,
+    status: "planned" as const,
     relatedTopicId: "DNA-CLR-001",
-    relatedTopicLabel: "黑白影调与通道映射美学",
   },
-];
+] as const;
 
 const TOOL_TYPE_FILTERS = [
   { key: "ALL", messageKey: "tools.group.all" as const },
@@ -137,14 +119,35 @@ export function ToolsPage({
           className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b pb-4"
           style={{ borderColor: "var(--vk-border-default)" }}
         >
-          <button
-            type="button"
-            onClick={() => onNavigate({ tab: "tools" })}
-            className="vk-action-link"
-          >
-            <ArrowLeft size={14} strokeWidth={1.6} aria-hidden="true" />
-            <span>{t(locale, "tools.backToStudio")}</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => onNavigate({ tab: "tools" })}
+              className="vk-action-link"
+            >
+              <ArrowLeft size={14} strokeWidth={1.6} aria-hidden="true" />
+              <span>{t(locale, "tools.backToStudio")}</span>
+            </button>
+
+            {sourceDocId && (
+              <>
+                <span aria-hidden="true" className="vk-pipe-sep">
+                  |
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onNavigate({ tab: "kb", topicId: sourceDocId })
+                  }
+                  className="vk-action-link"
+                >
+                  <span>
+                    {t(locale, "tools.backToNote", { id: sourceDocId })}
+                  </span>
+                </button>
+              </>
+            )}
+          </div>
 
           {activeTool && (
             <div className="flex flex-wrap items-center gap-2">
@@ -225,29 +228,10 @@ export function ToolsPage({
           }
         >
           <div>
-            <p className="vk-eyebrow">MODAN STUDIO · EXTENSION REGISTRY</p>
-            <h1 className="vk-title-xl mt-2">
-              {isEn ? "Workbench & Tool Registry" : "工具箱与算法扩展入口"}
-            </h1>
+            <p className="vk-eyebrow">{t(locale, "tools.eyebrow")}</p>
+            <h1 className="vk-title-xl mt-2">{t(locale, "tools.title")}</h1>
           </div>
-          <p className="vk-deck max-w-md">
-            {isEn ? (
-              <>
-                All interactive utilities and shader algorithms register via{" "}
-                <code className="vk-inline-code">@tools/*</code> under{" "}
-                <code className="vk-inline-code">src/tools/registry.ts</code>{" "}
-                and link bidirectionally with{" "}
-                <code className="vk-inline-code">content/</code>.
-              </>
-            ) : (
-              <>
-                所有衍生交互控件与算法模块均通过{" "}
-                <code className="vk-inline-code">@tools/*</code> 注册在{" "}
-                <code className="vk-inline-code">src/tools/registry.ts</code>
-                ，并与 <code className="vk-inline-code">content/</code> 双向联动。
-              </>
-            )}
-          </p>
+          <p className="vk-deck max-w-md">{t(locale, "tools.deck")}</p>
         </div>
 
         {/* Sharp 0px Category Filter Rules */}
@@ -288,29 +272,14 @@ export function ToolsPage({
               <Wrench size={12} strokeWidth={1.75} />
             </span>
             <span className="vk-eyebrow">
-              {isEn ? "REGISTRY & BRIDGE CONTRACT" : "注册表与双向桥梁契约"}
+              {t(locale, "tools.proofingBandTitle")}
             </span>
           </div>
           <p className="vk-deck mt-2.5 text-[15px]">
-            {isEn ? (
-              <>
-                Registry active tools:{" "}
-                <strong className="font-mono">{TOOL_REGISTRY.length}</strong> ·
-                Backlog slots:{" "}
-                <strong className="font-mono">{TOOL_SLOTS.length}</strong>.
-                Color-critical previews and grading canvases always mount on the
-                0% saturation <code className="vk-inline-code">--vk-canvas-proof</code>{" "}
-                backing to guarantee a color-accurate 18% gray viewing surround.
-              </>
-            ) : (
-              <>
-                已注册工具：<strong className="font-mono">{TOOL_REGISTRY.length}</strong>{" "}
-                项 · 规划扩展槽位：<strong className="font-mono">{TOOL_SLOTS.length}</strong>{" "}
-                项。所有照片对比与 WebGL 调色画布均强制挂载于 0% 饱和度{" "}
-                <code className="vk-inline-code">--vk-canvas-proof</code>{" "}
-                中性灰背板上，确保照片对比与调色评估处于零偏色 18% 灰标准观片环境。
-              </>
-            )}
+            {t(locale, "tools.proofingBandDeck", {
+              active: TOOL_REGISTRY.length,
+              planned: TOOL_SLOTS.length,
+            })}
           </p>
         </div>
 
@@ -343,9 +312,7 @@ export function ToolsPage({
       {visibleRegistered.length > 0 && (
         <section className="mt-8">
           <div className="mb-4 flex items-baseline justify-between">
-            <h2 className="vk-eyebrow">
-              {isEn ? "ACTIVE REGISTERED TOOLS" : "已注册交互工具"}
-            </h2>
+            <h2 className="vk-eyebrow">{t(locale, "tools.activeHeading")}</h2>
             <span className="vk-meta font-mono">
               {visibleRegistered.length} ACTIVE
             </span>
@@ -428,13 +395,9 @@ export function ToolsPage({
       {/* Planned Backlog Extension Slots */}
       <section className="mt-8">
         <div className="mb-5 flex items-baseline justify-between gap-4">
-          <h2 className="vk-eyebrow">
-            {isEn
-              ? "PLANNED WORKBENCH EXTENSION SLOTS"
-              : "规划扩展槽位（FEATURE-BACKLOG.md）"}
-          </h2>
+          <h2 className="vk-eyebrow">{t(locale, "tools.plannedHeading")}</h2>
           <span className="vk-meta font-mono">
-            {visibleSlots.length} / {TOOL_SLOTS.length} SLOTS
+            {visibleSlots.length} / {TOOL_SLOTS.length}
           </span>
         </div>
 
@@ -454,25 +417,29 @@ export function ToolsPage({
               <div className="flex flex-col gap-2">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
                   <span className="vk-eyebrow font-mono">
-                    {String(idx + 1).padStart(2, "0")} · {tool.type}
+                    {String(idx + 1).padStart(2, "0")} ·{" "}
+                    {tDynamic(locale, `tools.group.${tool.type}`, tool.type)}
                   </span>
-                  <span className="vk-meta font-mono">{tool.status}</span>
+                  <span className="vk-meta font-mono uppercase">
+                    {tDynamic(
+                      locale,
+                      `tools.status.${tool.status}`,
+                      tool.status,
+                    )}
+                  </span>
                 </div>
 
-                <h3 className="vk-title-sm">
-                  {isEn ? tool.titleEn : tool.title}
-                </h3>
+                <h3 className="vk-title-sm">{t(locale, tool.titleKey)}</h3>
 
-                <p className="vk-deck text-[14px]">{tool.description}</p>
+                <p className="vk-deck text-[14px]">
+                  {t(locale, tool.descKey)}
+                </p>
               </div>
 
               <div
                 className="flex flex-col items-start gap-2 border-t pt-3"
                 style={{ borderColor: "var(--vk-border-default)" }}
               >
-                <div className="vk-meta w-full truncate font-mono">
-                  {tool.alias}
-                </div>
                 <button
                   type="button"
                   onClick={() =>
@@ -481,8 +448,8 @@ export function ToolsPage({
                   className="vk-action-link"
                 >
                   <span>
-                    {isEn ? "SOURCE NOTE:" : "来源理论："} {tool.relatedTopicId}{" "}
-                    · {tool.relatedTopicLabel}
+                    {t(locale, "tools.sourceNotePrefix")} {tool.relatedTopicId}{" "}
+                    · {t(locale, tool.topicKey)}
                   </span>
                   <ArrowUpRight
                     size={13}

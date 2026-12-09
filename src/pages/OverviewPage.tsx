@@ -359,9 +359,11 @@ export function OverviewPage({
               >
                 <div className="mb-2 flex items-center justify-between">
                   <span className="vk-eyebrow">
-                    {isEn ? "REGISTERED TOOLS" : "已注册工具"}
+                    {isEn ? "INTERACTIVE TOOLS" : "可用交互工具"}
                   </span>
-                  <span className="vk-meta font-mono">registry.ts</span>
+                  <span className="vk-meta font-mono">
+                    {TOOL_REGISTRY.length}
+                  </span>
                 </div>
 
                 {TOOL_REGISTRY.length > 0 ? (

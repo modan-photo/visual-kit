@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { getModuleEyebrow, type Locale } from "../config/modules";
 import { getToolsForDoc } from "../core/content-tool-bridge";
+import { tDynamic } from "../i18n";
 import {
   formatFeaturePotential,
   formatStatusLabel,
@@ -683,7 +684,7 @@ export function KnowledgeBasePage({
                   <p className="vk-deck mt-3">{activeDoc.summary}</p>
                 )}
 
-                {/* Linked Tools & Linked Recipes (24px Signal Yellow Badge + Sharp Black-Bordered Tags) */}
+                {/* Linked Tools & Linked Recipes (Sharp Black-Bordered Action Controls) */}
                 {hasToolsOrRecipes && (
                   <div
                     className="mt-4 flex flex-wrap items-center gap-3 border p-3"
@@ -692,10 +693,6 @@ export function KnowledgeBasePage({
                       borderColor: "var(--vk-border-default)",
                     }}
                   >
-                    <span className="vk-tool-badge" aria-hidden="true">
-                      <Wrench size={12} strokeWidth={1.75} />
-                    </span>
-
                     {linkedTools.map((tool) => (
                       <button
                         key={tool.id}
@@ -708,7 +705,7 @@ export function KnowledgeBasePage({
                           strokeWidth={1.6}
                           aria-hidden="true"
                         />
-                        <span>{tool.id}</span>
+                        <span>{tDynamic(locale, tool.titleKey, tool.id)}</span>
                       </button>
                     ))}
 

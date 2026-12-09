@@ -40,15 +40,14 @@ import { SkillSourceHeader } from "./SkillSourceHeader";
 
 const CUSTOM_MODE_ID = "__custom__";
 
-const DEFAULT_CUSTOM_BODY = `## 概述
+type AssetEntry =
+  | { status: "loading" }
+  | { status: "ok"; text: string }
+  | { status: "error"; message: string };
 
-基于挂载的 Modan Visual 知识切片执行视觉分析与参数建议。
-
-## 执行步骤
-
-1. **[推理]** 查阅 \`references/\` 目录下的全部知识切片，提炼核心原则与红线。
-2. **[推理]** 对用户输入的照片或需求进行结构化诊断。
-3. **[推理]** 输出可复现的调整步骤与参数建议。`;
+function assetCacheKey(relPath: string, assetBaseUrl?: string): string {
+  return `${assetBaseUrl ?? ""}::${relPath}`;
+}
 
 function extractFrontmatterBlock(rawMarkdown: string): string {
   const normalized = rawMarkdown.replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
@@ -95,12 +94,25 @@ export default function SkillStudioView({
     return skills.find((s) => s.id === selectedId) ?? skills[0] ?? null;
   }, [isCustomMode, selectedId, skills]);
 
-  // Custom composer state
+  // Custom composer state (defaults follow active locale until user edits)
   const [customName, setCustomName] = useState("custom-visual-skill");
-  const [customDesc, setCustomDesc] = useState(
-    "Analyze photographs and generate visual recommendations grounded in mounted Modan Visual archive slices.",
+  const [customDesc, setCustomDesc] = useState(() =>
+    t(locale, "ss.customDefaultDesc"),
   );
-  const [customBody, setCustomBody] = useState(DEFAULT_CUSTOM_BODY);
+  const [customBody, setCustomBody] = useState(() =>
+    t(locale, "ss.customDefaultBody"),
+  );
+  const customDescTouchedRef = useRef(false);
+  const customBodyTouchedRef = useRef(false);
+
+  useEffect(() => {
+    if (!customDescTouchedRef.current) {
+      setCustomDesc(t(locale, "ss.customDefaultDesc"));
+    }
+    if (!customBodyTouchedRef.current) {
+      setCustomBody(t(locale, "ss.customDefaultBody"));
+    }
+  }, [locale]);
 
   // Skill customization state
   const [values, setValues] = useState<TemplateValues>({});
@@ -109,9 +121,11 @@ export default function SkillStudioView({
   const [savedConfigs, setSavedConfigs] = useState<SkillSavedConfig[]>([]);
   const [configName, setConfigName] = useState("");
 
-  // Loaded raw text assets keyed by content-relative path
-  const [assetTextMap, setAssetTextMap] = useState<Record<string, string>>({});
-  const [assetsLoading, setAssetsLoading] = useState(false);
+  // Loaded raw text assets keyed by `${assetBaseUrl}::${relPath}`
+  const [assetEntries, setAssetEntries] = useState<Record<string, AssetEntry>>(
+    {},
+  );
+  const [retryTick, setRetryTick] = useState(0);
 
   const [ingestOpen, setIngestOpen] = useState(false);
   const [flashedKey, setFlashedKey] = useState<string | null>(null);
@@ -185,42 +199,91 @@ export default function SkillStudioView({
 
   // Fetch any missing required text assets via assetBaseUrl
   useEffect(() => {
-    const missing = requiredPaths.filter((p) => !(p in assetTextMap));
+    const missing = requiredPaths.filter(
+      (p) => !(assetCacheKey(p, assetBaseUrl) in assetEntries),
+    );
     if (missing.length === 0) {
-      setAssetsLoading(false);
       return;
     }
 
     let cancelled = false;
-    setAssetsLoading(true);
+    setAssetEntries((prev) => {
+      const next = { ...prev };
+      for (const relPath of missing) {
+        const key = assetCacheKey(relPath, assetBaseUrl);
+        if (!(key in next)) {
+          next[key] = { status: "loading" };
+        }
+      }
+      return next;
+    });
 
     Promise.all(
       missing.map(async (relPath) => {
+        const key = assetCacheKey(relPath, assetBaseUrl);
         try {
           const text = await loadContentText(relPath, assetBaseUrl);
-          return [relPath, text] as const;
+          return [key, { status: "ok", text } as AssetEntry] as const;
         } catch (err: unknown) {
-          const msg = err instanceof Error ? err.message : String(err);
-          return [
-            relPath,
-            `<!-- Failed to load ${relPath}: ${msg} -->`,
-          ] as const;
+          const message = err instanceof Error ? err.message : String(err);
+          return [key, { status: "error", message } as AssetEntry] as const;
         }
       }),
     ).then((entries) => {
       if (cancelled) return;
-      setAssetTextMap((prev) => {
+      setAssetEntries((prev) => {
         const next = { ...prev };
         for (const [k, v] of entries) next[k] = v;
         return next;
       });
-      setAssetsLoading(false);
     });
 
     return () => {
       cancelled = true;
     };
-  }, [assetBaseUrl, assetTextMap, requiredPaths]);
+  }, [assetBaseUrl, assetEntries, requiredPaths, retryTick]);
+
+  const getLoadedText = useCallback(
+    (relPath: string): string | undefined => {
+      const entry = assetEntries[assetCacheKey(relPath, assetBaseUrl)];
+      return entry?.status === "ok" ? entry.text : undefined;
+    },
+    [assetBaseUrl, assetEntries],
+  );
+
+  const hasPendingAssets = useMemo(
+    () =>
+      requiredPaths.some((p) => {
+        const entry = assetEntries[assetCacheKey(p, assetBaseUrl)];
+        return !entry || entry.status === "loading";
+      }),
+    [assetBaseUrl, assetEntries, requiredPaths],
+  );
+
+  const failedAssets = useMemo(
+    () =>
+      requiredPaths.flatMap((p) => {
+        const entry = assetEntries[assetCacheKey(p, assetBaseUrl)];
+        return entry?.status === "error"
+          ? [{ path: p, message: entry.message }]
+          : [];
+      }),
+    [assetBaseUrl, assetEntries, requiredPaths],
+  );
+
+  const handleRetryAssets = useCallback(() => {
+    setAssetEntries((prev) => {
+      const next = { ...prev };
+      for (const relPath of requiredPaths) {
+        const key = assetCacheKey(relPath, assetBaseUrl);
+        if (next[key]?.status === "error") {
+          delete next[key];
+        }
+      }
+      return next;
+    });
+    setRetryTick((prev) => prev + 1);
+  }, [assetBaseUrl, requiredPaths]);
 
   // Compile SKILL.md (frontmatter + template body)
   const { skillName, frontmatterHeader, compiledBodyResult, compiledSkillMd } =
@@ -247,7 +310,7 @@ export default function SkillStudioView({
         };
       }
 
-      const rawSkillMd = assetTextMap[activeSkill.skill_md_path];
+      const rawSkillMd = getLoadedText(activeSkill.skill_md_path);
       if (!rawSkillMd) {
         return {
           skillName: activeSkill.name,
@@ -272,10 +335,10 @@ export default function SkillStudioView({
       };
     }, [
       activeSkill,
-      assetTextMap,
       customBody,
       customDesc,
       customName,
+      getLoadedText,
       isCustomMode,
       values,
     ]);
@@ -294,7 +357,7 @@ export default function SkillStudioView({
         const localRel = fullRel.startsWith(prefix)
           ? fullRel.slice(prefix.length)
           : fullRel;
-        const content = assetTextMap[fullRel];
+        const content = getLoadedText(fullRel);
         if (content !== undefined) {
           files.push({ path: localRel, content });
         }
@@ -305,7 +368,7 @@ export default function SkillStudioView({
     for (const docId of mountedDocIds) {
       const doc = docById.get(docId);
       if (!doc) continue;
-      const raw = assetTextMap[doc.path];
+      const raw = getLoadedText(doc.path);
       if (raw !== undefined) {
         const sliced = sliceKnowledgeMarkdown(raw, {
           id: doc.id,
@@ -323,7 +386,7 @@ export default function SkillStudioView({
       for (const script of activeSkill.optional_scripts) {
         if (!enabledScriptIds.includes(script.id)) continue;
         const fullRel = `${activeSkill.dir}/${script.path}`;
-        const content = assetTextMap[fullRel];
+        const content = getLoadedText(fullRel);
         if (content !== undefined) {
           files.push({ path: script.path, content });
         }
@@ -333,10 +396,10 @@ export default function SkillStudioView({
     return files;
   }, [
     activeSkill,
-    assetTextMap,
     compiledSkillMd,
     docById,
     enabledScriptIds,
+    getLoadedText,
     mountedDocIds,
   ]);
 
@@ -657,7 +720,10 @@ export default function SkillStudioView({
                   id="vk-ss-custom-desc"
                   rows={2}
                   value={customDesc}
-                  onChange={(e) => setCustomDesc(e.target.value)}
+                  onChange={(e) => {
+              customDescTouchedRef.current = true;
+              setCustomDesc(e.target.value);
+            }}
                   placeholder={t(locale, "ss.customDescPlaceholder")}
                   className="vk-ps-input"
                 />
@@ -671,7 +737,10 @@ export default function SkillStudioView({
                   id="vk-ss-custom-body"
                   rows={6}
                   value={customBody}
-                  onChange={(e) => setCustomBody(e.target.value)}
+                  onChange={(e) => {
+              customBodyTouchedRef.current = true;
+              setCustomBody(e.target.value);
+            }}
                   className="vk-ps-input font-mono"
                 />
               </div>
@@ -830,7 +899,9 @@ export default function SkillStudioView({
             frontmatterHeader={frontmatterHeader}
             variables={activeSkill?.variables ?? []}
             lint={lintResult}
-            loading={assetsLoading && packageFiles.length === 0}
+            loading={hasPendingAssets}
+            failedAssets={failedAssets}
+            onRetryAssets={handleRetryAssets}
             locale={locale}
             onFocusField={handleFocusField}
           />

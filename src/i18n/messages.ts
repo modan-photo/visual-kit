@@ -29,9 +29,72 @@ const en = {
   "tools.status.stable": "STABLE",
   "tools.open": "OPEN WORKBENCH",
   "tools.backToStudio": "BACK TO STUDIO",
+  "tools.backToNote": "BACK TO NOTE ({id})",
   "tools.loading": "LOADING WORKBENCH…",
   "tools.notFound": 'Tool "{id}" is not registered.',
   "tools.embedReady": "EMBED READY",
+  "tools.eyebrow": "MODAN STUDIO · WORKBENCH",
+  "tools.title": "Interactive Workbench",
+  "tools.deck":
+    "Interactive utilities, prompt compilers, and optical tools directly bridged with the Modan Visual editorial archive.",
+  "tools.proofingBandTitle": "18% NEUTRAL PROOFING STANDARD",
+  "tools.proofingBandDeck":
+    "{active} interactive tools ready · {planned} upcoming modules. Every photo comparison and grading canvas mounts on a 0% saturation neutral gray surround to preserve accurate tonal and white-balance judgment.",
+  "tools.activeHeading": "INTERACTIVE TOOLS",
+  "tools.plannedHeading": "UPCOMING MODULES",
+  "tools.sourceNotePrefix": "RELATED NOTE:",
+  "tools.slot.preset-parser.title": ".xmp / .costyle Preset Parser & Normalizer",
+  "tools.slot.preset-parser.desc":
+    "Parse Lightroom (.xmp) and Capture One (.costyle) presets into standardized Modan Visual JSON grading recipes with schema validation.",
+  "tools.slot.preset-parser.topic":
+    "Export Delivery & Standard Parameter Contract",
+  "tools.slot.webgl-previewer.title":
+    "WebGL / Shader Live Grading & B&W Channel Mixer",
+  "tools.slot.webgl-previewer.desc":
+    "GPU-accelerated 8-channel RGB monochrome mixing, S-curve tonal mapping, and 18% neutral gray proofing driven directly by standard JSON recipes.",
+  "tools.slot.webgl-previewer.topic":
+    "Monochrome Tonal & Channel Mapping Aesthetics",
+  "tools.slot.wb-simulator.title": "White Balance & Mixed-Light Cast Simulator",
+  "tools.slot.wb-simulator.desc":
+    "Interactive 2D Temperature / Tint coordinate pad with standard illuminant spectra presets showing real-time RGB channel gain and clipping warnings.",
+  "tools.slot.wb-simulator.topic": "Color Temperature & White Balance",
+  "tools.slot.exposure-dof-calc.title":
+    "Exposure Reciprocity, DoF & Equivalence Calculator",
+  "tools.slot.exposure-dof-calc.desc":
+    "Calculate aperture/shutter/ISO reciprocity EV steps, cross-format focal length equivalence, hyperfocal depth of field, and NPF astro shutter limits.",
+  "tools.slot.exposure-dof-calc.topic":
+    "Exposure Control: Aperture, Shutter & ISO",
+  "tools.slot.before-after-slider.title":
+    "Before / After Neutral-Gray Proofing Compare Slider",
+  "tools.slot.before-after-slider.desc":
+    "Keyboard and touch-accessible split-screen grading comparator framed on an 18% neutral gray proofing surround with aspect-ratio verification.",
+  "tools.slot.before-after-slider.topic":
+    "Repeatable RAW Development Workflow",
+  "tools.slot.recipe-verifier.title": "Agent Output & Recipe Verifier",
+  "tools.slot.recipe-verifier.desc":
+    "Compare Prompt and Skill visual outputs against reference stills and checklists to graduate assets from draft to verified status.",
+  "tools.slot.recipe-verifier.topic":
+    "Monochrome Tonal & Channel Mapping Aesthetics",
+
+  /* ---- Recipe parameter inspector ---- */
+  "recipe.group.light": "LIGHT",
+  "recipe.group.color": "COLOR",
+  "recipe.group.finishing": "FINISHING",
+  "recipe.metric.exposure": "Exposure",
+  "recipe.metric.contrast": "Contrast",
+  "recipe.metric.highlights": "Highlights",
+  "recipe.metric.shadows": "Shadows",
+  "recipe.metric.whites": "Whites",
+  "recipe.metric.blacks": "Blacks",
+  "recipe.metric.wb": "White Balance",
+  "recipe.metric.vibrance": "Vibrance",
+  "recipe.metric.saturation": "Saturation",
+  "recipe.metric.shadowsTint": "Shadows Tint",
+  "recipe.metric.highlightsTint": "Highlights Tint",
+  "recipe.metric.grain": "Grain",
+  "recipe.metric.vignette": "Vignette",
+  "recipe.metric.colorSpace": "Color Space",
+  "recipe.metric.format": "Export Format",
 
   /* ---- prompt-studio manifest ---- */
   "tools.prompt-studio.title": "Prompt Studio",
@@ -123,6 +186,10 @@ const en = {
   "ps.kb.noTargets": "This template has no text or tags slots.",
   "ps.kb.injected": "Injected into {label}",
   "ps.kb.close": "Close archive panel",
+  "ps.varType.text": "text",
+  "ps.varType.tags": "tags",
+  "ps.varType.select": "select",
+  "ps.varType.number": "number",
 
   /* ---- prompt-studio: preview & delivery ---- */
   "ps.preview": "LIVE PREVIEW",
@@ -204,6 +271,14 @@ const en = {
   "ss.copiedSystemPrompt": "COPIED SYSTEM PROMPT",
   "ss.copiedIdeRules": "COPIED IDE RULES",
   "ss.loadingAssets": "Loading skill assets…",
+  "ss.assetLoadError": "Failed to load {count} required asset(s): {paths}",
+  "ss.retryAssets": "RETRY LOAD",
+  "ss.zipDownloaded": "Downloaded {filename}",
+  "ss.zipFailed": "Failed to build .zip archive: {message}",
+  "ss.customDefaultDesc":
+    "Analyze photographs and generate visual recommendations grounded in mounted Modan Visual archive slices.",
+  "ss.customDefaultBody":
+    "## Overview\n\nPerform visual analysis and provide actionable parameter recommendations grounded in the mounted Modan Visual archive slices.\n\n## Workflow Steps\n\n1. **[Reason]** Read all mounted knowledge slices under `references/` and extract core principles and red lines.\n2. **[Reason]** Diagnose the input photograph or creative brief systematically.\n3. **[Reason]** Output repeatable grading steps and calibrated parameter suggestions.",
   "ss.autoMounted": "Auto-mounted from source note {id}",
   "ss.ingest.button": "INGEST NEW SKILL",
   "ss.ingest.title": "Generate a new Skill skeleton",
@@ -260,9 +335,63 @@ const zh: Record<MessageKey, string> = {
   "tools.status.stable": "稳定版",
   "tools.open": "打开工作台",
   "tools.backToStudio": "返回工具箱",
+  "tools.backToNote": "返回来源文档（{id}）",
   "tools.loading": "正在加载工作台…",
   "tools.notFound": "未注册的工具：「{id}」。",
   "tools.embedReady": "支持内嵌",
+  "tools.eyebrow": "MODAN STUDIO · 后期工作台",
+  "tools.title": "摄影与调色交互工作台",
+  "tools.deck":
+    "与 Modan Visual 摄影美学档案双向联动的交互式调色、光学与 AI 工作流工具集。",
+  "tools.proofingBandTitle": "18% 中性灰防偏色观片标准",
+  "tools.proofingBandDeck":
+    "当前已上线 {active} 项交互工具 · 规划中 {planned} 项扩展模块。所有照片对比与实时调色画布均强制挂载于 0% 饱和度 18% 标准中性灰背板，确保色温与影调评判零偏色。",
+  "tools.activeHeading": "可用交互工具",
+  "tools.plannedHeading": "规划中的工具模块",
+  "tools.sourceNotePrefix": "关联理论：",
+  "tools.slot.preset-parser.title": ".xmp / .costyle 预设解析与转换器",
+  "tools.slot.preset-parser.desc":
+    "解析 Lightroom (.xmp) 与 Capture One (.costyle) 原始调色文件，归一化为 Modan Visual 标准 JSON 配方并校验参数完整性。",
+  "tools.slot.preset-parser.topic": "导出交付与标准参数契约",
+  "tools.slot.webgl-previewer.title": "WebGL / Shader 实时调色与黑白通道预览器",
+  "tools.slot.webgl-previewer.desc":
+    "基于 GPU Shader 实现 8 通道 RGB 灰阶混合、S 曲线影调映射与中性灰防偏色检视画布，实时响应标准 JSON 配方参数。",
+  "tools.slot.webgl-previewer.topic": "黑白影调与通道映射美学",
+  "tools.slot.wb-simulator.title": "白平衡与混合光源偏色模拟控件",
+  "tools.slot.wb-simulator.desc":
+    "提供色温（Temperature）与绿—洋红（Tint）二维交互坐标与典型光源光谱预设，实时演示 RGB 通道增益与溢出预警。",
+  "tools.slot.wb-simulator.topic": "色温与白平衡",
+  "tools.slot.exposure-dof-calc.title": "曝光互易律与景深等效视角计算器",
+  "tools.slot.exposure-dof-calc.desc":
+    "覆盖光圈/快门/ISO 等效 EV 换算、不同画幅等效焦距视角、超焦距景深边界以及无跟踪星野安全快门（NPF 法则）。",
+  "tools.slot.exposure-dof-calc.topic": "曝光控制：光圈、快门与 ISO",
+  "tools.slot.before-after-slider.title": "Before / After 中性灰检视滑块对比组件",
+  "tools.slot.before-after-slider.desc":
+    "支持键盘与触控交互的前后调色效果叠层对比组件，内置宽高比校验与 18% 中性灰防偏色观片背景框。",
+  "tools.slot.before-after-slider.topic": "可重复 RAW 显影工作流",
+  "tools.slot.recipe-verifier.title": "Agent 产出验效台",
+  "tools.slot.recipe-verifier.desc":
+    "对照参考图与验收清单比对 Prompt / Skill 产出效果，辅助资产从草稿演进至已验证状态。",
+  "tools.slot.recipe-verifier.topic": "黑白影调与通道映射美学",
+
+  "recipe.group.light": "光影基线",
+  "recipe.group.color": "色彩关系",
+  "recipe.group.finishing": "质感交付",
+  "recipe.metric.exposure": "曝光",
+  "recipe.metric.contrast": "对比度",
+  "recipe.metric.highlights": "高光",
+  "recipe.metric.shadows": "阴影",
+  "recipe.metric.whites": "白色",
+  "recipe.metric.blacks": "黑色",
+  "recipe.metric.wb": "白平衡模式",
+  "recipe.metric.vibrance": "自然饱和度",
+  "recipe.metric.saturation": "饱和度",
+  "recipe.metric.shadowsTint": "暗部色偏",
+  "recipe.metric.highlightsTint": "高光色偏",
+  "recipe.metric.grain": "颗粒",
+  "recipe.metric.vignette": "暗角",
+  "recipe.metric.colorSpace": "输出色彩空间",
+  "recipe.metric.format": "导出格式",
 
   "tools.prompt-studio.title": "参数化提示词工作台",
   "tools.prompt-studio.summary":
@@ -345,6 +474,10 @@ const zh: Record<MessageKey, string> = {
   "ps.kb.noTargets": "该模板没有文本或标签类槽位。",
   "ps.kb.injected": "已注入到「{label}」",
   "ps.kb.close": "关闭知识库面板",
+  "ps.varType.text": "文本",
+  "ps.varType.tags": "标签",
+  "ps.varType.select": "单选",
+  "ps.varType.number": "数值",
 
   "ps.preview": "实时预览",
   "ps.chars": "{count} 字符",
@@ -420,6 +553,14 @@ const zh: Record<MessageKey, string> = {
   "ss.copiedSystemPrompt": "已复制 System Prompt",
   "ss.copiedIdeRules": "已复制 IDE Rules",
   "ss.loadingAssets": "正在加载技能资产…",
+  "ss.assetLoadError": "有 {count} 项依赖资产加载失败：{paths}",
+  "ss.retryAssets": "重试加载",
+  "ss.zipDownloaded": "已下载 {filename}",
+  "ss.zipFailed": "打包 .zip 失败：{message}",
+  "ss.customDefaultDesc":
+    "基于挂载的 Modan Visual 知识切片分析照片并输出可复现的视觉调整建议。",
+  "ss.customDefaultBody":
+    "## 概述\n\n基于挂载的 Modan Visual 知识切片执行视觉分析与参数建议。\n\n## 执行步骤\n\n1. **[推理]** 查阅 `references/` 目录下的全部知识切片，提炼核心原则与红线。\n2. **[推理]** 对用户输入的照片或需求进行结构化诊断。\n3. **[推理]** 输出可复现的调整步骤与参数建议。",
   "ss.autoMounted": "已从来源文档自动预挂载 {id}",
   "ss.ingest.button": "生成新 Skill 骨架",
   "ss.ingest.title": "拆解并生成新 Skill 骨架",

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { BookOpen, ChevronDown, Minus, Plus, RotateCcw, X } from "lucide-react";
 import type { Locale } from "@/config/modules";
 import { t } from "@/i18n";
@@ -104,6 +104,111 @@ function TagsField({
           <span>{t(locale, "ps.addTag")}</span>
         </button>
       </div>
+    </div>
+  );
+}
+
+interface NumberFieldProps {
+  variable: PromptVariable & { type: "number" };
+  value: number;
+  locale: Locale;
+  inputId: string;
+  onChange: (next: number) => void;
+}
+
+function NumberField({
+  variable,
+  value,
+  locale,
+  inputId,
+  onChange,
+}: NumberFieldProps) {
+  const [draft, setDraft] = useState<string>(() => String(value));
+  const [focused, setFocused] = useState(false);
+
+  useEffect(() => {
+    if (!focused) {
+      setDraft(String(value));
+    }
+  }, [focused, value]);
+
+  const atMin = typeof variable.min === "number" && value <= variable.min;
+  const atMax = typeof variable.max === "number" && value >= variable.max;
+
+  const commitDraft = () => {
+    const trimmed = draft.trim();
+    if (!trimmed) {
+      setDraft(String(value));
+      return;
+    }
+    const parsed = Number(trimmed);
+    if (!Number.isFinite(parsed)) {
+      setDraft(String(value));
+      return;
+    }
+    const clamped = clampNumber(parsed, variable);
+    onChange(clamped);
+    setDraft(String(clamped));
+  };
+
+  const stepBy = (delta: number) => {
+    const clamped = clampNumber(value + delta, variable);
+    onChange(clamped);
+    setDraft(String(clamped));
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-3">
+      <div className="vk-ps-stepper">
+        <button
+          type="button"
+          className="vk-ps-stepper-btn"
+          disabled={atMin}
+          onClick={() => stepBy(-1)}
+          aria-label={t(locale, "ps.decrease", { label: variable.label })}
+        >
+          <Minus size={13} strokeWidth={1.75} aria-hidden="true" />
+        </button>
+        <input
+          id={inputId}
+          type="number"
+          min={variable.min}
+          max={variable.max}
+          value={draft}
+          onFocus={() => setFocused(true)}
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={() => {
+            setFocused(false);
+            commitDraft();
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              commitDraft();
+            }
+          }}
+          className="vk-ps-input"
+        />
+        <button
+          type="button"
+          className="vk-ps-stepper-btn"
+          disabled={atMax}
+          onClick={() => stepBy(1)}
+          aria-label={t(locale, "ps.increase", { label: variable.label })}
+        >
+          <Plus size={13} strokeWidth={1.75} aria-hidden="true" />
+        </button>
+      </div>
+
+      {typeof variable.min === "number" &&
+        typeof variable.max === "number" && (
+          <span className="vk-meta font-mono">
+            {t(locale, "ps.range", {
+              min: variable.min,
+              max: variable.max,
+            })}
+          </span>
+        )}
     </div>
   );
 }
@@ -226,8 +331,7 @@ export function VariableForm({
 
             {variable.type === "text" &&
               (variable.default.length > 24 ||
-              variable.default.includes("\n") ||
-              String(value ?? "").length > 36 ? (
+              variable.default.includes("\n") ? (
                 <textarea
                   id={inputId}
                   rows={2}
@@ -247,84 +351,15 @@ export function VariableForm({
                 />
               ))}
 
-            {variable.type === "number" &&
-              (() => {
-                const currentNum =
-                  typeof value === "number" ? value : variable.default;
-                const atMin =
-                  typeof variable.min === "number" &&
-                  currentNum <= variable.min;
-                const atMax =
-                  typeof variable.max === "number" &&
-                  currentNum >= variable.max;
-
-                return (
-                  <div className="flex flex-wrap items-center gap-3">
-                    <div className="vk-ps-stepper">
-                      <button
-                        type="button"
-                        className="vk-ps-stepper-btn"
-                        disabled={atMin}
-                        onClick={() =>
-                          onChange(
-                            variable.key,
-                            clampNumber(currentNum - 1, variable),
-                          )
-                        }
-                        aria-label={t(locale, "ps.decrease", {
-                          label: variable.label,
-                        })}
-                      >
-                        <Minus
-                          size={13}
-                          strokeWidth={1.75}
-                          aria-hidden="true"
-                        />
-                      </button>
-                      <input
-                        id={inputId}
-                        type="number"
-                        min={variable.min}
-                        max={variable.max}
-                        value={currentNum}
-                        onChange={(e) => {
-                          const next = Number(e.target.value);
-                          if (Number.isFinite(next)) {
-                            onChange(variable.key, clampNumber(next, variable));
-                          }
-                        }}
-                        className="vk-ps-input"
-                      />
-                      <button
-                        type="button"
-                        className="vk-ps-stepper-btn"
-                        disabled={atMax}
-                        onClick={() =>
-                          onChange(
-                            variable.key,
-                            clampNumber(currentNum + 1, variable),
-                          )
-                        }
-                        aria-label={t(locale, "ps.increase", {
-                          label: variable.label,
-                        })}
-                      >
-                        <Plus size={13} strokeWidth={1.75} aria-hidden="true" />
-                      </button>
-                    </div>
-
-                    {typeof variable.min === "number" &&
-                      typeof variable.max === "number" && (
-                        <span className="vk-meta font-mono">
-                          {t(locale, "ps.range", {
-                            min: variable.min,
-                            max: variable.max,
-                          })}
-                        </span>
-                      )}
-                  </div>
-                );
-              })()}
+            {variable.type === "number" && (
+              <NumberField
+                variable={variable}
+                value={typeof value === "number" ? value : variable.default}
+                locale={locale}
+                inputId={inputId}
+                onChange={(next) => onChange(variable.key, next)}
+              />
+            )}
 
             {variable.type === "tags" && (
               <TagsField
