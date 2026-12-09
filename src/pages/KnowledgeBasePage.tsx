@@ -43,7 +43,7 @@ interface KnowledgeBasePageProps {
   onSelectTopic: (doc: ContentDocItem) => void;
   onSelectModule: (moduleKey: string) => void;
   onOpenRecipe: (recipeRef: string, autoApply?: boolean) => void;
-  onOpenTools: () => void;
+  onOpenTools: (toolId?: string, sourceDocId?: string) => void;
 }
 
 export function KnowledgeBasePage({
@@ -692,7 +692,7 @@ export function KnowledgeBasePage({
                       <button
                         key={tool.id}
                         type="button"
-                        onClick={onOpenTools}
+                        onClick={() => onOpenTools(tool.id, activeDoc.id)}
                         className="vk-action-btn"
                       >
                         <Wrench

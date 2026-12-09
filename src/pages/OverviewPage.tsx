@@ -7,6 +7,7 @@ import {
   type Locale,
 } from "../config/modules";
 import { getToolsForDoc } from "../core/content-tool-bridge";
+import { tDynamic } from "../i18n";
 import { formatSubModuleLabel } from "../lib/markdown";
 import type { RouteState } from "../lib/router";
 import { TOOL_REGISTRY } from "../tools/registry";
@@ -376,18 +377,26 @@ export function OverviewPage({
                       >
                         <button
                           type="button"
-                          onClick={() => onNavigate({ tab: "tools" })}
+                          onClick={() =>
+                            onNavigate({ tab: "tools", toolId: tool.id })
+                          }
                           className="vk-editorial-card gap-1"
                         >
                           <div className="flex w-full items-center justify-between gap-2">
                             <span className="vk-editorial-card-title text-[15px] font-bold">
-                              {tool.id}
+                              {tDynamic(locale, tool.titleKey, tool.id)}
                             </span>
                             <span className="vk-meta font-mono uppercase">
                               {tool.status}
                             </span>
                           </div>
-                          <span className="vk-meta">{tool.category}</span>
+                          <span className="vk-meta font-mono">
+                            {tDynamic(
+                              locale,
+                              `tools.group.${tool.category}`,
+                              tool.category,
+                            )}
+                          </span>
                         </button>
                       </li>
                     ))}

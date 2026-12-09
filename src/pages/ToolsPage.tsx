@@ -1,13 +1,20 @@
-import { useState } from "react";
-import { ArrowUpRight, Wrench } from "lucide-react";
+import { Suspense, useMemo, useState } from "react";
+import { ArrowLeft, ArrowUpRight, Wrench } from "lucide-react";
 import type { Locale } from "../config/modules";
+import { buildToolLaunchContext } from "../core/content-tool-bridge";
+import { t, tDynamic } from "../i18n";
 import type { RouteState } from "../lib/router";
-import { TOOL_REGISTRY } from "../tools/registry";
+import { getToolById, TOOL_REGISTRY } from "../tools/registry";
+import type { ContentIndex } from "../types/content";
 import type { VisualKitMode } from "../types/contract";
 
 interface ToolsPageProps {
+  index: ContentIndex;
   mode: VisualKitMode;
   locale: Locale;
+  assetBaseUrl?: string;
+  selectedToolId?: string;
+  sourceDocId?: string;
   onNavigate: (next: RouteState) => void;
 }
 
@@ -72,19 +79,138 @@ const TOOL_SLOTS = [
     relatedTopicId: "SOP-P2P-001",
     relatedTopicLabel: "可重复 RAW 显影工作流",
   },
+  {
+    id: "skill-studio",
+    title: "Skill 定制与打包台",
+    titleEn: "Skill Customizer & Package Studio",
+    alias: "@tools/modules/skill-studio",
+    type: "ai-workflow",
+    status: "PLANNED",
+    description:
+      "基于 SKILL.md 与 skill.meta.json 配置变量、挂载知识库文档与可选脚本，一键导出可被 Agent 加载的 Skill 包。",
+    relatedTopicId: "ENG-OUT-001",
+    relatedTopicLabel: "导出交付与标准参数契约",
+  },
+  {
+    id: "recipe-verifier",
+    title: "Agent 产出验效台",
+    titleEn: "Agent Output & Recipe Verifier",
+    alias: "@tools/modules/recipe-verifier",
+    type: "ai-workflow",
+    status: "PLANNED",
+    description:
+      "对照参考图与验收清单比对 Prompt / Skill 产出效果，辅助资产从 draft 演进至 verified 状态。",
+    relatedTopicId: "DNA-CLR-001",
+    relatedTopicLabel: "黑白影调与通道映射美学",
+  },
 ];
 
 const TOOL_TYPE_FILTERS = [
-  { key: "ALL", labelZh: "全部槽位", labelEn: "ALL SLOTS" },
-  { key: "ui-helper", labelZh: "ui-helper", labelEn: "UI-HELPER" },
-  { key: "shader-algo", labelZh: "shader-algo", labelEn: "SHADER-ALGO" },
-  { key: "preset-data", labelZh: "preset-data", labelEn: "PRESET-DATA" },
+  { key: "ALL", messageKey: "tools.group.all" as const },
+  { key: "ai-workflow", messageKey: "tools.group.ai-workflow" as const },
+  { key: "ui-helper", messageKey: "tools.group.ui-helper" as const },
+  { key: "shader-algo", messageKey: "tools.group.shader-algo" as const },
+  { key: "preset-data", messageKey: "tools.group.preset-data" as const },
 ] as const;
 
-export function ToolsPage({ mode, locale, onNavigate }: ToolsPageProps) {
+export function ToolsPage({
+  index,
+  mode,
+  locale,
+  assetBaseUrl,
+  selectedToolId,
+  sourceDocId,
+  onNavigate,
+}: ToolsPageProps) {
   const isEmbedded = mode === "embedded";
   const isEn = locale === "en";
   const [selectedType, setSelectedType] = useState<string>("ALL");
+
+  const activeTool = useMemo(
+    () => (selectedToolId ? getToolById(selectedToolId) : undefined),
+    [selectedToolId],
+  );
+
+  const launchContext = useMemo(() => {
+    if (!sourceDocId) return undefined;
+    const matchedDoc = index.docs.find(
+      (doc) => doc.id.toLowerCase() === sourceDocId.toLowerCase(),
+    );
+    return matchedDoc
+      ? buildToolLaunchContext(matchedDoc, assetBaseUrl)
+      : { sourceDocId };
+  }, [assetBaseUrl, index.docs, sourceDocId]);
+
+  if (selectedToolId) {
+    const ToolComponent = activeTool?.component;
+    return (
+      <div className="vk-container py-6 md:py-8">
+        <div
+          className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b pb-4"
+          style={{ borderColor: "var(--vk-border-default)" }}
+        >
+          <button
+            type="button"
+            onClick={() => onNavigate({ tab: "tools" })}
+            className="vk-action-link"
+          >
+            <ArrowLeft size={14} strokeWidth={1.6} aria-hidden="true" />
+            <span>{t(locale, "tools.backToStudio")}</span>
+          </button>
+
+          {activeTool && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="vk-eyebrow font-mono">
+                {tDynamic(
+                  locale,
+                  `tools.group.${activeTool.category}`,
+                  activeTool.category,
+                )}
+              </span>
+              <span aria-hidden="true" className="vk-pipe-sep">
+                |
+              </span>
+              <span className="vk-meta font-mono uppercase">
+                {tDynamic(
+                  locale,
+                  `tools.status.${activeTool.status}`,
+                  activeTool.status,
+                )}
+              </span>
+            </div>
+          )}
+        </div>
+
+        {ToolComponent ? (
+          <Suspense
+            fallback={
+              <div className="py-12 text-center">
+                <span className="vk-eyebrow">{t(locale, "tools.loading")}</span>
+              </div>
+            }
+          >
+            <ToolComponent
+              mode={isEmbedded ? "embed" : "full"}
+              context={launchContext}
+              onNavigateDoc={(docId) => onNavigate({ tab: "kb", topicId: docId })}
+            />
+          </Suspense>
+        ) : (
+          <div
+            className="border p-6"
+            style={{
+              backgroundColor: "var(--vk-bg-surface)",
+              borderColor: "var(--vk-border-strong)",
+            }}
+          >
+            <p className="vk-deck">
+              {t(locale, "tools.notFound", { id: selectedToolId })}
+            </p>
+          </div>
+        )}
+      </div>
+    );
+  }
 
   const visibleSlots =
     selectedType === "ALL"
@@ -144,7 +270,7 @@ export function ToolsPage({ mode, locale, onNavigate }: ToolsPageProps) {
               data-active={selectedType === filter.key ? "true" : "false"}
               className="vk-tag-rule"
             >
-              {isEn ? filter.labelEn : filter.labelZh}
+              {t(locale, filter.messageKey)}
             </button>
           ))}
         </div>
@@ -233,20 +359,64 @@ export function ToolsPage({ mode, locale, onNavigate }: ToolsPageProps) {
             {visibleRegistered.map((tool) => (
               <article
                 key={tool.id}
-                className="border p-4"
+                className="flex flex-col justify-between gap-4 border p-4"
                 style={{
                   backgroundColor: "var(--vk-bg-surface)",
                   borderColor: "var(--vk-border-strong)",
                 }}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="vk-eyebrow font-mono">{tool.category}</span>
-                  <span className="vk-meta font-mono uppercase">
-                    {tool.status}
-                  </span>
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="vk-eyebrow font-mono">
+                      {tDynamic(
+                        locale,
+                        `tools.group.${tool.category}`,
+                        tool.category,
+                      )}
+                    </span>
+                    <div className="flex items-center gap-2">
+                      {tool.supportsEmbed && (
+                        <span className="vk-meta font-mono uppercase">
+                          {t(locale, "tools.embedReady")}
+                        </span>
+                      )}
+                      <span className="vk-meta font-mono uppercase">
+                        {tDynamic(
+                          locale,
+                          `tools.status.${tool.status}`,
+                          tool.status,
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                  <h3 className="vk-title-sm">
+                    {tDynamic(locale, tool.titleKey, tool.id)}
+                  </h3>
+                  <p className="vk-deck text-[14px]">
+                    {tDynamic(locale, tool.summaryKey, "")}
+                  </p>
                 </div>
-                <h3 className="vk-title-sm mt-2">{tool.id}</h3>
-                <p className="vk-meta mt-1 font-mono">{tool.summaryKey}</p>
+
+                <div
+                  className="flex items-center justify-between gap-2 border-t pt-3"
+                  style={{ borderColor: "var(--vk-border-default)" }}
+                >
+                  <span className="vk-meta font-mono">{tool.id}</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onNavigate({ tab: "tools", toolId: tool.id })
+                    }
+                    className="vk-action-btn"
+                  >
+                    <span>{t(locale, "tools.open")}</span>
+                    <ArrowUpRight
+                      size={13}
+                      strokeWidth={1.6}
+                      aria-hidden="true"
+                    />
+                  </button>
+                </div>
               </article>
             ))}
           </div>

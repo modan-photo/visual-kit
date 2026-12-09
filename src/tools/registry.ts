@@ -8,9 +8,20 @@
  * 4. 在对应知识文档 Frontmatter 中填写 `linked_tools: [<tool-id>]`，或在清单 `relatedDocIds` 中声明反向关联。
  */
 
+import { lazy } from "react";
 import type { ToolCategory, ToolManifest } from "./types";
 
-export const TOOL_REGISTRY: ToolManifest[] = [];
+export const TOOL_REGISTRY: ToolManifest[] = [
+  {
+    id: "prompt-studio",
+    category: "ai-workflow",
+    titleKey: "tools.prompt-studio.title",
+    summaryKey: "tools.prompt-studio.summary",
+    status: "beta",
+    supportsEmbed: true,
+    component: lazy(() => import("./modules/prompt-studio/View")),
+  },
+];
 
 export function getToolById(id: string): ToolManifest | undefined {
   const normalized = id.trim().toLowerCase();

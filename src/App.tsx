@@ -3,12 +3,15 @@ import { AlertTriangle, Check } from "lucide-react";
 import { RecipeModal } from "./components/RecipeModal";
 import { TopNav } from "./components/TopNav";
 import { BRAND_CONFIG, type Locale } from "./config/modules";
+import { ToolEnvironmentProvider } from "./core/tool-environment";
+import { tDynamic } from "./i18n";
 import { resolveContentUrl, resolveIndexUrl } from "./lib/paths";
 import { useVisualKitRouter } from "./lib/router";
 import { KnowledgeBasePage } from "./pages/KnowledgeBasePage";
 import { OverviewPage } from "./pages/OverviewPage";
 import { RecipesPage } from "./pages/RecipesPage";
 import { ToolsPage } from "./pages/ToolsPage";
+import { getToolById } from "./tools/registry";
 import type { ContentDocItem, ContentIndex } from "./types/content";
 import type { VisualKitProps, VisualKitTheme } from "./types/contract";
 
@@ -46,7 +49,7 @@ function getInitialLocale(mode: "standalone" | "embedded"): Locale {
       // Ignore storage access errors
     }
   }
-  return "zh";
+  return "en";
 }
 
 export function App({
@@ -267,8 +270,12 @@ export function App({
     }
 
     if (route.tab === "tools") {
-      document.title =
-        locale === "en" ? `Studio — ${brand}` : `工具箱 — ${brand}`;
+      const matchedTool = route.toolId ? getToolById(route.toolId) : undefined;
+      document.title = matchedTool
+        ? `${tDynamic(locale, matchedTool.titleKey, matchedTool.id)} — ${brand}`
+        : locale === "en"
+          ? `Studio — ${brand}`
+          : `工具箱 — ${brand}`;
       return;
     }
 
@@ -312,6 +319,7 @@ export function App({
     route.moduleKey,
     route.recipeId,
     route.tab,
+    route.toolId,
     route.topicId,
   ]);
 
@@ -400,14 +408,20 @@ export function App({
               <p className="vk-deck mt-3">
                 {isEn ? (
                   <>
-                    Ensure <code className="vk-inline-code">npm run build:content</code>{" "}
-                    has been executed or <code className="vk-inline-code">assetBaseUrl</code>{" "}
-                    is properly configured.
+                    Ensure{" "}
+                    <code className="vk-inline-code">
+                      npm run build:content
+                    </code>{" "}
+                    has been executed or{" "}
+                    <code className="vk-inline-code">assetBaseUrl</code> is
+                    properly configured.
                   </>
                 ) : (
                   <>
                     请确认已执行{" "}
-                    <code className="vk-inline-code">npm run build:content</code>{" "}
+                    <code className="vk-inline-code">
+                      npm run build:content
+                    </code>{" "}
                     或宿主已正确配置{" "}
                     <code className="vk-inline-code">assetBaseUrl</code>。
                   </>
@@ -418,7 +432,15 @@ export function App({
         )}
 
         {!indexLoading && !indexError && index && (
-          <>
+          <ToolEnvironmentProvider
+            value={{
+              index,
+              locale,
+              assetBaseUrl,
+              hostMode: mode,
+              theme: resolvedTheme,
+            }}
+          >
             {route.tab === "overview" && mode === "standalone" && (
               <OverviewPage
                 index={index}
@@ -443,7 +465,9 @@ export function App({
                 onSelectTopic={handleSelectTopic}
                 onSelectModule={handleSelectModule}
                 onOpenRecipe={handleOpenRecipe}
-                onOpenTools={() => navigate({ tab: "tools" })}
+                onOpenTools={(toolId, sourceDocId) =>
+                  navigate({ tab: "tools", toolId, sourceDocId })
+                }
               />
             )}
 
@@ -466,12 +490,16 @@ export function App({
 
             {route.tab === "tools" && (
               <ToolsPage
+                index={index}
                 mode={mode}
                 locale={locale}
+                assetBaseUrl={assetBaseUrl}
+                selectedToolId={route.toolId}
+                sourceDocId={route.sourceDocId}
                 onNavigate={navigate}
               />
             )}
-          </>
+          </ToolEnvironmentProvider>
         )}
       </main>
 

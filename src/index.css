@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./styles/tokens.css";
+@import "./tools/modules/prompt-studio/prompt-studio.css";
 
 /* Map .vk-root scoped tokens into Tailwind CSS v4 utilities without emitting
    any global :root color or font overrides. */
@@ -640,6 +641,7 @@
 
 /* Mobile Touch Target Guarantee (>= 44px) */
 @media (max-width: 767px) {
+
   .vk-root .vk-touch-target,
   .vk-root .vk-section-nav-link,
   .vk-root .vk-tag-rule,
@@ -667,7 +669,7 @@
   letter-spacing: var(--vk-tracking-body);
 }
 
-.vk-root .vk-prose > :first-child {
+.vk-root .vk-prose> :first-child {
   margin-top: 0;
 }
 
