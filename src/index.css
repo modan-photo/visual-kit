@@ -234,8 +234,18 @@
 
 .vk-root .vk-masthead {
   background-color: var(--vk-bg-base);
-  padding-top: var(--vk-space-6);
-  padding-bottom: var(--vk-space-5);
+  padding-top: var(--vk-space-5);
+  padding-bottom: var(--vk-space-4);
+}
+
+.vk-root .vk-masthead-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 64px;
+  text-align: center;
 }
 
 .vk-root .vk-masthead-wordmark {
@@ -251,6 +261,12 @@
   color: var(--vk-text-primary);
   text-transform: uppercase;
   cursor: pointer;
+}
+
+.vk-root .vk-masthead-sub {
+  height: 18px;
+  line-height: 18px;
+  white-space: nowrap;
 }
 
 .vk-root .vk-section-nav {
@@ -274,26 +290,31 @@
   line-height: var(--vk-leading-caption);
   letter-spacing: var(--vk-tracking-nav);
   text-transform: uppercase;
-  color: var(--vk-text-primary);
+  color: var(--vk-text-secondary);
   cursor: pointer;
-  transition: opacity 140ms ease;
+  transition: color 140ms ease;
 }
 
-.vk-root .vk-section-nav-link:hover {
-  opacity: 0.65;
-}
-
-.vk-root .vk-section-nav-link[data-active="true"] {
-  font-weight: 700;
-}
-
-.vk-root .vk-section-nav-link[data-active="true"]::after {
+.vk-root .vk-section-nav-link::after {
   content: "";
   position: absolute;
   left: 4px;
   right: 4px;
   bottom: 0;
   height: 2px;
+  background-color: transparent;
+  transition: background-color 140ms ease;
+}
+
+.vk-root .vk-section-nav-link:hover {
+  color: var(--vk-text-primary);
+}
+
+.vk-root .vk-section-nav-link[data-active="true"] {
+  color: var(--vk-text-primary);
+}
+
+.vk-root .vk-section-nav-link[data-active="true"]::after {
   background-color: var(--vk-text-primary);
 }
 

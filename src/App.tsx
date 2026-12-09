@@ -84,10 +84,22 @@ export function App({
   );
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
+  const rootRef = useRef<HTMLDivElement | null>(null);
   const recipeCacheRef = useRef<Map<string, Record<string, unknown>>>(
     new Map(),
   );
   const toastTimerRef = useRef<number | null>(null);
+
+  // Reset scroll to top when switching top-level section/module/tool without touching host window in embedded mode
+  useEffect(() => {
+    if (mode === "standalone") {
+      if (typeof window !== "undefined" && window.scrollY > 0) {
+        window.scrollTo(0, 0);
+      }
+    } else if (rootRef.current && rootRef.current.scrollTop > 0) {
+      rootRef.current.scrollTop = 0;
+    }
+  }, [mode, route.moduleKey, route.tab, route.toolId]);
 
   useEffect(() => {
     if (propTheme === "light" || propTheme === "dark") {
@@ -350,6 +362,7 @@ export function App({
 
   return (
     <div
+      ref={rootRef}
       className="vk-root flex flex-col"
       data-vk-theme={resolvedTheme}
       data-vk-mode={mode}
@@ -371,8 +384,8 @@ export function App({
         onNavigate={navigate}
       />
 
-      {/* Main Content */}
-      <main className="flex-1">
+      {/* Main Content (min-h-[60vh] prevents footer jump during async transitions) */}
+      <main className="min-h-[60vh] flex-1">
         {indexLoading && (
           <div className="vk-container py-16 text-center">
             <span className="vk-eyebrow">

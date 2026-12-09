@@ -859,12 +859,12 @@ export function KnowledgeBasePage({
                 )}
               </header>
 
-              {/* Editorial Serif Markdown Body */}
-              <div className="mt-6">
+              {/* Editorial Serif Markdown Body (stable min-height prevents footer jump) */}
+              <div className="mt-6 min-h-[52vh]">
                 {docLoading ? (
-                  <div className="space-y-3 py-4">
+                  <div className="space-y-4 py-4" aria-busy="true">
                     <div
-                      className="h-5 w-1/3"
+                      className="h-6 w-2/5"
                       style={{ backgroundColor: "var(--vk-bg-recessed)" }}
                     />
                     <div
@@ -872,7 +872,26 @@ export function KnowledgeBasePage({
                       style={{ backgroundColor: "var(--vk-bg-recessed)" }}
                     />
                     <div
-                      className="h-4 w-5/6"
+                      className="h-4 w-11/12"
+                      style={{ backgroundColor: "var(--vk-bg-recessed)" }}
+                    />
+                    <div
+                      className="h-4 w-4/5"
+                      style={{ backgroundColor: "var(--vk-bg-recessed)" }}
+                    />
+                    <div
+                      className="mt-6 h-40 w-full border"
+                      style={{
+                        backgroundColor: "var(--vk-bg-surface)",
+                        borderColor: "var(--vk-border-default)",
+                      }}
+                    />
+                    <div
+                      className="h-4 w-full"
+                      style={{ backgroundColor: "var(--vk-bg-recessed)" }}
+                    />
+                    <div
+                      className="h-4 w-3/4"
                       style={{ backgroundColor: "var(--vk-bg-recessed)" }}
                     />
                   </div>

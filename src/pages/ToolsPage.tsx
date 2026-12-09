@@ -175,8 +175,27 @@ export function ToolsPage({
         {ToolComponent ? (
           <Suspense
             fallback={
-              <div className="py-12 text-center">
+              <div
+                className="flex min-h-[60vh] flex-col gap-5 py-6"
+                aria-busy="true"
+              >
                 <span className="vk-eyebrow">{t(locale, "tools.loading")}</span>
+                <div className="grid flex-1 grid-cols-1 gap-6 lg:grid-cols-2">
+                  <div
+                    className="h-64 border"
+                    style={{
+                      backgroundColor: "var(--vk-bg-surface)",
+                      borderColor: "var(--vk-border-default)",
+                    }}
+                  />
+                  <div
+                    className="h-64 border"
+                    style={{
+                      backgroundColor: "var(--vk-bg-surface)",
+                      borderColor: "var(--vk-border-default)",
+                    }}
+                  />
+                </div>
               </div>
             }
           >

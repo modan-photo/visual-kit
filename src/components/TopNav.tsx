@@ -366,8 +366,8 @@ export function TopNav({
             </span>
           </div>
 
-          {/* Centered Masthead Lockup (Stable Height: Brand on Front Page, Top Section + Optional Top Sub-Module) */}
-          <div className="flex min-h-[58px] flex-col items-center justify-center gap-1.5 text-center">
+          {/* Centered Masthead Lockup (Locked Height: Brand on Front Page, Top Section + Fixed Sub-Module Slot) */}
+          <div className="vk-masthead-center">
             <button
               type="button"
               onClick={() => onNavigate(masthead.primaryRoute)}
@@ -381,11 +381,16 @@ export function TopNav({
             >
               {masthead.primaryLabel}
             </button>
-            {masthead.subLabel && (
-              <span className="vk-eyebrow" aria-current="page">
-                {masthead.subLabel}
-              </span>
-            )}
+            <span
+              className="vk-eyebrow vk-masthead-sub"
+              aria-current={masthead.subLabel ? "page" : undefined}
+              aria-hidden={!masthead.subLabel || undefined}
+              style={{
+                visibility: masthead.subLabel ? "visible" : "hidden",
+              }}
+            >
+              {masthead.subLabel || "\u00A0"}
+            </span>
           </div>
 
           {/* Right minimal viewfinder mark + tagline */}
