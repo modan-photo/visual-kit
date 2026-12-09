@@ -141,7 +141,13 @@ export function RecipesPage({
         className="border-b pb-6"
         style={{ borderColor: "var(--vk-border-default)" }}
       >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div
+          className={
+            isEmbedded
+              ? "flex flex-col gap-3"
+              : "flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"
+          }
+        >
           <div>
             <p className="vk-eyebrow">STANDARDIZED RECIPES · 03</p>
             <h1 className="vk-title-xl mt-2">

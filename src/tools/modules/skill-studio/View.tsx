@@ -520,7 +520,7 @@ export default function SkillStudioView({
 
       {/* Workbench Header + Skill Selector / Custom Composer Switch */}
       <section className="flex flex-col gap-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="vk-ps-head-row">
           <div>
             <p className="vk-eyebrow">{t(locale, "ss.eyebrow")}</p>
             <h1 className="vk-title-xl mt-1.5">

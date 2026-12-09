@@ -67,7 +67,7 @@ description: >-
 
 ## 4. 双主题、双模式与国际化约束
 
-- **亮/暗双主题**：新增组件必须同时核对 `[data-vk-theme="light"]` 与 `[data-vk-theme="dark"]`，确保文本对比度、栏线清晰度与反白按钮（`--vk-bg-inverse` / `--vk-text-inverse`）在暗色下均无失效。
+- **亮/暗双主题**：新增组件必须同时核对 `[data-vk-theme="light"]` 与 `[data-vk-theme="dark"]`，确保文本对比度、栏线清晰度与反白按钮（`--vk-bg-inverse` 暗色反转 `#f2f2f2` / `--vk-text-inverse` `#121212`；固定黑顶条使用 `--vk-studio-bar-bg` / `--vk-studio-bar-ink`）在暗色下均无失效。
 - **双运行模式与窄屏适配**：
   - `standalone`：最大宽度 `1200px`（`--vk-page-max-width`），桌面多栏布局；移动端 `<= 767px` 收拢为单列，交互触控热区 `>= 44px`。
   - `embedded`：面向宿主 `320px–480px` 侧栏，隐藏居中报头与宽幅多栏，转为单栏流式布局且**零横向溢出**（长文本、代码块、参数表需支持换行或容器内滚动）。

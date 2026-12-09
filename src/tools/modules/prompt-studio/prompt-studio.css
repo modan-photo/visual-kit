@@ -44,6 +44,7 @@
   border-left: 2px solid var(--vk-text-primary);
 }
 
+.vk-root .vk-proof-frame.vk-ps-swatches,
 .vk-root .vk-ps-swatches {
   display: inline-flex;
   gap: 4px;
@@ -171,6 +172,11 @@
   color: var(--vk-text-primary);
 }
 
+.vk-root .vk-ps-source-list dd.font-mono {
+  font-family: var(--vk-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
 .vk-root .vk-ps-source-list dd[data-empty="true"] {
   color: var(--vk-text-muted);
 }
@@ -203,6 +209,49 @@
   border-bottom: 1px solid var(--vk-border-default);
 }
 
+/* Container-responsive layout helpers (replaces viewport sm: breakpoints) */
+.vk-root .vk-ps-head-row,
+.vk-root .vk-ps-filter-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vk-space-3);
+  min-width: 0;
+}
+
+.vk-root .vk-ps-filter-search {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.vk-root .vk-ps-kb-controls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--vk-space-2);
+}
+
+@container vk-ps (min-width: 600px) {
+  .vk-root .vk-ps-head-row {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+
+  .vk-root .vk-ps-filter-row {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .vk-root .vk-ps-filter-search {
+    max-width: 20rem;
+  }
+
+  .vk-root .vk-ps-kb-controls {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @container vk-ps (min-width: 720px) {
   .vk-root .vk-ps-meta {
     grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
@@ -233,8 +282,19 @@
 
 /* mode="embed" always stacks (host sidebars, inline doc embeds) */
 .vk-root .vk-ps[data-ps-mode="embed"] .vk-ps-grid,
-.vk-root .vk-ps[data-ps-mode="embed"] .vk-ps-meta {
+.vk-root .vk-ps[data-ps-mode="embed"] .vk-ps-meta,
+.vk-root .vk-ps[data-ps-mode="embed"] .vk-ps-kb-controls {
   grid-template-columns: minmax(0, 1fr);
+}
+
+.vk-root .vk-ps[data-ps-mode="embed"] .vk-ps-head-row,
+.vk-root .vk-ps[data-ps-mode="embed"] .vk-ps-filter-row {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.vk-root .vk-ps[data-ps-mode="embed"] .vk-ps-filter-search {
+  max-width: none;
 }
 
 .vk-root .vk-ps[data-ps-mode="embed"] .vk-ps-pane:first-child {

@@ -14,6 +14,8 @@
   --vk-bg-featured: #f4f4f4;
   --vk-bg-recessed: #ebebeb;
   --vk-bg-inverse: #000000;
+  --vk-studio-bar-bg: #000000;
+  --vk-studio-bar-ink: #ffffff;
   --vk-code-bg: #f4f4f4;
   --vk-scrim: rgba(0, 0, 0, 0.42);
 
@@ -117,14 +119,16 @@
   --vk-bg-surface: #1a1a1a;
   --vk-bg-featured: #202020;
   --vk-bg-recessed: #262626;
-  --vk-bg-inverse: #000000;
+  --vk-bg-inverse: #f2f2f2;
+  --vk-studio-bar-bg: #000000;
+  --vk-studio-bar-ink: #ffffff;
   --vk-code-bg: #1a1a1a;
   --vk-scrim: rgba(0, 0, 0, 0.72);
 
   --vk-text-primary: #f2f2f2;
   --vk-text-secondary: #9e9e9e;
   --vk-text-muted: #6e6e6e;
-  --vk-text-inverse: #ffffff;
+  --vk-text-inverse: #121212;
   --vk-border-default: #2e2e2e;
   --vk-border-strong: #4a4a4a;
 

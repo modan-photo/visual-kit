@@ -9,6 +9,7 @@ import {
   TOOLS_NAV_CONFIG,
   type Locale,
 } from "../config/modules";
+import { t } from "../i18n";
 import type { RouteState, RouteTab } from "../lib/router";
 import type { VisualKitMode, VisualKitTheme } from "../types/contract";
 
@@ -64,7 +65,7 @@ export function TopNav({
             />
             <span aria-hidden="true" className="vk-nav-divider" />
             <nav
-              aria-label={isEn ? "Knowledge modules" : "知识内容模块导航"}
+              aria-label={t(locale, "nav.modulesLabel")}
               className="vk-nav-scroll flex min-w-0 items-center gap-2.5 overflow-x-auto"
             >
               {CONTENT_NAV_MODULES.map((item) => {
@@ -85,11 +86,25 @@ export function TopNav({
             </nav>
           </div>
 
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex shrink-0 items-center gap-1">
+            <button
+              type="button"
+              onClick={onOpenSearch}
+              aria-label={t(locale, "nav.searchLabel")}
+              title={t(locale, "nav.searchLabel")}
+              className="vk-utility-icon-btn"
+            >
+              <Search
+                size={NAV_ICON_SIZE}
+                strokeWidth={NAV_ICON_STROKE_WIDTH}
+                aria-hidden="true"
+              />
+            </button>
+
             <button
               type="button"
               onClick={onToggleLocale}
-              aria-label={isEn ? "Switch to Chinese" : "切换至英文"}
+              aria-label={t(locale, isEn ? "nav.switchToZh" : "nav.switchToEn")}
               className="vk-utility-icon-btn"
             >
               {isEn ? "中" : "EN"}
@@ -99,15 +114,10 @@ export function TopNav({
               <button
                 type="button"
                 onClick={onToggleTheme}
-                aria-label={
-                  theme === "light"
-                    ? isEn
-                      ? "Switch to dark mode"
-                      : "切换至暗色模式"
-                    : isEn
-                      ? "Switch to light mode"
-                      : "切换至亮色模式"
-                }
+                aria-label={t(
+                  locale,
+                  theme === "light" ? "nav.darkMode" : "nav.lightMode",
+                )}
                 className="vk-utility-icon-btn"
               >
                 {theme === "light" ? (
@@ -132,7 +142,7 @@ export function TopNav({
               aria-current={activeTab === "tools" ? "page" : undefined}
               className="vk-signal-btn"
             >
-              {isEn ? TOOLS_NAV_CONFIG.labelEn : TOOLS_NAV_CONFIG.labelZh}
+              {t(locale, "nav.studio")}
             </button>
           </div>
         </div>
@@ -159,43 +169,36 @@ export function TopNav({
             <div className="hidden items-center gap-4 md:flex">
               <button
                 type="button"
+                onClick={() => onNavigate({ tab: "overview" })}
+                aria-current={activeTab === "overview" ? "page" : undefined}
+                data-active={activeTab === "overview" ? "true" : "false"}
+                className="vk-utility-link"
+              >
+                {t(locale, "nav.frontPage")}
+              </button>
+              <span aria-hidden="true" className="vk-nav-divider" />
+              <button
+                type="button"
                 onClick={() => onNavigate({ tab: "kb" })}
+                aria-current={activeTab === "kb" ? "page" : undefined}
                 data-active={activeTab === "kb" ? "true" : "false"}
                 className="vk-utility-link"
               >
-                {isEn ? "ARCHIVE" : "知识档案"}
-              </button>
-              <span aria-hidden="true" className="vk-nav-divider" />
-              <button
-                type="button"
-                onClick={() => onNavigate({ tab: "recipes" })}
-                data-active={activeTab === "recipes" ? "true" : "false"}
-                className="vk-utility-link"
-              >
-                {isEn ? "RECIPES" : "配方库"}
-              </button>
-              <span aria-hidden="true" className="vk-nav-divider" />
-              <button
-                type="button"
-                onClick={() => onNavigate(TOOLS_NAV_CONFIG.route)}
-                data-active={activeTab === "tools" ? "true" : "false"}
-                className="vk-utility-link"
-              >
-                {isEn ? "TOOLS" : "工具箱"}
+                {t(locale, "nav.archive")}
               </button>
             </div>
           </div>
 
           {/* Right controls: Search + EN/中 + Theme + SOLE Signal Yellow Button */}
           <div
-            aria-label={isEn ? "Utilities and settings" : "检索与显示设置"}
+            aria-label={t(locale, "nav.utilitiesLabel")}
             className="flex shrink-0 items-center gap-2 sm:gap-3"
           >
             <button
               type="button"
               onClick={onOpenSearch}
-              aria-label={isEn ? "Search archive" : "搜索知识库"}
-              title={isEn ? "Search archive" : "搜索知识库"}
+              aria-label={t(locale, "nav.searchLabel")}
+              title={t(locale, "nav.searchLabel")}
               className="vk-utility-icon-btn vk-icon-touch"
             >
               <Search
@@ -204,7 +207,7 @@ export function TopNav({
                 aria-hidden="true"
               />
               <span className="hidden sm:inline">
-                {isEn ? "SEARCH" : "检索"}
+                {t(locale, "nav.search")}
               </span>
             </button>
 
@@ -213,7 +216,7 @@ export function TopNav({
             <button
               type="button"
               onClick={onToggleLocale}
-              aria-label={isEn ? "Switch language to Chinese" : "切换至英文"}
+              aria-label={t(locale, isEn ? "nav.switchToZh" : "nav.switchToEn")}
               title={isEn ? "EN / 中" : "中 / EN"}
               className="vk-utility-icon-btn"
             >
@@ -230,24 +233,14 @@ export function TopNav({
                 <button
                   type="button"
                   onClick={onToggleTheme}
-                  aria-label={
-                    theme === "light"
-                      ? isEn
-                        ? "Switch to dark mode"
-                        : "切换至暗色模式"
-                      : isEn
-                        ? "Switch to light mode"
-                        : "切换至亮色模式"
-                  }
-                  title={
-                    theme === "light"
-                      ? isEn
-                        ? "Dark mode"
-                        : "暗色模式"
-                      : isEn
-                        ? "Light mode"
-                        : "亮色模式"
-                  }
+                  aria-label={t(
+                    locale,
+                    theme === "light" ? "nav.darkMode" : "nav.lightMode",
+                  )}
+                  title={t(
+                    locale,
+                    theme === "light" ? "nav.darkMode" : "nav.lightMode",
+                  )}
                   className="vk-utility-icon-btn vk-icon-touch"
                 >
                   {theme === "light" ? (
@@ -273,7 +266,7 @@ export function TopNav({
               aria-current={activeTab === "tools" ? "page" : undefined}
               className="vk-signal-btn"
             >
-              {isEn ? "STUDIO" : "STUDIO"}
+              {t(locale, "nav.studio")}
             </button>
           </div>
         </div>
@@ -339,11 +332,25 @@ export function TopNav({
 
       {/* 3. Pipe-Separated Primary Section Nav (7 Modules: 01–07) */}
       <nav
-        aria-label={isEn ? "Primary section navigation" : "主模块导航"}
+        aria-label={t(locale, "nav.primaryLabel")}
         className="vk-section-nav"
       >
         <div className="vk-container">
           <div className="vk-nav-scroll flex items-center justify-start gap-2.5 overflow-x-auto md:justify-center md:gap-3.5">
+            <button
+              type="button"
+              onClick={() => onNavigate({ tab: "kb" })}
+              aria-current={
+                activeTab === "kb" && !activeModuleKey ? "page" : undefined
+              }
+              data-active={activeTab === "kb" ? "true" : "false"}
+              className="vk-section-nav-link shrink-0 md:hidden"
+            >
+              {t(locale, "nav.archive")}
+            </button>
+            <span aria-hidden="true" className="vk-pipe-sep md:hidden">
+              |
+            </span>
             {CONTENT_NAV_MODULES.map((item, idx) => {
               const isActive = activeModuleKey === item.key;
               return (

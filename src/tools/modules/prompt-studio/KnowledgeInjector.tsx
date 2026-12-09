@@ -70,7 +70,7 @@ export function KnowledgeInjector({
         <p className="vk-meta mt-3">{t(locale, "ps.kb.noTargets")}</p>
       ) : (
         <div className="mt-3 flex flex-col gap-3">
-          <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+          <div className="vk-ps-kb-controls">
             <div className="relative">
               <Search
                 size={13}

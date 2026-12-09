@@ -392,7 +392,7 @@ export default function PromptStudioView({
 
       {/* Workbench Header + Template Library Bar */}
       <section className="flex flex-col gap-4">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div className="vk-ps-head-row">
           <div>
             <p className="vk-eyebrow">{t(locale, "ps.eyebrow")}</p>
             <h1 className="vk-title-xl mt-1.5">
@@ -418,8 +418,8 @@ export default function PromptStudioView({
 
         {/* Filter controls appear when multiple templates exist */}
         {prompts.length > 1 && (
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div className="relative w-full sm:max-w-xs">
+          <div className="vk-ps-filter-row">
+            <div className="vk-ps-filter-search">
               <Search
                 size={13}
                 strokeWidth={1.6}

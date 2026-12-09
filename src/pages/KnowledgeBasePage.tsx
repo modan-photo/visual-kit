@@ -158,6 +158,14 @@ export function KnowledgeBasePage({
     };
   }, [docById, index.docs, index.modules, selectedModuleKey, selectedTopicId]);
 
+  const activeModuleTarget = activeDoc?.module ?? selectedModuleKey ?? null;
+
+  useEffect(() => {
+    if (activeModuleTarget) {
+      setExpandedModuleKey(activeModuleTarget);
+    }
+  }, [activeModuleTarget]);
+
   const linkedTools = useMemo(
     () => (activeDoc ? getToolsForDoc(activeDoc) : []),
     [activeDoc],

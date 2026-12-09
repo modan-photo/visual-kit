@@ -4,6 +4,20 @@
  */
 
 const en = {
+  /* ---- Top navigation & utility chrome ---- */
+  "nav.frontPage": "FRONT PAGE",
+  "nav.archive": "ARCHIVE",
+  "nav.studio": "STUDIO",
+  "nav.search": "SEARCH",
+  "nav.searchLabel": "Search archive",
+  "nav.switchToZh": "Switch language to Chinese",
+  "nav.switchToEn": "Switch language to English",
+  "nav.darkMode": "Switch to dark mode",
+  "nav.lightMode": "Switch to light mode",
+  "nav.modulesLabel": "Knowledge modules",
+  "nav.primaryLabel": "Primary section navigation",
+  "nav.utilitiesLabel": "Utilities and settings",
+
   /* ---- Tool groups (ToolCategory) ---- */
   "tools.group.all": "ALL",
   "tools.group.ui-helper": "UI-HELPER",
@@ -223,6 +237,19 @@ const en = {
 export type MessageKey = keyof typeof en;
 
 const zh: Record<MessageKey, string> = {
+  "nav.frontPage": "头版",
+  "nav.archive": "知识档案",
+  "nav.studio": "工具箱",
+  "nav.search": "检索",
+  "nav.searchLabel": "搜索知识库",
+  "nav.switchToZh": "切换至中文",
+  "nav.switchToEn": "切换至英文",
+  "nav.darkMode": "切换至暗色模式",
+  "nav.lightMode": "切换至亮色模式",
+  "nav.modulesLabel": "知识内容模块导航",
+  "nav.primaryLabel": "主模块导航",
+  "nav.utilitiesLabel": "检索与显示设置",
+
   "tools.group.all": "全部",
   "tools.group.ui-helper": "交互控件",
   "tools.group.shader-algo": "着色算法",

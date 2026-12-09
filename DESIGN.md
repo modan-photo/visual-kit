@@ -186,7 +186,7 @@
 - **表面与边界**：`position: sticky; top: 0; z-index: 40;`，背景 `var(--vk-bg-surface)`（亮色 `#f8f8f8` / 暗色 `#1a1a1a`），底边 `1px solid var(--vk-border-default)`，**零阴影**，高度 `44px`（嵌入态 `40px`）。
 - **字体**：严格使用 UI 无衬线体 `var(--vk-font-sans)`、`13px`、`font-weight: 700`、`letter-spacing: 0.01em`。
 - **结构排布**：
-  - **左侧轻入口**：无底色纯文本快捷链（`ARCHIVE` / `RECIPES` / `TOOLS`），`#000000` 文字（暗色 `#f2f2f2`），Hover 下划线 `1px`。
+  - **左侧轻入口**：无底色纯文本快捷链（`FRONT PAGE` / `ARCHIVE`，避免与主导航 `RECIPES` 及右侧信号黄 `STUDIO` 按钮重复），`#000000` 文字（暗色 `#f2f2f2`），Hover 下划线 `1px`。
   - **右侧控制组**：极简检索入口（`1px` 细线图标或行内搜索触发）、语言切换（`EN / 中`）、亮/暗模式切换，以及**全站唯一的信号黄直角主按钮**：
     - 背景 `var(--vk-accent-signal)`（`#ffc500`）、文字 `#000000`、`border-radius: 0px`、`padding: 8px 16px`、`border: none`、`box-shadow: none`；
     - 文案示例：`STUDIO` 或 `LAUNCH TOOLS`（点击进入工具箱或呼出常驻工具面板）；
@@ -433,6 +433,8 @@ dark_mode_core:
   --vk-bg-featured: #f4f4f4;
   --vk-bg-recessed: #ebebeb;
   --vk-bg-inverse: #000000;
+  --vk-studio-bar-bg: #000000;
+  --vk-studio-bar-ink: #ffffff;
   --vk-code-bg: #f4f4f4;
   --vk-scrim: rgba(0, 0, 0, 0.42);
 
@@ -524,12 +526,14 @@ dark_mode_core:
   --vk-bg-surface: #1a1a1a;
   --vk-bg-featured: #202020;
   --vk-bg-recessed: #262626;
-  --vk-bg-inverse: #000000;
+  --vk-bg-inverse: #f2f2f2;
+  --vk-studio-bar-bg: #000000;
+  --vk-studio-bar-ink: #ffffff;
 
   --vk-text-primary: #f2f2f2;
   --vk-text-secondary: #9e9e9e;
   --vk-text-muted: #6e6e6e;
-  --vk-text-inverse: #ffffff;
+  --vk-text-inverse: #121212;
   --vk-border-default: #2e2e2e;
   --vk-border-strong: #4a4a4a;
 

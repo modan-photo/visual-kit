@@ -217,7 +217,13 @@ export function ToolsPage({
         className="border-b pb-6"
         style={{ borderColor: "var(--vk-border-default)" }}
       >
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+        <div
+          className={
+            isEmbedded
+              ? "flex flex-col gap-3"
+              : "flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"
+          }
+        >
           <div>
             <p className="vk-eyebrow">MODAN STUDIO · EXTENSION REGISTRY</p>
             <h1 className="vk-title-xl mt-2">
@@ -266,7 +272,11 @@ export function ToolsPage({
 
       {/* Studio Architecture & Neutral Proofing Canvas Calibration Band */}
       <section
-        className="mt-6 grid grid-cols-1 gap-4 border md:grid-cols-[minmax(0,1fr)_280px]"
+        className={
+          isEmbedded
+            ? "mt-6 grid grid-cols-1 gap-4 border"
+            : "mt-6 grid grid-cols-1 gap-4 border md:grid-cols-[minmax(0,1fr)_280px]"
+        }
         style={{
           backgroundColor: "var(--vk-bg-featured)",
           borderColor: "var(--vk-border-default)",
@@ -306,7 +316,11 @@ export function ToolsPage({
 
         {/* Dedicated 0% Saturation Neutral Gray Proofing Canvas Calibration Box */}
         <div
-          className="vk-proof-frame flex flex-col justify-between border-t md:border-t-0 md:border-l"
+          className={
+            isEmbedded
+              ? "vk-proof-frame flex flex-col justify-between border-t"
+              : "vk-proof-frame flex flex-col justify-between border-t md:border-t-0 md:border-l"
+          }
           style={{ borderColor: "var(--vk-border-default)" }}
         >
           <span className="font-mono text-[11px] text-white uppercase">

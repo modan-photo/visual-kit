@@ -446,7 +446,7 @@
     color 140ms ease;
 }
 
-.vk-root .vk-action-btn:hover {
+.vk-root .vk-action-btn:hover:not(:disabled) {
   background-color: var(--vk-bg-inverse);
   color: var(--vk-text-inverse);
 }
@@ -488,8 +488,8 @@
 
 /* MODAN STUDIO Persistent Sidebar Card */
 .vk-root .vk-studio-bar {
-  background-color: var(--vk-bg-inverse);
-  color: var(--vk-text-inverse);
+  background-color: var(--vk-studio-bar-bg);
+  color: var(--vk-studio-bar-ink);
   border-radius: var(--vk-radius-none);
   padding: 10px 16px;
   font-family: var(--vk-font-serif);
@@ -498,6 +498,10 @@
   line-height: 1.2;
   letter-spacing: 0.08em;
   text-transform: uppercase;
+}
+
+.vk-root[data-vk-theme="dark"] .vk-studio-bar {
+  border-bottom: 1px solid var(--vk-border-default);
 }
 
 .vk-root .vk-studio-body {
