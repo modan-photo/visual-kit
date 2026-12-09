@@ -360,9 +360,16 @@ export function App({
 
   const isEn = locale === "en";
 
+  useEffect(() => {
+    if (mode === "standalone" && typeof document !== "undefined") {
+      document.documentElement.lang = locale === "en" ? "en" : "zh-CN";
+    }
+  }, [locale, mode]);
+
   return (
     <div
       ref={rootRef}
+      lang={locale === "en" ? "en" : "zh-CN"}
       className="vk-root flex flex-col"
       data-vk-theme={resolvedTheme}
       data-vk-mode={mode}

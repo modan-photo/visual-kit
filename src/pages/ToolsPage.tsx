@@ -261,11 +261,11 @@ export function ToolsPage({
           <p className="vk-deck max-w-md">{t(locale, "tools.deck")}</p>
         </div>
 
-        {/* Sharp 0px Category Filter Rules */}
+        {/* Sharp 0px Category Filter Rules (Single-Line Scroll in Narrow/Embedded Views) */}
         <div
           role="group"
           aria-label={isEn ? "Filter tools by category" : "工具类型筛选"}
-          className="mt-5 flex flex-wrap items-center gap-2"
+          className="vk-nav-scroll mt-5 flex flex-nowrap items-center gap-2 overflow-x-auto"
         >
           {TOOL_TYPE_FILTERS.map((filter) => (
             <button
@@ -273,7 +273,7 @@ export function ToolsPage({
               type="button"
               onClick={() => setSelectedType(filter.key)}
               data-active={selectedType === filter.key ? "true" : "false"}
-              className="vk-tag-rule"
+              className="vk-tag-rule shrink-0 whitespace-nowrap"
             >
               {t(locale, filter.messageKey)}
             </button>

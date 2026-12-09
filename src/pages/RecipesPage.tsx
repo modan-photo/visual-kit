@@ -210,18 +210,18 @@ export function RecipesPage({
           </p>
         </div>
 
-        {/* Sharp 0px Category Filter Rules */}
+        {/* Sharp 0px Category Filter Rules (Single-Line Scroll to Prevent EN/ZH Wrap Jump) */}
         {categories.length > 0 && (
           <div
             role="group"
             aria-label={isEn ? "Filter recipes by category" : "配方分类筛选"}
-            className="mt-5 flex flex-wrap items-center gap-2"
+            className="vk-nav-scroll mt-5 flex flex-nowrap items-center gap-2 overflow-x-auto"
           >
             <button
               type="button"
               onClick={() => setActiveCategory("ALL")}
               data-active={activeCategory === "ALL" ? "true" : "false"}
-              className="vk-tag-rule"
+              className="vk-tag-rule shrink-0 whitespace-nowrap"
             >
               {isEn ? "ALL RECIPES" : "全部配方"}
             </button>
@@ -231,7 +231,7 @@ export function RecipesPage({
                 type="button"
                 onClick={() => setActiveCategory(category)}
                 data-active={activeCategory === category ? "true" : "false"}
-                className="vk-tag-rule"
+                className="vk-tag-rule shrink-0 whitespace-nowrap"
               >
                 {category}
               </button>

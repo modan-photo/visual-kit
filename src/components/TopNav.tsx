@@ -172,7 +172,7 @@ export function TopNav({
               type="button"
               onClick={onToggleLocale}
               aria-label={t(locale, isEn ? "nav.switchToZh" : "nav.switchToEn")}
-              className="vk-utility-icon-btn"
+              className="vk-utility-icon-btn vk-utility-locale-btn"
             >
               {isEn ? "中" : "EN"}
             </button>
@@ -277,7 +277,7 @@ export function TopNav({
               onClick={onOpenSearch}
               aria-label={t(locale, "nav.searchLabel")}
               title={t(locale, "nav.searchLabel")}
-              className="vk-utility-icon-btn vk-icon-touch"
+              className="vk-utility-icon-btn vk-icon-touch vk-utility-search-btn"
             >
               <Search
                 size={NAV_ICON_SIZE}
@@ -296,7 +296,7 @@ export function TopNav({
               onClick={onToggleLocale}
               aria-label={t(locale, isEn ? "nav.switchToZh" : "nav.switchToEn")}
               title={isEn ? "EN / 中" : "中 / EN"}
-              className="vk-utility-icon-btn"
+              className="vk-utility-icon-btn vk-utility-locale-btn"
             >
               <span className={isEn ? "opacity-100" : "opacity-50"}>EN</span>
               <span aria-hidden="true" className="opacity-40">
@@ -350,11 +350,11 @@ export function TopNav({
         </div>
       </div>
 
-      {/* 2. Body Masthead (Pure White --vk-bg-base, Centered Serif 40px/700, 2-Level Cap) */}
+      {/* 2. Body Masthead (Locked 100px Height, Symmetric 1fr-auto-1fr Grid, 2-Level Cap) */}
       <header className="vk-masthead hidden md:block">
-        <div className="vk-container grid grid-cols-[1fr_auto_1fr] items-center gap-4">
+        <div className="vk-container vk-masthead-grid">
           {/* Left issue index metadata */}
-          <div className="flex flex-col items-start gap-1">
+          <div className="vk-masthead-side items-start">
             <span className="vk-eyebrow">
               {t(locale, "nav.mastheadEdition")}
             </span>
@@ -394,7 +394,7 @@ export function TopNav({
           </div>
 
           {/* Right minimal viewfinder mark + tagline */}
-          <div className="flex flex-col items-end gap-1 text-right">
+          <div className="vk-masthead-side items-end text-right">
             <span className="inline-flex items-center gap-2">
               <svg
                 width={14}
@@ -402,6 +402,7 @@ export function TopNav({
                 viewBox="0 0 16 16"
                 fill="none"
                 xmlns="http://www.w3.org/2000/svg"
+                className="shrink-0"
                 aria-hidden="true"
               >
                 <path
@@ -412,7 +413,7 @@ export function TopNav({
                 />
                 <circle cx="8" cy="8" r="2.2" fill="var(--vk-accent-signal)" />
               </svg>
-              <span className="vk-eyebrow">
+              <span className="vk-eyebrow truncate">
                 {t(locale, "nav.mastheadStandards")}
               </span>
             </span>

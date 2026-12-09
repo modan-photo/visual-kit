@@ -109,6 +109,7 @@
   top: 0;
   z-index: 40;
   height: var(--vk-utility-bar-h);
+  min-height: var(--vk-utility-bar-h);
   background-color: var(--vk-bg-surface);
   border-bottom: 1px solid var(--vk-border-default);
   font-family: var(--vk-font-sans);
@@ -168,18 +169,39 @@
   opacity: 0.7;
 }
 
+/* Fixed-width utility anchors prevent EN/ZH horizontal drift under the cursor */
+.vk-root .vk-utility-locale-btn {
+  min-width: 48px;
+}
+
+.vk-root[data-vk-mode="embedded"] .vk-utility-locale-btn {
+  min-width: 28px;
+}
+
+.vk-root .vk-utility-search-btn {
+  min-width: 28px;
+}
+
+@media (min-width: 640px) {
+  .vk-root[data-vk-mode="standalone"] .vk-utility-search-btn {
+    min-width: 82px;
+  }
+}
+
 /* SOLE Signal Yellow Primary CTA Button (Strictly for Utility Bar) */
 .vk-root .vk-signal-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
+  min-width: 96px;
+  height: 30px;
   white-space: nowrap;
   background-color: var(--vk-accent-signal);
   color: var(--vk-accent-signal-ink);
   border: none;
   border-radius: var(--vk-radius-none);
-  padding: 8px 16px;
+  padding: 0 14px;
   font-family: var(--vk-font-sans);
   font-size: var(--vk-text-caption);
   font-weight: 700;
@@ -195,7 +217,9 @@
 }
 
 .vk-root[data-vk-mode="embedded"] .vk-signal-btn {
-  padding: 6px 12px;
+  min-width: 72px;
+  height: 26px;
+  padding: 0 10px;
 }
 
 /* Compact Brand Mark (for Mobile Utility Bar & Embedded Header) */
@@ -234,8 +258,30 @@
 
 .vk-root .vk-masthead {
   background-color: var(--vk-bg-base);
-  padding-top: var(--vk-space-5);
-  padding-bottom: var(--vk-space-4);
+  height: 100px;
+}
+
+.vk-root .vk-masthead-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--vk-space-4);
+  height: 100%;
+}
+
+.vk-root .vk-masthead-side {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.vk-root .vk-masthead-side > * {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 16px;
 }
 
 .vk-root .vk-masthead-center {
@@ -244,22 +290,26 @@
   align-items: center;
   justify-content: center;
   gap: 6px;
-  height: 64px;
+  height: 66px;
   text-align: center;
 }
 
 .vk-root .vk-masthead-wordmark {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 42px;
   background: transparent;
   border: none;
   padding: 0;
   font-family: var(--vk-font-serif);
   font-size: var(--vk-text-display);
   font-weight: 700;
-  line-height: var(--vk-leading-display);
+  line-height: 42px;
   letter-spacing: var(--vk-tracking-display);
   color: var(--vk-text-primary);
   text-transform: uppercase;
+  white-space: nowrap;
   cursor: pointer;
 }
 
@@ -270,6 +320,9 @@
 }
 
 .vk-root .vk-section-nav {
+  display: flex;
+  align-items: center;
+  height: 40px;
   background-color: var(--vk-bg-base);
   border-top: 1px solid var(--vk-border-default);
   border-bottom: 1px solid var(--vk-text-primary);
@@ -279,15 +332,16 @@
   position: relative;
   display: inline-flex;
   align-items: center;
+  height: 40px;
   white-space: nowrap;
   background: transparent;
   border: none;
   border-radius: var(--vk-radius-none);
-  padding: 10px 4px;
+  padding: 0 4px;
   font-family: var(--vk-font-serif);
   font-size: var(--vk-text-caption);
   font-weight: 400;
-  line-height: var(--vk-leading-caption);
+  line-height: 1;
   letter-spacing: var(--vk-tracking-nav);
   text-transform: uppercase;
   color: var(--vk-text-secondary);
@@ -687,9 +741,10 @@
 
 .vk-root .vk-kb-sidebar-head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: var(--vk-space-2);
+  height: 28px;
   padding-bottom: var(--vk-space-2);
   border-bottom: 1px solid var(--vk-text-primary);
 }
@@ -905,6 +960,10 @@
 
 /* Mobile Touch Target Guarantee (>= 44px) */
 @media (max-width: 767px) {
+
+  .vk-root .vk-section-nav {
+    height: 44px;
+  }
 
   .vk-root .vk-touch-target,
   .vk-root .vk-section-nav-link,
