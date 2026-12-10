@@ -47,6 +47,8 @@ export type AssetSourceType = "original" | "collected" | "adapted";
 /** Structured provenance record shared by prompt templates and skills. */
 export interface AssetSource {
   type: AssetSourceType;
+  /** Original language of the source prompt before zh-CN normalization (e.g. en, zh-TW, zh-CN, ja). */
+  original_lang?: string;
   /** e.g. Xiaohongshu / X / GitHub / Midjourney / Internal */
   platform: string;
   author: string;

@@ -17,10 +17,10 @@ import { useToolEnvironment } from "@/core/tool-environment";
 import { t, tDynamic } from "@/i18n";
 import {
   compileTemplate,
-  extractTemplateBody,
   getDefaultValues,
   joinTags,
   normalizeValue,
+  splitPromptBody,
   type TemplateValue,
   type TemplateValues,
 } from "@tools/shared/ai-compiler/template-engine";
@@ -210,8 +210,11 @@ export default function PromptStudioView({
     };
   }, [activePrompt, assetBaseUrl, reloadTick]);
 
-  const templateBody = useMemo(
-    () => (rawMarkdown ? extractTemplateBody(rawMarkdown) : ""),
+  const { templateBody, originalPrompt } = useMemo(
+    () =>
+      rawMarkdown
+        ? splitPromptBody(rawMarkdown)
+        : { templateBody: "", originalPrompt: null },
     [rawMarkdown],
   );
 
@@ -476,13 +479,20 @@ export default function PromptStudioView({
         activePrompt.input_mode.toUpperCase(),
       )
     : null;
-  const activeLangLabel = activePrompt?.prompt_lang
-    ? tDynamic(
-        locale,
-        `ps.lang.${activePrompt.prompt_lang}`,
-        activePrompt.prompt_lang.toUpperCase(),
-      )
-    : null;
+  const activeLangLabel = useMemo(() => {
+    if (!activePrompt?.prompt_lang) return null;
+    const base = tDynamic(
+      locale,
+      `ps.lang.${activePrompt.prompt_lang}`,
+      activePrompt.prompt_lang.toUpperCase(),
+    );
+    const orig = activePrompt.source.original_lang;
+    if (orig && orig !== activePrompt.prompt_lang) {
+      const origLabel = tDynamic(locale, `ps.lang.${orig}`, orig.toUpperCase());
+      return t(locale, "ps.lang.withOrig", { lang: base, orig: origLabel });
+    }
+    return base;
+  }, [activePrompt, locale]);
   const activeSourceLabel = activePrompt
     ? [
         tDynamic(
@@ -824,6 +834,8 @@ export default function PromptStudioView({
                 promptId={activePrompt.id}
                 variables={activePrompt.variables}
                 compiled={compiled}
+                originalPrompt={originalPrompt}
+                originalLang={activePrompt.source.original_lang}
                 loading={bodyLoading}
                 error={bodyError}
                 locale={locale}

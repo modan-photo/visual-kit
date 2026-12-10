@@ -33,6 +33,7 @@ type AssetSourceType = "original" | "collected" | "adapted";
 
 interface AssetSource {
   type: AssetSourceType;
+  original_lang?: string;
   platform: string;
   author: string;
   url: string;
@@ -884,8 +885,10 @@ function normalizeSource(raw: unknown, scope: string): AssetSource {
   if (collectedAt && !/^\d{4}-\d{2}-\d{2}$/.test(collectedAt)) {
     reportIssue(scope, `source.collected_at "${collectedAt}" should be YYYY-MM-DD`);
   }
+  const originalLang = toStr(src.original_lang);
   return {
     type: isKnownType ? (rawType as AssetSourceType) : "original",
+    ...(originalLang ? { original_lang: originalLang } : {}),
     platform: toStr(src.platform),
     author: toStr(src.author),
     url: toStr(src.url),
@@ -996,9 +999,10 @@ function normalizeVariables(raw: unknown, scope: string): PromptVariable[] {
   return variables;
 }
 
-/** Collect `{{key}}` placeholders outside HTML comments. */
+/** Collect `{{key}}` placeholders outside HTML comments and before `<!-- ORIGINAL_PROMPT -->`. */
 function extractPlaceholders(text: string): Set<string> {
-  const stripped = text.replace(/<!--[\s\S]*?-->/g, "");
+  const beforeOriginal = text.split(/<!--\s*ORIGINAL_PROMPT\s*-->/i)[0] ?? text;
+  const stripped = beforeOriginal.replace(/<!--[\s\S]*?-->/g, "");
   const keys = new Set<string>();
   const pattern = /\{\{\s*([A-Za-z][A-Za-z0-9_]*)\s*\}\}/g;
   let match: RegExpExecArray | null;

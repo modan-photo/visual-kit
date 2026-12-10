@@ -43,6 +43,7 @@ export interface CompileResult {
 
 const PLACEHOLDER_PATTERN = /\{\{\s*([A-Za-z][A-Za-z0-9_]*)\s*\}\}/g;
 const FRONTMATTER_PATTERN = /^---[ \t]*\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;
+const ORIGINAL_PROMPT_MARKER = /<!--\s*ORIGINAL_PROMPT\s*-->/i;
 const HTML_COMMENT_PATTERN = /<!--[\s\S]*?-->/g;
 /** CJK ideographs, kana, hangul and full-width punctuation. */
 const CJK_PATTERN =
@@ -64,17 +65,55 @@ export function stripFrontmatter(rawMarkdown: string): string {
   return body.replace(/^\n+/, "");
 }
 
+export interface SplitPromptBodyResult {
+  /** Clean parameterized template body (frontmatter, comments and original prompt excluded). */
+  templateBody: string;
+  /** Unmodified original-language prompt text following `<!-- ORIGINAL_PROMPT -->`, if present. */
+  originalPrompt: string | null;
+}
+
 /**
- * Returns the copy-ready template body of a prompt asset:
- * frontmatter and HTML authoring comments removed, surrounding blank lines trimmed,
- * runs of 3+ blank lines left behind by removed comments collapsed to one blank line.
+ * Splits a prompt Markdown document into its parameterized `templateBody` and
+ * optional `originalPrompt` (everything after `<!-- ORIGINAL_PROMPT -->`,
+ * matched case-insensitively with optional surrounding whitespace).
  */
-export function extractTemplateBody(rawMarkdown: string): string {
-  return stripFrontmatter(rawMarkdown)
+export function splitPromptBody(rawMarkdown: string): SplitPromptBodyResult {
+  const stripped = stripFrontmatter(rawMarkdown);
+  const markerMatch = ORIGINAL_PROMPT_MARKER.exec(stripped);
+
+  const rawTemplate =
+    markerMatch && markerMatch.index !== undefined
+      ? stripped.slice(0, markerMatch.index)
+      : stripped;
+  const rawOriginal =
+    markerMatch && markerMatch.index !== undefined
+      ? stripped.slice(markerMatch.index + markerMatch[0].length)
+      : "";
+
+  const templateBody = rawTemplate
     .replace(HTML_COMMENT_PATTERN, "")
     .replace(/[ \t]+$/gm, "")
     .replace(/\n{3,}/g, "\n\n")
     .replace(/^\n+|\n+$/g, "");
+
+  const cleanedOriginal = rawOriginal
+    .replace(/[ \t]+$/gm, "")
+    .replace(/^\n+|\n+$/g, "");
+
+  return {
+    templateBody,
+    originalPrompt: cleanedOriginal.length > 0 ? cleanedOriginal : null,
+  };
+}
+
+/**
+ * Returns the copy-ready template body of a prompt asset:
+ * frontmatter, HTML authoring comments and any `<!-- ORIGINAL_PROMPT -->`
+ * section removed, surrounding blank lines trimmed, and runs of 3+ blank lines
+ * collapsed to one blank line.
+ */
+export function extractTemplateBody(rawMarkdown: string): string {
+  return splitPromptBody(rawMarkdown).templateBody;
 }
 
 /** Unique placeholder keys in order of first appearance. */

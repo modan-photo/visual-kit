@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
   Check,
+  ChevronDown,
+  ChevronRight,
   Copy,
   Download,
   Eye,
@@ -9,7 +11,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import type { Locale } from "@/config/modules";
-import { t } from "@/i18n";
+import { t, tDynamic } from "@/i18n";
 import type { CompileResult } from "@tools/shared/ai-compiler/template-engine";
 import type { PromptVariable } from "@tools/types";
 
@@ -17,6 +19,8 @@ interface LivePreviewProps {
   promptId: string;
   variables: readonly PromptVariable[];
   compiled: CompileResult | null;
+  originalPrompt?: string | null;
+  originalLang?: string;
   loading: boolean;
   error: string | null;
   locale: Locale;
@@ -55,6 +59,8 @@ export function LivePreview({
   promptId,
   variables,
   compiled,
+  originalPrompt,
+  originalLang,
   loading,
   error,
   locale,
@@ -65,15 +71,45 @@ export function LivePreview({
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">(
     "idle",
   );
+  const [origOpen, setOrigOpen] = useState(false);
+  const [origCopyState, setOrigCopyState] = useState<
+    "idle" | "copied" | "failed"
+  >("idle");
   const copyTimerRef = useRef<number | null>(null);
+  const origCopyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    setOrigOpen(false);
+    setOrigCopyState("idle");
+  }, [promptId]);
 
   useEffect(() => {
     return () => {
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
       }
+      if (origCopyTimerRef.current !== null) {
+        window.clearTimeout(origCopyTimerRef.current);
+      }
     };
   }, []);
+
+  const handleCopyOriginal = async () => {
+    if (!originalPrompt) return;
+    const ok = await copyPlainText(originalPrompt);
+    setOrigCopyState(ok ? "copied" : "failed");
+    if (origCopyTimerRef.current !== null) {
+      window.clearTimeout(origCopyTimerRef.current);
+    }
+    origCopyTimerRef.current = window.setTimeout(() => {
+      setOrigCopyState("idle");
+      origCopyTimerRef.current = null;
+    }, 2200);
+  };
+
+  const origLangLabel = originalLang
+    ? tDynamic(locale, `ps.lang.${originalLang}`, originalLang.toUpperCase())
+    : null;
 
   const labelByKey = new Map(variables.map((v) => [v.key, v.label]));
 
@@ -298,6 +334,64 @@ export function LivePreview({
               );
             })}
           </div>
+
+          {originalPrompt && (
+            <div className="vk-ps-orig-box">
+              <div className="vk-ps-orig-head">
+                <button
+                  type="button"
+                  onClick={() => setOrigOpen((prev) => !prev)}
+                  aria-expanded={origOpen}
+                  className="vk-ps-orig-toggle"
+                >
+                  {origOpen ? (
+                    <ChevronDown
+                      size={13}
+                      strokeWidth={1.7}
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <ChevronRight
+                      size={13}
+                      strokeWidth={1.7}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span>
+                    {origLangLabel
+                      ? t(locale, "ps.orig.toggleWithLang", {
+                          lang: origLangLabel,
+                        })
+                      : t(locale, "ps.orig.toggle")}
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleCopyOriginal}
+                  className="vk-ps-ingest-btn-sm shrink-0"
+                >
+                  {origCopyState === "copied" ? (
+                    <Check size={11} strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <Copy size={11} strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                  <span>
+                    {origCopyState === "copied"
+                      ? t(locale, "ps.orig.copied")
+                      : t(locale, "ps.orig.copy")}
+                  </span>
+                </button>
+              </div>
+
+              {origOpen && (
+                <div className="vk-ps-orig-body">
+                  <p className="vk-meta">{t(locale, "ps.orig.note")}</p>
+                  <pre className="vk-ps-orig-text">{originalPrompt}</pre>
+                </div>
+              )}
+            </div>
+          )}
         </>
       )}
     </div>

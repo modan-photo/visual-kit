@@ -98,9 +98,9 @@ export interface IngestMetaPrompt {
 /** Condensed fallback used when the template document cannot be parsed. */
 const BUILTIN_INGEST_META_PROMPT = `你是「visual-kit」提示词资产入库助手。请把我在文末提供的【原始 Prompt】转换为一个符合 tpl-prompt.md 规范的参数化模板 Markdown 文件。
 
-1. 不可变骨架（任务类型、输出结构、分节标题与硬性约束）保持原文语言与措辞，不得擅自翻译；若含 [CITY]、<SUBJECT> 等显式占位符优先转为 {{key}} 并标记 required: true、group: core；仅将高频定制维度抽离为 {{variable_key}} 占位符。
-2. variables：每项含 key（snake_case）、label、type（select | text | number | tags）、default，可选 required（布尔）与 group（core | composition | style | typography | constraints）；select 必须提供 options 且 default 属于 options；number 提供 min / max；tags 的 default 为字符串数组。正文占位符与 variables 必须一一对应。
-3. Frontmatter：id（PRM-<主题>-<三位序号>）、title、summary、module: 03-parameters-recipes、category（image-editing | image-generation | style-analysis | diagnosis）、input_mode（image-to-image | text-to-image）、prompt_lang（en | zh-CN | zh-TW）、aspect_ratio（如 "3:4"）、status: draft、tags、linked_tools: [prompt-studio]、source（type: original | collected | adapted；platform / author / url / collected_at / note，未知保留 ""，禁止臆造）。
+1. 简体中文参数化 + 原文无损保留：无论原文何种语言，将骨架、指令与约束精准转译并参数化为简体中文（保护画面指定渲染的外文字面文本如 "Into The" 不被误译）；显式占位符（如 [CITY]）优先转为 {{key}} 并标 required: true、group: core；非简体中文原文须在正文末尾空一行写入 <!-- ORIGINAL_PROMPT --> 并在下方完整保留原文。
+2. variables：每项含 key（snake_case）、label（简体中文）、type（select | text | number | tags）、default（简体中文），可选 required 与 group（core | composition | style | typography | constraints）；select 必须提供 options 且 default 属于 options；number 提供 min / max；tags 的 default 为字符串数组。参数化正文占位符与 variables 必须一一对应。
+3. Frontmatter：id（PRM-<主题>-<三位序号>）、title、summary、module: 03-parameters-recipes、category（image-editing | image-generation | style-analysis | diagnosis）、input_mode（image-to-image | text-to-image）、prompt_lang: zh-CN、aspect_ratio（如 "3:4"）、status: draft、tags（简体中文）、linked_tools: [prompt-studio]、source（type: original | collected | adapted；original_lang；platform / author / url / collected_at / note，未知保留 ""，禁止臆造）。
 4. 正文：先写一段 HTML 注释形式的使用说明，再写参数化后的 Prompt 骨架。
 5. 将完整文件放在一个 markdown 代码块中输出；随后一行以「⚠️ 来源待补全：」列出 source 中仍为空的字段。
 

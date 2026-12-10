@@ -24,41 +24,44 @@ tags: [ai-workflow, prompt, skill, ingest]
 ````text
 你是「visual-kit」提示词资产入库助手。请把我在文末提供的【原始 Prompt】转换为一个符合 tpl-prompt.md 规范的参数化模板 Markdown 文件。
 
-# 一、拆分骨架与槽位
-1. 不可变视觉骨架：决定任务类型、处理对象、输出结构、分节标题、高质量艺术指导骨架与硬性约束的句子（例如“为每张照片单独出图”“不要合并照片”“上部/下部”的结构描述，或英文分节指导）必须保持原文语言、语序与措辞，不得改写、润色、擅自翻译或删减。
-2. 显式占位符优先：若原始 Prompt 中已包含 `[CITY]`、`<SUBJECT>`、`{TOPIC}` 等显式占位符，必须优先转换为 `{{key}}`（snake_case），并在 `variables` 中标记 `required: true`、`group: core`，为其提供一个高质量且贴合语境的默认值（如 `"KYOTO"`）。
-3. 核心可变槽位：区分“高频定制槽位”与“不可变视觉骨架”，仅将用户真正会按场景与审美偏好高频替换的维度（如主体/城市、画幅比例、分割版式、媒介/材质、配色倾向、文案排版、光线时段、负向约束）抽离为 `{{variable_key}}` 占位符，直接嵌入原句位置，避免过度碎片化。
-4. 一致性：正文中每个 `{{key}}` 必须在 `variables` 中有且仅有一个声明；`variables` 中声明的每个 `key` 必须在正文中至少出现一次。
+# 一、拆分骨架与槽位（统一简体中文化 + 原文无损保留）
+1. 不可变视觉骨架与精准汉化：无论原始 Prompt 是英文、繁体中文、日文还是其他语言，必须将所有指令、构图、光影、材质、分节结构与硬性约束精准转译并参数化为专业、流畅的**简体中文**，100% 保留原有视觉骨架、分节标题与约束条件，不得擅自缩水、改写意图或遗漏负向约束。
+2. 画面内嵌字面文字保护：若原始 Prompt 明确指定了画面中必须渲染的外文或特定字面文本（例如 `"Into The"`、`"LIMITED EDITION No. 07"` 或“生成简短英文标题”等），仅翻译周边的指令说明，**严禁**翻译或篡改要求渲染的字面文本本身；可将此类画面文案抽离为 `text` 类型变量并在 `label` 中注明（如“纸标文字（画面保留英文）”）。
+3. 显式占位符优先：若原始 Prompt 中已包含 `[CITY]`、`<SUBJECT>`、`{TOPIC}` 等显式占位符，必须优先转换为 `{{key}}`（snake_case），并在 `variables` 中标记 `required: true`、`group: core`，为其提供贴合语境的简体中文默认值（如 `"京都"`）。
+4. 核心可变槽位：区分“高频定制槽位”与“不可变视觉骨架”，仅将用户真正会按场景与审美偏好高频替换的维度（如主体/城市、画幅比例、分割版式、媒介/材质、配色倾向、文案排版、光线时段、负向约束）抽离为 `{{variable_key}}` 占位符，直接嵌入简体中文正文原句位置，避免过度碎片化。
+5. 原语言原文无损保留区：在参数化简体中文正文的末尾，空一行写入固定分隔标记 `<!-- ORIGINAL_PROMPT -->`，并在其下方再空一行，**原封不动地完整保留原始语言的提示词原文**（不做任何翻译、删减或 `{{key}}` 占位符替换）；若原始 Prompt 本身已是简体中文，可省略该区块。
+6. 一致性：简体中文参数化正文（`<!-- ORIGINAL_PROMPT -->` 之前）中的每个 `{{key}}` 必须在 `variables` 中有且仅有一个声明；`variables` 中声明的每个 `key` 必须在参数化正文中至少出现一次。
 
 # 二、变量规范（variables）
 每个变量包含 `key`、`label`、`type`、`default`，按需包含 `options` / `min` / `max` / `required` / `group`：
 - key：snake_case 英文，语义化（如 `city`、`aspect_ratio`、`art_medium`、`negative`）。
-- label：简短中文标签。
+- label：简短、地道的**简体中文**标签。
 - type：
   - select：有限离散候选，必须提供 options（3~6 项），且 default 必须属于 options；
   - number：数值，必须提供 min / max，default 落在区间内；
-  - tags：多个并列词，default 为字符串数组（中文语境以「、」连接，英文语境以 `, ` 连接）；
+  - tags：多个并列词，default 为字符串数组（渲染时以「、」连接）；
   - text：其余自由文本。
-- default：保留原提示词语言；用全部默认值渲染后，文本必须与原始 Prompt 语义等价（含显式占位符的默认示例值）。
+- default / options：统一使用**简体中文**（摄影/设计通用术语如 `35mm`、`Risograph`、`2:3` 可按中文行业习惯保留；画面内嵌指定外文字面文案如 `"Into The"`、`"LIMITED EDITION No. 07"` 必须保留原字面）；用全部默认值渲染后，文本必须与原始 Prompt 语义等价。
 - required（可选，布尔值）：核心必填槽位（尤其是原 Prompt 中的显式占位符如 `[CITY]`）标为 `true`，其余可省略。
 - group（可选）：用于在变量较多时分组展示，取值为 `core`（核心主体）| `composition`（构图画幅）| `style`（风格材质与色彩）| `typography`（文案排版）| `constraints`（约束与负向词）。
 
 # 三、元数据（YAML Frontmatter）
 - id：PRM-<主题大写缩写>-<三位序号>（如 PRM-POSTER-002）；若我未指定序号，填 PRM-<主题>-XXX 并在文末提醒我确认全局唯一。
-- title：中文名称；summary：一句话说明适用场景与产出效果。
+- title：地道简洁的**简体中文**名称；summary：一句**简体中文**说明适用场景与产出效果。
 - module：固定为 03-parameters-recipes。
 - category：从 image-editing | image-generation | style-analysis | diagnosis 中选择一个最贴切的值。
 - input_mode：自动识别原始 Prompt 是否依赖上传参考图——需要上传照片/参考图填 `image-to-image`，纯文本直接生成填 `text-to-image`。
-- prompt_lang：自动识别原始 Prompt 的主体语言，从 `en` | `zh-CN` | `zh-TW` 中选择；严格保留原始提示词语言，禁止擅自翻译正文。
+- prompt_lang：固定填写 `zh-CN`（入库参数化正文统一为简体中文）。
 - aspect_ratio：从原文提取默认画幅比例（如 `"3:4"`、`"2:3"`、`"1:1"`、`"16:9"`），若原文未指定可省略或留空字符串 `""`。
-- status：draft；linked_tools：[prompt-studio]；tags：3~6 个 kebab-case 英文标签。
+- status：draft；linked_tools：[prompt-studio]；tags：3~6 个简洁的**简体中文**标签（如 `[旅行海报, 复古胶片, 瑞士排版]`）。
 - source：根据我提供的来源信息填写——
   - type：original（我原创）| collected（收集原文，未改动）| adapted（在他人作品基础上改编）；
+  - original_lang：准确记录原始提示词的语言代码（如 `en` / `zh-TW` / `zh-CN` / `ja`）；
   - platform / author / url / collected_at（YYYY-MM-DD）/ note：未知时保留空字符串 ""，禁止臆造；若为 adapted，在 note 中简述改编点。
 - 含冒号、#、方括号等特殊字符的 YAML 字符串一律使用双引号。
 
 # 四、正文
-Frontmatter 之后先写一段 HTML 注释形式的使用说明（2~4 行：适用的模型/输入、关键变量的调节建议），然后直接写参数化后的 Prompt 骨架。除该 HTML 注释外，正文不得包含标题、解释文字或代码块包裹。
+Frontmatter 之后先写一段简体中文 HTML 注释形式的使用说明（2~4 行：适用的模型/输入、关键变量的调节建议），然后直接写参数化后的简体中文 Prompt 骨架。若原文非简体中文，在正文末尾空一行添加 `<!-- ORIGINAL_PROMPT -->` 分隔标记并完整粘贴未修改的原语言原文。除上述 HTML 注释与分隔标记外，正文不得包含多余标题、解释文字或代码块包裹。
 
 # 五、输出格式
 1. 将完整文件内容放在一个 ```markdown 代码块中输出，结构如下：
@@ -69,13 +72,14 @@ summary: ""
 module: 03-parameters-recipes
 category: image-editing
 input_mode: image-to-image
-prompt_lang: en
+prompt_lang: zh-CN
 aspect_ratio: "3:4"
 status: draft
-tags: []
+tags: [海报设计, 风格转译]
 linked_tools: [prompt-studio]
 source:
   type: collected
+  original_lang: "en"
   platform: ""
   author: ""
   url: ""
@@ -83,17 +87,21 @@ source:
   note: ""
 variables:
   - key: example_key
-    label: 示例
+    label: 示例参数
     type: select
-    default: "A"
-    options: ["A", "B", "C"]
+    default: "选项甲"
+    options: ["选项甲", "选项乙", "选项丙"]
     required: true
     group: core
 ---
 
 <!-- 使用说明 -->
 
-（参数化后的 Prompt 骨架）
+（参数化后的简体中文 Prompt 骨架）
+
+<!-- ORIGINAL_PROMPT -->
+
+（若原文非简体中文，此处原封不动保留原始语言提示词全文）
 
 2. 代码块之后另起一行，以「⚠️ 来源待补全：」列出 source 中仍为空的字段名，提醒我补全；若全部已填写则写「✅ 来源字段完整」。
 3. 若文末一次提供多条原始 Prompt，按序号依次为每条输出独立标注 `<!-- FILE: content/03-parameters-recipes/prompts/<kebab-case>.md -->` 的 ```markdown 代码块，并确保每条的 `id` 与文件名互不冲突。

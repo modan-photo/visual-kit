@@ -69,6 +69,19 @@ export function SourceAttribution({ prompt, locale }: SourceAttributionProps) {
         </div>
 
         <dl className="vk-ps-source-list">
+          {source.original_lang && (
+            <>
+              <dt>{t(locale, "ps.originalLang")}</dt>
+              <dd className="font-mono">
+                {tDynamic(
+                  locale,
+                  `ps.lang.${source.original_lang}`,
+                  source.original_lang.toUpperCase(),
+                )}
+              </dd>
+            </>
+          )}
+
           <dt>{t(locale, "ps.platform")}</dt>
           <dd data-empty={!source.platform || undefined}>
             {source.platform || unknown}

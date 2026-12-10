@@ -12,6 +12,7 @@ tags: [poster, editorial, split-layout, illustration, photo-to-art]
 linked_tools: [prompt-studio]
 source:
   type: collected
+  original_lang: "zh-CN"
   platform: ""
   author: ""
   url: ""

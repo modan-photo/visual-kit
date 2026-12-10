@@ -38,13 +38,21 @@ const LANG_OPTIONS: ReadonlyArray<{
 ];
 
 function matchesLangFilter(
-  promptLang: ContentPromptItem["prompt_lang"],
+  prompt: ContentPromptItem,
   filter: LangFilter,
 ): boolean {
   if (filter === "ALL") return true;
-  if (!promptLang) return false;
-  if (filter === "en") return promptLang === "en";
-  return promptLang === "zh-CN" || promptLang === "zh-TW";
+  const lang = prompt.prompt_lang;
+  const orig = prompt.source.original_lang;
+  if (filter === "en") {
+    return lang === "en" || orig === "en";
+  }
+  return (
+    lang === "zh-CN" ||
+    lang === "zh-TW" ||
+    orig === "zh-CN" ||
+    orig === "zh-TW"
+  );
 }
 
 export function PromptCatalog({
@@ -66,7 +74,7 @@ export function PromptCatalog({
       if (inputModeFilter !== "ALL" && p.input_mode !== inputModeFilter) {
         return false;
       }
-      if (!matchesLangFilter(p.prompt_lang, langFilter)) {
+      if (!matchesLangFilter(p, langFilter)) {
         return false;
       }
       if (!q) return true;
@@ -229,13 +237,27 @@ export function PromptCatalog({
                   item.input_mode.toUpperCase(),
                 )
               : null;
-            const langLabel = item.prompt_lang
-              ? tDynamic(
+            const langLabel = (() => {
+              if (!item.prompt_lang) return null;
+              const base = tDynamic(
+                locale,
+                `ps.lang.${item.prompt_lang}`,
+                item.prompt_lang.toUpperCase(),
+              );
+              const orig = item.source.original_lang;
+              if (orig && orig !== item.prompt_lang) {
+                const origLabel = tDynamic(
                   locale,
-                  `ps.lang.${item.prompt_lang}`,
-                  item.prompt_lang.toUpperCase(),
-                )
-              : null;
+                  `ps.lang.${orig}`,
+                  orig.toUpperCase(),
+                );
+                return t(locale, "ps.lang.withOrig", {
+                  lang: base,
+                  orig: origLabel,
+                });
+              }
+              return base;
+            })();
 
             return (
               <button
