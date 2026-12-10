@@ -4,6 +4,9 @@ title: "50/50 摄影与手工插画编辑版海报"
 summary: "将每张上传照片拆分为上半部写实摄影、下半部极简手工纸插画并配以艺术书风格排版的高端编辑版海报。"
 module: 03-parameters-recipes
 category: image-editing
+input_mode: image-to-image
+prompt_lang: zh-CN
+aspect_ratio: "3:4"
 status: draft
 tags: [poster, editorial, split-layout, illustration, photo-to-art]
 linked_tools: [prompt-studio]

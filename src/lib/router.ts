@@ -10,6 +10,7 @@ export interface RouteState {
   recipeId?: string;
   toolId?: string;
   sourceDocId?: string;
+  promptId?: string;
 }
 
 const VALID_TABS = new Set<RouteTab>(["overview", "kb", "recipes", "tools"]);
@@ -56,6 +57,7 @@ export function parseHashRoute(hash: string): RouteState {
       tab: "tools",
       toolId: params.get("tool") ?? toolFromSegment ?? undefined,
       sourceDocId: params.get("from") ?? undefined,
+      promptId: params.get("prompt") ?? undefined,
     };
   }
 
@@ -84,9 +86,11 @@ export function serializeHashRoute(route: RouteState): string {
   if (route.tab === "tools") {
     if (!route.toolId) return "#/tools";
     const base = `#/tools/${encodeURIComponent(route.toolId)}`;
-    return route.sourceDocId
-      ? `${base}?from=${encodeURIComponent(route.sourceDocId)}`
-      : base;
+    const params = new URLSearchParams();
+    if (route.sourceDocId) params.set("from", route.sourceDocId);
+    if (route.promptId) params.set("prompt", route.promptId);
+    const qs = params.toString();
+    return qs ? `${base}?${qs}` : base;
   }
 
   return `#/${route.tab}`;

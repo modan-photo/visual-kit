@@ -14,6 +14,8 @@ export interface ToolLaunchContext {
   recipeIds?: string[];
   palette?: string[];
   referenceImages?: string[];
+  /** Optional target prompt ID for direct deep-linking into Prompt Studio workbench. */
+  promptId?: string;
 }
 
 /** Unified props contract for both standalone workbench and embedded doc views. */
@@ -56,9 +58,24 @@ export interface AssetSource {
 
 export type PromptVariableType = "select" | "text" | "number" | "tags";
 
+export type PromptVariableGroup =
+  | "core"
+  | "composition"
+  | "style"
+  | "typography"
+  | "constraints";
+
+export type PromptInputMode = "image-to-image" | "text-to-image";
+
+export type PromptLang = "en" | "zh-CN" | "zh-TW";
+
 interface PromptVariableBase {
   key: string;
   label: string;
+  /** Marks a core required slot (e.g. destination city in a travel poster). */
+  required?: boolean;
+  /** Optional grouping key for structured multi-slot forms. */
+  group?: PromptVariableGroup;
 }
 
 export interface PromptSelectVariable extends PromptVariableBase {
@@ -108,6 +125,9 @@ export interface PromptTemplateMeta {
   summary: string;
   module: string;
   category: PromptCategory | string;
+  input_mode?: PromptInputMode;
+  prompt_lang?: PromptLang;
+  aspect_ratio?: string;
   status: AiAssetStatus | string;
   tags: string[];
   linked_tools: string[];

@@ -41,6 +41,14 @@ interface AssetSource {
 }
 
 type PromptVariableType = "select" | "text" | "number" | "tags";
+type PromptVariableGroup =
+  | "core"
+  | "composition"
+  | "style"
+  | "typography"
+  | "constraints";
+type PromptInputMode = "image-to-image" | "text-to-image";
+type PromptLang = "en" | "zh-CN" | "zh-TW";
 
 interface PromptVariable {
   key: string;
@@ -50,6 +58,8 @@ interface PromptVariable {
   options?: string[];
   min?: number;
   max?: number;
+  required?: boolean;
+  group?: PromptVariableGroup;
 }
 
 interface ContentPromptItem {
@@ -58,6 +68,9 @@ interface ContentPromptItem {
   summary: string;
   module: string;
   category: string;
+  input_mode?: PromptInputMode;
+  prompt_lang?: PromptLang;
+  aspect_ratio?: string;
   status: string;
   tags: string[];
   linked_tools: string[];
@@ -176,6 +189,18 @@ const AI_WORKFLOW_PREFIXES = [`${PROMPTS_REL_DIR}/`, `${SKILLS_REL_DIR}/`];
 
 const SOURCE_TYPES: readonly AssetSourceType[] = ["original", "collected", "adapted"];
 const VARIABLE_TYPES: readonly PromptVariableType[] = ["select", "text", "number", "tags"];
+const VARIABLE_GROUPS: readonly PromptVariableGroup[] = [
+  "core",
+  "composition",
+  "style",
+  "typography",
+  "constraints",
+];
+const PROMPT_INPUT_MODES: readonly PromptInputMode[] = [
+  "image-to-image",
+  "text-to-image",
+];
+const PROMPT_LANGS: readonly PromptLang[] = ["en", "zh-CN", "zh-TW"];
 const PROMPT_CATEGORIES = ["image-editing", "image-generation", "style-analysis", "diagnosis"];
 const AI_ASSET_STATUSES = ["draft", "verified", "archived"];
 
@@ -945,6 +970,26 @@ function normalizeVariables(raw: unknown, scope: string): PromptVariable[] {
         : toStr(item.default);
     }
 
+    if (item.required !== undefined && item.required !== null) {
+      if (typeof item.required === "boolean") {
+        if (item.required) variable.required = true;
+      } else {
+        reportIssue(scope, `variable "${key}" field \`required\` must be a boolean`);
+      }
+    }
+
+    const rawGroup = toStr(item.group);
+    if (rawGroup) {
+      if ((VARIABLE_GROUPS as readonly string[]).includes(rawGroup)) {
+        variable.group = rawGroup as PromptVariableGroup;
+      } else {
+        reportIssue(
+          scope,
+          `variable "${key}" has unknown group "${rawGroup}" (expected ${VARIABLE_GROUPS.join(" | ")})`,
+        );
+      }
+    }
+
     variables.push(variable);
   });
 
@@ -1023,19 +1068,52 @@ function buildPromptsIndex(): ContentPromptItem[] {
     const variables = normalizeVariables(fm.variables, relPosix);
     checkPlaceholderConsistency(body, variables, relPosix);
 
-    prompts.push({
+    const rawInputMode = toStr(fm.input_mode);
+    let inputMode: PromptInputMode | undefined;
+    if (rawInputMode) {
+      if ((PROMPT_INPUT_MODES as readonly string[]).includes(rawInputMode)) {
+        inputMode = rawInputMode as PromptInputMode;
+      } else {
+        reportIssue(
+          relPosix,
+          `input_mode "${rawInputMode}" should be one of ${PROMPT_INPUT_MODES.join(" | ")}`,
+        );
+      }
+    }
+
+    const rawPromptLang = toStr(fm.prompt_lang);
+    let promptLang: PromptLang | undefined;
+    if (rawPromptLang) {
+      if ((PROMPT_LANGS as readonly string[]).includes(rawPromptLang)) {
+        promptLang = rawPromptLang as PromptLang;
+      } else {
+        reportIssue(
+          relPosix,
+          `prompt_lang "${rawPromptLang}" should be one of ${PROMPT_LANGS.join(" | ")}`,
+        );
+      }
+    }
+
+    const aspectRatio = toStr(fm.aspect_ratio) || undefined;
+
+    const item: ContentPromptItem = {
       id: toStr(fm.id, fallbackId) || fallbackId,
       title: toStr(fm.title, fallbackId) || fallbackId,
       summary: toStr(fm.summary),
       module: toStr(fm.module, "03-parameters-recipes") || "03-parameters-recipes",
       category,
+      ...(inputMode ? { input_mode: inputMode } : {}),
+      ...(promptLang ? { prompt_lang: promptLang } : {}),
+      ...(aspectRatio ? { aspect_ratio: aspectRatio } : {}),
       status,
       tags: toStrArray(fm.tags),
       linked_tools: fm.linked_tools === undefined ? ["prompt-studio"] : toStrArray(fm.linked_tools),
       source: normalizeSource(fm.source, relPosix),
       variables,
       path: relPosix,
-    });
+    };
+
+    prompts.push(item);
   }
 
   prompts.sort((a, b) => a.id.localeCompare(b.id));

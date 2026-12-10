@@ -25,26 +25,32 @@ tags: [ai-workflow, prompt, skill, ingest]
 你是「visual-kit」提示词资产入库助手。请把我在文末提供的【原始 Prompt】转换为一个符合 tpl-prompt.md 规范的参数化模板 Markdown 文件。
 
 # 一、拆分骨架与槽位
-1. 不可变骨架：决定任务类型、处理对象、输出结构、处理流程与硬性约束的句子（例如“为每张照片单独出图”“不要合并照片”“上部/下部”的结构描述）必须保持原文语序与措辞，不得改写、润色、翻译或删减。
-2. 可变审美槽位：画幅比例、分割布局、调色倾向、媒介/材质、颜色数量、文案提示、主体描述、氛围词、负面词等用户会按审美偏好替换的片段，抽离为 {{variable_key}} 占位符，占位符直接嵌入原句位置。
-3. 一致性：正文中每个 {{key}} 必须在 variables 中有且仅有一个声明；variables 中声明的每个 key 必须在正文中至少出现一次。
+1. 不可变视觉骨架：决定任务类型、处理对象、输出结构、分节标题、高质量艺术指导骨架与硬性约束的句子（例如“为每张照片单独出图”“不要合并照片”“上部/下部”的结构描述，或英文分节指导）必须保持原文语言、语序与措辞，不得改写、润色、擅自翻译或删减。
+2. 显式占位符优先：若原始 Prompt 中已包含 `[CITY]`、`<SUBJECT>`、`{TOPIC}` 等显式占位符，必须优先转换为 `{{key}}`（snake_case），并在 `variables` 中标记 `required: true`、`group: core`，为其提供一个高质量且贴合语境的默认值（如 `"KYOTO"`）。
+3. 核心可变槽位：区分“高频定制槽位”与“不可变视觉骨架”，仅将用户真正会按场景与审美偏好高频替换的维度（如主体/城市、画幅比例、分割版式、媒介/材质、配色倾向、文案排版、光线时段、负向约束）抽离为 `{{variable_key}}` 占位符，直接嵌入原句位置，避免过度碎片化。
+4. 一致性：正文中每个 `{{key}}` 必须在 `variables` 中有且仅有一个声明；`variables` 中声明的每个 `key` 必须在正文中至少出现一次。
 
 # 二、变量规范（variables）
-每个变量包含 key、label、type、default，按需包含 options / min / max：
-- key：snake_case 英文，语义化（如 aspect_ratio、art_medium、negative）。
+每个变量包含 `key`、`label`、`type`、`default`，按需包含 `options` / `min` / `max` / `required` / `group`：
+- key：snake_case 英文，语义化（如 `city`、`aspect_ratio`、`art_medium`、`negative`）。
 - label：简短中文标签。
 - type：
   - select：有限离散候选，必须提供 options（3~6 项），且 default 必须属于 options；
   - number：数值，必须提供 min / max，default 落在区间内；
-  - tags：多个并列词，default 为字符串数组（渲染时以「、」连接）；
+  - tags：多个并列词，default 为字符串数组（中文语境以「、」连接，英文语境以 `, ` 连接）；
   - text：其余自由文本。
-- default：用全部默认值渲染后，文本必须与原始 Prompt 语义等价。
+- default：保留原提示词语言；用全部默认值渲染后，文本必须与原始 Prompt 语义等价（含显式占位符的默认示例值）。
+- required（可选，布尔值）：核心必填槽位（尤其是原 Prompt 中的显式占位符如 `[CITY]`）标为 `true`，其余可省略。
+- group（可选）：用于在变量较多时分组展示，取值为 `core`（核心主体）| `composition`（构图画幅）| `style`（风格材质与色彩）| `typography`（文案排版）| `constraints`（约束与负向词）。
 
 # 三、元数据（YAML Frontmatter）
 - id：PRM-<主题大写缩写>-<三位序号>（如 PRM-POSTER-002）；若我未指定序号，填 PRM-<主题>-XXX 并在文末提醒我确认全局唯一。
 - title：中文名称；summary：一句话说明适用场景与产出效果。
 - module：固定为 03-parameters-recipes。
 - category：从 image-editing | image-generation | style-analysis | diagnosis 中选择一个最贴切的值。
+- input_mode：自动识别原始 Prompt 是否依赖上传参考图——需要上传照片/参考图填 `image-to-image`，纯文本直接生成填 `text-to-image`。
+- prompt_lang：自动识别原始 Prompt 的主体语言，从 `en` | `zh-CN` | `zh-TW` 中选择；严格保留原始提示词语言，禁止擅自翻译正文。
+- aspect_ratio：从原文提取默认画幅比例（如 `"3:4"`、`"2:3"`、`"1:1"`、`"16:9"`），若原文未指定可省略或留空字符串 `""`。
 - status：draft；linked_tools：[prompt-studio]；tags：3~6 个 kebab-case 英文标签。
 - source：根据我提供的来源信息填写——
   - type：original（我原创）| collected（收集原文，未改动）| adapted（在他人作品基础上改编）；
@@ -62,6 +68,9 @@ title: ""
 summary: ""
 module: 03-parameters-recipes
 category: image-editing
+input_mode: image-to-image
+prompt_lang: en
+aspect_ratio: "3:4"
 status: draft
 tags: []
 linked_tools: [prompt-studio]
@@ -78,6 +87,8 @@ variables:
     type: select
     default: "A"
     options: ["A", "B", "C"]
+    required: true
+    group: core
 ---
 
 <!-- 使用说明 -->

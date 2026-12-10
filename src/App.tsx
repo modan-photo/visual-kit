@@ -526,6 +526,7 @@ export function App({
                 assetBaseUrl={assetBaseUrl}
                 selectedToolId={route.toolId}
                 sourceDocId={route.sourceDocId}
+                promptId={route.promptId}
                 onNavigate={navigate}
               />
             )}

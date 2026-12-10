@@ -73,6 +73,18 @@ export function listVariants(promptId: string): PromptVariant[] {
   return readStore()[promptId] ?? [];
 }
 
+/** Returns a map of `promptId -> saved variant count` for catalog cards. */
+export function countVariantsByPrompt(): Record<string, number> {
+  const store = readStore();
+  const counts: Record<string, number> = {};
+  for (const [promptId, list] of Object.entries(store)) {
+    if (list.length > 0) {
+      counts[promptId] = list.length;
+    }
+  }
+  return counts;
+}
+
 export interface VariantMutationResult {
   variants: PromptVariant[];
   persisted: boolean;

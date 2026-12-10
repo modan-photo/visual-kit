@@ -15,6 +15,7 @@ interface ToolsPageProps {
   assetBaseUrl?: string;
   selectedToolId?: string;
   sourceDocId?: string;
+  promptId?: string;
   onNavigate: (next: RouteState) => void;
 }
 
@@ -90,6 +91,7 @@ export function ToolsPage({
   assetBaseUrl,
   selectedToolId,
   sourceDocId,
+  promptId,
   onNavigate,
 }: ToolsPageProps) {
   const isEmbedded = mode === "embedded";
@@ -102,14 +104,19 @@ export function ToolsPage({
   );
 
   const launchContext = useMemo(() => {
-    if (!sourceDocId) return undefined;
-    const matchedDoc = index.docs.find(
-      (doc) => doc.id.toLowerCase() === sourceDocId.toLowerCase(),
-    );
-    return matchedDoc
+    if (!sourceDocId && !promptId) return undefined;
+    const matchedDoc = sourceDocId
+      ? index.docs.find(
+          (doc) => doc.id.toLowerCase() === sourceDocId.toLowerCase(),
+        )
+      : undefined;
+    const base = matchedDoc
       ? buildToolLaunchContext(matchedDoc, assetBaseUrl)
-      : { sourceDocId };
-  }, [assetBaseUrl, index.docs, sourceDocId]);
+      : sourceDocId
+        ? { sourceDocId }
+        : {};
+    return promptId ? { ...base, promptId } : base;
+  }, [assetBaseUrl, index.docs, promptId, sourceDocId]);
 
   if (selectedToolId) {
     const ToolComponent = activeTool?.component;

@@ -3,9 +3,9 @@ import {
   ArrowLeft,
   BookOpen,
   Bookmark,
+  ChevronDown,
   FilePlus2,
   RotateCcw,
-  Search,
   Trash2,
 } from "lucide-react";
 import {
@@ -29,14 +29,33 @@ import type { ContentDocItem, ContentPromptItem } from "@/types/content";
 import { IngestDrawer } from "./IngestDrawer";
 import { KnowledgeInjector } from "./KnowledgeInjector";
 import { LivePreview } from "./LivePreview";
+import { PromptCatalog } from "./PromptCatalog";
 import { SourceAttribution } from "./SourceAttribution";
 import { VariableForm } from "./VariableForm";
 import {
+  countVariantsByPrompt,
   deleteVariant,
   listVariants,
   saveVariant,
   type PromptVariant,
 } from "./variants";
+
+function resolveInitialPromptId(
+  prompts: readonly ContentPromptItem[],
+  contextPromptId: string | undefined,
+  mode: "full" | "embed",
+): string | null {
+  const candidate =
+    contextPromptId?.trim() ||
+    (mode === "full" && typeof window !== "undefined"
+      ? new URLSearchParams(window.location.search).get("prompt")?.trim()
+      : undefined);
+
+  if (!candidate) return null;
+  const lower = candidate.toLowerCase();
+  const matched = prompts.find((p) => p.id.toLowerCase() === lower);
+  return matched ? matched.id : null;
+}
 
 export default function PromptStudioView({
   mode,
@@ -48,11 +67,12 @@ export default function PromptStudioView({
   const prompts = useMemo(() => getPromptList(index), [index]);
   const styleDocs = useMemo(() => getStyleSourceDocs(index), [index]);
 
-  const [selectedPromptId, setSelectedPromptId] = useState<string>(
-    () => prompts[0]?.id ?? "",
+  const [selectedPromptId, setSelectedPromptId] = useState<string | null>(() =>
+    resolveInitialPromptId(prompts, context?.promptId, mode),
   );
-  const [libraryQuery, setLibraryQuery] = useState("");
-  const [libraryCategory, setLibraryCategory] = useState("ALL");
+  const [variantCounts, setVariantCounts] = useState<Record<string, number>>(
+    () => countVariantsByPrompt(),
+  );
 
   const [rawMarkdown, setRawMarkdown] = useState<string | null>(null);
   const [bodyLoading, setBodyLoading] = useState(false);
@@ -111,48 +131,42 @@ export default function PromptStudioView({
     };
   }, []);
 
-  const categories = useMemo(() => {
-    const set = new Set<string>();
-    for (const p of prompts) {
-      if (p.category) set.add(p.category);
+  // React to deep-link context.promptId changes (e.g. hash route updates)
+  useEffect(() => {
+    if (!context?.promptId) return;
+    const lower = context.promptId.trim().toLowerCase();
+    const matched = prompts.find((p) => p.id.toLowerCase() === lower);
+    if (matched) {
+      setSelectedPromptId(matched.id);
     }
-    return Array.from(set);
-  }, [prompts]);
-
-  const filteredPrompts = useMemo(() => {
-    const q = libraryQuery.trim().toLowerCase();
-    return prompts.filter((p) => {
-      if (libraryCategory !== "ALL" && p.category !== libraryCategory) {
-        return false;
-      }
-      if (!q) return true;
-      return [p.id, p.title, p.summary, p.category, ...p.tags]
-        .join(" ")
-        .toLowerCase()
-        .includes(q);
-    });
-  }, [libraryCategory, libraryQuery, prompts]);
+  }, [context?.promptId, prompts]);
 
   const activePrompt: ContentPromptItem | null = useMemo(() => {
-    return (
-      prompts.find((p) => p.id === selectedPromptId) ??
-      filteredPrompts[0] ??
-      prompts[0] ??
-      null
-    );
-  }, [filteredPrompts, prompts, selectedPromptId]);
+    if (!selectedPromptId) return null;
+    return prompts.find((p) => p.id === selectedPromptId) ?? null;
+  }, [prompts, selectedPromptId]);
 
-  useEffect(() => {
-    if (activePrompt && activePrompt.id !== selectedPromptId) {
-      setSelectedPromptId(activePrompt.id);
-    }
-  }, [activePrompt, selectedPromptId]);
+  const handleSelectPrompt = useCallback((promptId: string) => {
+    setSelectedPromptId(promptId);
+    setKbOpen(false);
+    setFeedback(null);
+    setConfirmDeleteId(null);
+  }, []);
+
+  const handleBackToCatalog = useCallback(() => {
+    setSelectedPromptId(null);
+    setKbOpen(false);
+    setFeedback(null);
+    setConfirmDeleteId(null);
+    setVariantCounts(countVariantsByPrompt());
+  }, []);
 
   // Reset form values and load saved variants when switching prompts
   useEffect(() => {
     if (!activePrompt) {
       setValues({});
       setVariants([]);
+      setVariantName("");
       return;
     }
     setValues(getDefaultValues(activePrompt.variables));
@@ -254,6 +268,7 @@ export default function PromptStudioView({
       values,
     );
     setVariants(next);
+    setVariantCounts(countVariantsByPrompt());
     if (!persisted) {
       showFeedback(t(locale, "ps.storageError"), "error", "variants");
       return;
@@ -310,6 +325,7 @@ export default function PromptStudioView({
         variant.id,
       );
       setVariants(next);
+      setVariantCounts(countVariantsByPrompt());
       if (!persisted) {
         showFeedback(t(locale, "ps.storageError"), "error", "variants");
         return;
@@ -453,6 +469,33 @@ export default function PromptStudioView({
     [activePrompt, handleFieldChange, locale, showFeedback, values],
   );
 
+  const activeInputModeLabel = activePrompt?.input_mode
+    ? tDynamic(
+        locale,
+        `ps.inputMode.${activePrompt.input_mode}`,
+        activePrompt.input_mode.toUpperCase(),
+      )
+    : null;
+  const activeLangLabel = activePrompt?.prompt_lang
+    ? tDynamic(
+        locale,
+        `ps.lang.${activePrompt.prompt_lang}`,
+        activePrompt.prompt_lang.toUpperCase(),
+      )
+    : null;
+  const activeSourceLabel = activePrompt
+    ? [
+        tDynamic(
+          locale,
+          `ps.sourceType.${activePrompt.source.type}`,
+          activePrompt.source.type.toUpperCase(),
+        ),
+        activePrompt.source.author || activePrompt.source.platform || null,
+      ]
+        .filter(Boolean)
+        .join(" · ")
+    : null;
+
   return (
     <div className="vk-ps" data-ps-mode={mode}>
       {/* Launch Context Banner (when opened from a knowledge note via bridge) */}
@@ -494,135 +537,92 @@ export default function PromptStudioView({
         </div>
       )}
 
-      {/* Workbench Header + Template Library Bar */}
-      <section className="flex flex-col gap-4">
-        <div className="vk-ps-head-row">
-          <div>
-            <p className="vk-eyebrow">{t(locale, "ps.eyebrow")}</p>
-            <h1
-              className={
-                mode === "embed"
-                  ? "vk-title-md mt-1.5"
-                  : "vk-title-xl mt-1.5 md:hidden"
-              }
-            >
-              {t(locale, "tools.prompt-studio.title")}
-            </h1>
-            <p className="vk-deck mt-2 max-w-2xl">{t(locale, "ps.deck")}</p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="vk-meta font-mono">
-              {t(locale, "ps.libraryCount", { count: prompts.length })}
-            </span>
-            <button
-              type="button"
-              onClick={() => setIngestOpen(true)}
-              className="vk-action-btn"
-            >
-              <FilePlus2 size={13} strokeWidth={1.6} aria-hidden="true" />
-              <span>{t(locale, "ps.ingest.button")}</span>
-            </button>
-          </div>
-        </div>
-
-        {/* Filter controls appear when multiple templates exist */}
-        {prompts.length > 1 && (
-          <div className="vk-ps-filter-row">
-            <div className="vk-ps-filter-search">
-              <Search
-                size={13}
-                strokeWidth={1.6}
-                className="pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2"
-                style={{ color: "var(--vk-text-muted)" }}
-                aria-hidden="true"
-              />
-              <input
-                type="search"
-                value={libraryQuery}
-                onChange={(e) => setLibraryQuery(e.target.value)}
-                placeholder={t(locale, "ps.filterPlaceholder")}
-                aria-label={t(locale, "ps.filterLabel")}
-                className="vk-input-rule"
-              />
-            </div>
-
-            <div className="flex flex-wrap items-center gap-1.5">
+      {/* VIEW 1: Prompt Catalog Directory (Default) */}
+      {!activePrompt ? (
+        <PromptCatalog
+          prompts={prompts}
+          variantCounts={variantCounts}
+          mode={mode}
+          locale={locale}
+          onSelectPrompt={handleSelectPrompt}
+          onOpenIngest={() => setIngestOpen(true)}
+        />
+      ) : (
+        /* VIEW 2: Prompt Parameter Workbench */
+        <>
+          {/* Top Navigation & Quick Switcher Bar */}
+          <nav
+            className="vk-ps-wb-bar"
+            aria-label={t(locale, "ps.workbench.switcherLabel")}
+          >
+            <div className="vk-ps-wb-bar-left">
               <button
                 type="button"
-                onClick={() => setLibraryCategory("ALL")}
-                data-active={libraryCategory === "ALL" ? "true" : "false"}
-                className="vk-tag-rule"
+                onClick={handleBackToCatalog}
+                className="vk-action-btn shrink-0"
               >
-                {t(locale, "ps.allCategories")}
+                <ArrowLeft size={13} strokeWidth={1.6} aria-hidden="true" />
+                <span>{t(locale, "ps.workbench.backToCatalog")}</span>
               </button>
-              {categories.map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setLibraryCategory(cat)}
-                  data-active={libraryCategory === cat ? "true" : "false"}
-                  className="vk-tag-rule"
-                >
-                  {tDynamic(locale, `ps.category.${cat}`, cat.toUpperCase())}
-                </button>
-              ))}
-            </div>
-          </div>
-        )}
 
-        {/* Template selector cards */}
-        {prompts.length === 0 ? (
-          <div
-            className="border p-6"
-            style={{
-              backgroundColor: "var(--vk-bg-surface)",
-              borderColor: "var(--vk-border-default)",
-            }}
-          >
-            <p className="vk-deck">{t(locale, "ps.empty")}</p>
-          </div>
-        ) : filteredPrompts.length === 0 ? (
-          <p className="vk-meta py-2">{t(locale, "ps.noMatch")}</p>
-        ) : (
-          prompts.length > 1 && (
-            <div
-              className="vk-ps-lib-list"
-              role="listbox"
-              aria-label={t(locale, "ps.library")}
-            >
-              {filteredPrompts.map((item) => {
-                const active = activePrompt?.id === item.id;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="option"
-                    aria-selected={active}
-                    data-active={active ? "true" : "false"}
-                    onClick={() => setSelectedPromptId(item.id)}
-                    className="vk-ps-lib-item"
+              {prompts.length > 1 && (
+                <div className="vk-ps-select-wrap vk-ps-wb-switcher">
+                  <select
+                    value={activePrompt.id}
+                    onChange={(e) => handleSelectPrompt(e.target.value)}
+                    aria-label={t(locale, "ps.workbench.switcherLabel")}
+                    className="vk-ps-input"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="vk-ps-key">{item.id}</span>
-                      <span className="vk-meta font-mono">
-                        {t(locale, "ps.slots", {
-                          count: item.variables.length,
-                        })}
-                      </span>
-                    </div>
-                    <span className="vk-ps-lib-title">{item.title}</span>
-                  </button>
-                );
-              })}
+                    {prompts.map((item) => (
+                      <option key={item.id} value={item.id}>
+                        {item.id} · {item.title}
+                      </option>
+                    ))}
+                  </select>
+                  <ChevronDown
+                    size={14}
+                    strokeWidth={1.6}
+                    className="vk-ps-select-icon"
+                    aria-hidden="true"
+                  />
+                </div>
+              )}
             </div>
-          )
-        )}
-      </section>
 
-      {/* Active Prompt Details + Workbench */}
-      {activePrompt && (
-        <>
+            <div className="vk-ps-wb-bar-right">
+              {activeInputModeLabel && (
+                <span
+                  className={
+                    activePrompt.input_mode === "text-to-image"
+                      ? "vk-ps-badge-strong"
+                      : "vk-ps-badge"
+                  }
+                >
+                  {activeInputModeLabel}
+                </span>
+              )}
+              {activeLangLabel && (
+                <span className="vk-ps-badge font-mono">{activeLangLabel}</span>
+              )}
+              {activePrompt.aspect_ratio && (
+                <span className="vk-ps-badge font-mono">
+                  {activePrompt.aspect_ratio}
+                </span>
+              )}
+              {activeSourceLabel && (
+                <span className="vk-ps-badge">{activeSourceLabel}</span>
+              )}
+              <button
+                type="button"
+                onClick={() => setIngestOpen(true)}
+                className="vk-action-btn shrink-0"
+              >
+                <FilePlus2 size={13} strokeWidth={1.6} aria-hidden="true" />
+                <span>{t(locale, "ps.workbench.ingestShort")}</span>
+              </button>
+            </div>
+          </nav>
+
           <SourceAttribution prompt={activePrompt} locale={locale} />
 
           <div className="vk-ps-grid">
@@ -818,7 +818,7 @@ export default function PromptStudioView({
               </div>
             </section>
 
-            {/* RIGHT PANE: Live Highlighted Preview & Delivery */}
+            {/* RIGHT PANE: Sticky Live Preview + Delivery Actions */}
             <section className="vk-ps-pane">
               <LivePreview
                 promptId={activePrompt.id}
@@ -835,6 +835,7 @@ export default function PromptStudioView({
         </>
       )}
 
+      {/* Ingest New Prompt Drawer */}
       <IngestDrawer
         open={ingestOpen}
         locale={locale}

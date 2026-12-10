@@ -1,14 +1,37 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { BookOpen, ChevronDown, Minus, Plus, RotateCcw, X } from "lucide-react";
 import type { Locale } from "@/config/modules";
-import { t } from "@/i18n";
+import { t, tDynamic } from "@/i18n";
 import {
   clampNumber,
   isValueModified,
   type TemplateValue,
   type TemplateValues,
 } from "@tools/shared/ai-compiler/template-engine";
-import type { PromptVariable } from "@tools/types";
+import type { PromptVariable, PromptVariableGroup } from "@tools/types";
+
+const GROUP_ORDER: readonly PromptVariableGroup[] = [
+  "core",
+  "composition",
+  "style",
+  "typography",
+  "constraints",
+];
+
+function sortRequiredFirst(
+  list: readonly PromptVariable[],
+): PromptVariable[] {
+  const required: PromptVariable[] = [];
+  const optional: PromptVariable[] = [];
+  for (const v of list) {
+    if (v.required) {
+      required.push(v);
+    } else {
+      optional.push(v);
+    }
+  }
+  return [...required, ...optional];
+}
 
 interface VariableFormProps {
   variables: readonly PromptVariable[];
@@ -224,190 +247,257 @@ export function VariableForm({
   onOpenKbForField,
   registerFieldRef,
 }: VariableFormProps) {
-  return (
-    <div className="flex flex-col">
-      {variables.map((variable) => {
-        const value = values[variable.key];
-        const modified = isValueModified(value, variable);
-        const inputId = `vk-ps-field-${variable.key}`;
-        const canInjectKb =
-          hasStyleDocs &&
-          (variable.type === "text" || variable.type === "tags");
+  const groupedSections = useMemo(() => {
+    const hasAnyGroup = variables.some((v) => Boolean(v.group));
+    if (!hasAnyGroup) {
+      return null;
+    }
 
-        const isRadioGroup =
-          variable.type === "select" && variable.options.length <= 4;
-        const labelId = `${inputId}-label`;
+    const buckets = new Map<string, PromptVariable[]>();
+    for (const v of variables) {
+      const groupKey = v.group ?? "other";
+      const list = buckets.get(groupKey);
+      if (list) {
+        list.push(v);
+      } else {
+        buckets.set(groupKey, [v]);
+      }
+    }
 
-        return (
-          <div
-            key={variable.key}
-            ref={(el) => registerFieldRef(variable.key, el)}
-            data-modified={modified ? "true" : "false"}
-            data-flash={flashedKey === variable.key ? "true" : "false"}
-            className="vk-ps-field"
-          >
-            <div className="vk-ps-field-head">
-              <div className="flex min-w-0 flex-wrap items-baseline gap-2">
-                {isRadioGroup ? (
-                  <span id={labelId} className="vk-ui-label">
-                    {variable.label}
-                  </span>
-                ) : (
-                  <label htmlFor={inputId} className="vk-ui-label">
-                    {variable.label}
-                  </label>
-                )}
-                <span className="vk-ps-key">{`{{${variable.key}}}`}</span>
-              </div>
+    const sections: Array<{ key: string; items: PromptVariable[] }> = [];
+    for (const key of GROUP_ORDER) {
+      const list = buckets.get(key);
+      if (list && list.length > 0) {
+        sections.push({ key, items: sortRequiredFirst(list) });
+        buckets.delete(key);
+      }
+    }
+    const remaining = buckets.get("other");
+    if (remaining && remaining.length > 0) {
+      sections.push({ key: "other", items: sortRequiredFirst(remaining) });
+    }
+    return sections;
+  }, [variables]);
 
-              <div className="flex items-center gap-3">
-                {canInjectKb && (
-                  <button
-                    type="button"
-                    onClick={() => onOpenKbForField(variable.key)}
-                    className="vk-action-link"
-                    aria-label={t(locale, "ps.kb.openFor", {
-                      label: variable.label,
-                    })}
-                  >
-                    <BookOpen size={12} strokeWidth={1.6} aria-hidden="true" />
-                    <span>{t(locale, "ps.kb.open")}</span>
-                  </button>
-                )}
+  const flatVariables = useMemo(
+    () => (groupedSections ? [] : sortRequiredFirst(variables)),
+    [groupedSections, variables],
+  );
 
-                {modified && (
-                  <button
-                    type="button"
-                    onClick={() => onResetField(variable.key)}
-                    className="vk-action-link"
-                    aria-label={t(locale, "ps.resetFieldLabel", {
-                      label: variable.label,
-                    })}
-                  >
-                    <RotateCcw size={12} strokeWidth={1.6} aria-hidden="true" />
-                    <span>{t(locale, "ps.resetField")}</span>
-                  </button>
-                )}
-              </div>
-            </div>
+  const renderField = (variable: PromptVariable) => {
+    const value = values[variable.key];
+    const modified = isValueModified(value, variable);
+    const inputId = `vk-ps-field-${variable.key}`;
+    const canInjectKb =
+      hasStyleDocs && (variable.type === "text" || variable.type === "tags");
 
-            {variable.type === "select" &&
-              (variable.options.length <= 4 ? (
-                <div
-                  role="radiogroup"
-                  aria-labelledby={labelId}
-                  className="vk-ps-seg"
-                  onKeyDown={(e) => {
-                    const currentVal = String(value ?? variable.default);
-                    const idx = variable.options.indexOf(currentVal);
-                    let nextIdx = -1;
-                    if (e.key === "ArrowRight" || e.key === "ArrowDown") {
-                      nextIdx = (idx + 1) % variable.options.length;
-                    } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
-                      nextIdx =
-                        (idx - 1 + variable.options.length) %
-                        variable.options.length;
-                    } else if (e.key === "Home") {
-                      nextIdx = 0;
-                    } else if (e.key === "End") {
-                      nextIdx = variable.options.length - 1;
-                    }
-                    if (nextIdx >= 0) {
-                      e.preventDefault();
-                      onChange(variable.key, variable.options[nextIdx]);
-                      const buttons =
-                        e.currentTarget.querySelectorAll<HTMLButtonElement>(
-                          'button[role="radio"]',
-                        );
-                      buttons[nextIdx]?.focus();
-                    }
-                  }}
-                >
-                  {variable.options.map((option) => {
-                    const checked =
-                      String(value ?? variable.default) === option;
-                    return (
-                      <button
-                        key={option}
-                        type="button"
-                        role="radio"
-                        tabIndex={checked ? 0 : -1}
-                        aria-checked={checked}
-                        onClick={() => onChange(variable.key, option)}
-                        className="vk-ps-seg-btn"
-                      >
-                        {option}
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                <div className="vk-ps-select-wrap">
-                  <select
-                    id={inputId}
-                    value={String(value ?? variable.default)}
-                    onChange={(e) => onChange(variable.key, e.target.value)}
-                    className="vk-ps-input"
-                  >
-                    {variable.options.map((option) => (
-                      <option key={option} value={option}>
-                        {option}
-                      </option>
-                    ))}
-                  </select>
-                  <ChevronDown
-                    size={14}
-                    strokeWidth={1.6}
-                    className="vk-ps-select-icon"
-                    aria-hidden="true"
-                  />
-                </div>
-              ))}
+    const isRadioGroup =
+      variable.type === "select" && variable.options.length <= 4;
+    const labelId = `${inputId}-label`;
 
-            {variable.type === "text" &&
-              (variable.default.length > 24 ||
-              variable.default.includes("\n") ? (
-                <textarea
-                  id={inputId}
-                  rows={2}
-                  value={String(value ?? "")}
-                  onChange={(e) => onChange(variable.key, e.target.value)}
-                  placeholder={variable.default}
-                  className="vk-ps-input"
-                />
-              ) : (
-                <input
-                  id={inputId}
-                  type="text"
-                  value={String(value ?? "")}
-                  onChange={(e) => onChange(variable.key, e.target.value)}
-                  placeholder={variable.default}
-                  className="vk-ps-input"
-                />
-              ))}
+    return (
+      <div
+        key={variable.key}
+        ref={(el) => registerFieldRef(variable.key, el)}
+        data-modified={modified ? "true" : "false"}
+        data-required={variable.required ? "true" : "false"}
+        data-flash={flashedKey === variable.key ? "true" : "false"}
+        className="vk-ps-field"
+      >
+        <div className="vk-ps-field-head">
+          <div className="flex min-w-0 flex-wrap items-baseline gap-2">
+            {isRadioGroup ? (
+              <span id={labelId} className="vk-ui-label">
+                {variable.label}
+              </span>
+            ) : (
+              <label htmlFor={inputId} className="vk-ui-label">
+                {variable.label}
+              </label>
+            )}
+            {variable.required && (
+              <span className="vk-ps-required-badge">
+                {t(locale, "ps.required")}
+              </span>
+            )}
+            <span className="vk-ps-key">{`{{${variable.key}}}`}</span>
+          </div>
 
-            {variable.type === "number" && (
-              <NumberField
-                variable={variable}
-                value={typeof value === "number" ? value : variable.default}
-                locale={locale}
-                inputId={inputId}
-                onChange={(next) => onChange(variable.key, next)}
-              />
+          <div className="flex items-center gap-3">
+            {canInjectKb && (
+              <button
+                type="button"
+                onClick={() => onOpenKbForField(variable.key)}
+                className="vk-action-link"
+                aria-label={t(locale, "ps.kb.openFor", {
+                  label: variable.label,
+                })}
+              >
+                <BookOpen size={12} strokeWidth={1.6} aria-hidden="true" />
+                <span>{t(locale, "ps.kb.open")}</span>
+              </button>
             )}
 
-            {variable.type === "tags" && (
-              <TagsField
-                variable={variable}
-                items={Array.isArray(value) ? value : variable.default}
-                locale={locale}
-                inputId={inputId}
-                onChange={(next) => onChange(variable.key, next)}
-              />
+            {modified && (
+              <button
+                type="button"
+                onClick={() => onResetField(variable.key)}
+                className="vk-action-link"
+                aria-label={t(locale, "ps.resetFieldLabel", {
+                  label: variable.label,
+                })}
+              >
+                <RotateCcw size={12} strokeWidth={1.6} aria-hidden="true" />
+                <span>{t(locale, "ps.resetField")}</span>
+              </button>
             )}
           </div>
-        );
-      })}
-    </div>
-  );
+        </div>
+
+        {variable.type === "select" &&
+          (variable.options.length <= 4 ? (
+            <div
+              role="radiogroup"
+              aria-labelledby={labelId}
+              className="vk-ps-seg"
+              onKeyDown={(e) => {
+                const currentVal = String(value ?? variable.default);
+                const idx = variable.options.indexOf(currentVal);
+                let nextIdx = -1;
+                if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+                  nextIdx = (idx + 1) % variable.options.length;
+                } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+                  nextIdx =
+                    (idx - 1 + variable.options.length) %
+                    variable.options.length;
+                } else if (e.key === "Home") {
+                  nextIdx = 0;
+                } else if (e.key === "End") {
+                  nextIdx = variable.options.length - 1;
+                }
+                if (nextIdx >= 0) {
+                  e.preventDefault();
+                  onChange(variable.key, variable.options[nextIdx]);
+                  const buttons =
+                    e.currentTarget.querySelectorAll<HTMLButtonElement>(
+                      'button[role="radio"]',
+                    );
+                  buttons[nextIdx]?.focus();
+                }
+              }}
+            >
+              {variable.options.map((option) => {
+                const checked = String(value ?? variable.default) === option;
+                return (
+                  <button
+                    key={option}
+                    type="button"
+                    role="radio"
+                    tabIndex={checked ? 0 : -1}
+                    aria-checked={checked}
+                    onClick={() => onChange(variable.key, option)}
+                    className="vk-ps-seg-btn"
+                  >
+                    {option}
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="vk-ps-select-wrap">
+              <select
+                id={inputId}
+                value={String(value ?? variable.default)}
+                onChange={(e) => onChange(variable.key, e.target.value)}
+                required={variable.required}
+                className="vk-ps-input"
+              >
+                {variable.options.map((option) => (
+                  <option key={option} value={option}>
+                    {option}
+                  </option>
+                ))}
+              </select>
+              <ChevronDown
+                size={14}
+                strokeWidth={1.6}
+                className="vk-ps-select-icon"
+                aria-hidden="true"
+              />
+            </div>
+          ))}
+
+        {variable.type === "text" &&
+          (variable.default.length > 24 || variable.default.includes("\n") ? (
+            <textarea
+              id={inputId}
+              rows={2}
+              value={String(value ?? "")}
+              onChange={(e) => onChange(variable.key, e.target.value)}
+              placeholder={variable.default}
+              required={variable.required}
+              aria-required={variable.required ? "true" : undefined}
+              className="vk-ps-input"
+            />
+          ) : (
+            <input
+              id={inputId}
+              type="text"
+              value={String(value ?? "")}
+              onChange={(e) => onChange(variable.key, e.target.value)}
+              placeholder={variable.default}
+              required={variable.required}
+              aria-required={variable.required ? "true" : undefined}
+              className="vk-ps-input"
+            />
+          ))}
+
+        {variable.type === "number" && (
+          <NumberField
+            variable={variable}
+            value={typeof value === "number" ? value : variable.default}
+            locale={locale}
+            inputId={inputId}
+            onChange={(next) => onChange(variable.key, next)}
+          />
+        )}
+
+        {variable.type === "tags" && (
+          <TagsField
+            variable={variable}
+            items={Array.isArray(value) ? value : variable.default}
+            locale={locale}
+            inputId={inputId}
+            onChange={(next) => onChange(variable.key, next)}
+          />
+        )}
+      </div>
+    );
+  };
+
+  if (groupedSections) {
+    return (
+      <div className="flex flex-col gap-4">
+        {groupedSections.map((section) => (
+          <div key={section.key} className="vk-ps-group">
+            <div className="vk-ps-group-head">
+              <span className="vk-eyebrow">
+                {tDynamic(
+                  locale,
+                  `ps.group.${section.key}`,
+                  section.key.toUpperCase(),
+                )}
+              </span>
+              <span className="vk-meta font-mono">{section.items.length}</span>
+            </div>
+            <div className="flex flex-col">
+              {section.items.map(renderField)}
+            </div>
+          </div>
+        ))}
+      </div>
+    );
+  }
+
+  return <div className="flex flex-col">{flatVariables.map(renderField)}</div>;
 }
