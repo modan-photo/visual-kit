@@ -43,6 +43,27 @@ export function getStyleSourceDocs(
 }
 
 const markdownCache = new Map<string, Promise<string>>();
+const resolvedMarkdownCache = new Map<string, string>();
+
+/**
+ * Synchronous lookup for already-fetched prompt/content Markdown.
+ * Enables zero-flicker switching between previously visited prompts.
+ */
+export function getCachedContentMarkdown(
+  relPath: string,
+  assetBaseUrl?: string,
+): string | null {
+  const url = resolveContentUrl(relPath, assetBaseUrl);
+  return resolvedMarkdownCache.get(url) ?? null;
+}
+
+/** Synchronous cache lookup for a prompt template's raw Markdown source. */
+export function getCachedPromptMarkdown(
+  prompt: Pick<ContentPromptItem, "path">,
+  assetBaseUrl?: string,
+): string | null {
+  return getCachedContentMarkdown(prompt.path, assetBaseUrl);
+}
 
 /**
  * Fetches a `content/`-relative Markdown file (raw text, including frontmatter).
@@ -60,6 +81,10 @@ export function loadContentMarkdown(
     .then((res) => {
       if (!res.ok) throw new Error(`HTTP ${res.status} (${url})`);
       return res.text();
+    })
+    .then((text) => {
+      resolvedMarkdownCache.set(url, text);
+      return text;
     })
     .catch((error: unknown) => {
       markdownCache.delete(url);

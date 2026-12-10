@@ -13,6 +13,7 @@ export interface DialogShellProps {
   open: boolean;
   ariaLabel: string;
   variant?: "modal" | "drawer" | "lightbox";
+  side?: "left" | "right";
   embedded?: boolean;
   onClose: () => void;
   children: ReactNode;
@@ -30,6 +31,7 @@ export function DialogShell({
   open,
   ariaLabel,
   variant = "modal",
+  side = "right",
   embedded = false,
   onClose,
   children,
@@ -125,7 +127,9 @@ export function DialogShell({
   const positionClass = embedded ? "absolute inset-0" : "fixed inset-0";
   const layoutClass =
     variant === "drawer"
-      ? "flex justify-end"
+      ? side === "left"
+        ? "flex justify-start"
+        : "flex justify-end"
       : "flex items-center justify-center p-4";
   const backdropColor =
     variant === "lightbox" ? "var(--vk-canvas-proof)" : "var(--vk-scrim)";

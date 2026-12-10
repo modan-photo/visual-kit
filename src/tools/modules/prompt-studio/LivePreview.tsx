@@ -225,13 +225,26 @@ export function LivePreview({
 
       {loading && (
         <div
-          className="border p-5"
+          className="flex min-h-[320px] flex-col gap-3 border p-5"
           style={{
             backgroundColor: "var(--vk-bg-surface)",
             borderColor: "var(--vk-border-default)",
           }}
+          aria-busy="true"
         >
           <span className="vk-eyebrow">{t(locale, "ps.loadingBody")}</span>
+          <div
+            className="h-3 w-4/5"
+            style={{ backgroundColor: "var(--vk-bg-featured)" }}
+          />
+          <div
+            className="h-3 w-full"
+            style={{ backgroundColor: "var(--vk-bg-featured)" }}
+          />
+          <div
+            className="h-3 w-2/3"
+            style={{ backgroundColor: "var(--vk-bg-featured)" }}
+          />
         </div>
       )}
 

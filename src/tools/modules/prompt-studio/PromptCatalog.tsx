@@ -172,7 +172,7 @@ export function PromptCatalog({
             ))}
           </div>
 
-          <span aria-hidden="true" className="vk-pipe-sep hidden sm:inline">
+          <span aria-hidden="true" className="vk-pipe-sep">
             |
           </span>
 
