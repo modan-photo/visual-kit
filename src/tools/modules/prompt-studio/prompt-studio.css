@@ -784,8 +784,8 @@
     display: block;
     position: sticky;
     top: calc(var(--vk-utility-bar-h) + var(--vk-space-4));
-    height: calc(100vh - var(--vk-utility-bar-h) - 48px);
-    max-height: 760px;
+    height: calc(100vh - var(--vk-utility-bar-h) - var(--vk-space-8));
+    max-height: calc(100vh - var(--vk-utility-bar-h) - var(--vk-space-8));
     border: 1px solid var(--vk-border-default);
     background-color: var(--vk-bg-base);
   }

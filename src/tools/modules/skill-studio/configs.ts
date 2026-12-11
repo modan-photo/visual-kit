@@ -76,6 +76,18 @@ export function listSkillConfigs(skillId: string): SkillSavedConfig[] {
   return readStore()[skillId] ?? [];
 }
 
+/** Returns a map of `skillId -> saved config count` for catalog cards. */
+export function countConfigsBySkill(): Record<string, number> {
+  const store = readStore();
+  const counts: Record<string, number> = {};
+  for (const [skillId, list] of Object.entries(store)) {
+    if (list.length > 0) {
+      counts[skillId] = list.length;
+    }
+  }
+  return counts;
+}
+
 export interface SkillConfigMutationResult {
   configs: SkillSavedConfig[];
   persisted: boolean;

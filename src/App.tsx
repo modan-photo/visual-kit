@@ -90,6 +90,11 @@ export function App({
   );
   const toastTimerRef = useRef<number | null>(null);
 
+  // Hide global Header (Utility Bar + Body Masthead + Primary Section Nav)
+  // whenever inside a concrete tool sub-item (e.g. prompt-studio, skill-studio),
+  // covering both its catalog directory and inner workbench views.
+  const hideGlobalHeader = route.tab === "tools" && Boolean(route.toolId);
+
   // Reset scroll to top when switching top-level section/module/tool without touching host window in embedded mode
   useEffect(() => {
     if (mode === "standalone") {
@@ -99,7 +104,7 @@ export function App({
     } else if (rootRef.current && rootRef.current.scrollTop > 0) {
       rootRef.current.scrollTop = 0;
     }
-  }, [mode, route.moduleKey, route.tab, route.toolId]);
+  }, [mode, route.moduleKey, route.tab, route.toolId, hideGlobalHeader]);
 
   useEffect(() => {
     if (propTheme === "light" || propTheme === "dark") {
@@ -373,23 +378,26 @@ export function App({
       className="vk-root flex flex-col"
       data-vk-theme={resolvedTheme}
       data-vk-mode={mode}
+      data-vk-header-hidden={hideGlobalHeader ? "true" : "false"}
     >
-      {/* 3-Tier Broadsheet Header (Collapses to Compact Utility Bar in Embedded Mode) */}
-      <TopNav
-        mode={mode}
-        locale={locale}
-        activeTab={route.tab}
-        activeModuleKey={activeNavModuleKey}
-        activeToolId={route.tab === "tools" ? route.toolId : undefined}
-        theme={resolvedTheme}
-        showThemeToggle={mode === "standalone" || !propTheme}
-        totalDocs={index?.totalDocs ?? 0}
-        totalRecipes={index?.totalRecipes ?? 0}
-        onToggleLocale={handleToggleLocale}
-        onToggleTheme={handleToggleTheme}
-        onOpenSearch={handleOpenSearch}
-        onNavigate={navigate}
-      />
+      {/* 3-Tier Broadsheet Header (Hidden inside module sub-item views; Collapses to Compact Utility Bar in Embedded Mode) */}
+      {!hideGlobalHeader && (
+        <TopNav
+          mode={mode}
+          locale={locale}
+          activeTab={route.tab}
+          activeModuleKey={activeNavModuleKey}
+          activeToolId={route.tab === "tools" ? route.toolId : undefined}
+          theme={resolvedTheme}
+          showThemeToggle={mode === "standalone" || !propTheme}
+          totalDocs={index?.totalDocs ?? 0}
+          totalRecipes={index?.totalRecipes ?? 0}
+          onToggleLocale={handleToggleLocale}
+          onToggleTheme={handleToggleTheme}
+          onOpenSearch={handleOpenSearch}
+          onNavigate={navigate}
+        />
+      )}
 
       {/* Main Content (min-h-[60vh] prevents footer jump during async transitions) */}
       <main className="min-h-[60vh] flex-1">
@@ -527,6 +535,7 @@ export function App({
                 selectedToolId={route.toolId}
                 sourceDocId={route.sourceDocId}
                 promptId={route.promptId}
+                skillId={route.skillId}
                 onNavigate={navigate}
               />
             )}

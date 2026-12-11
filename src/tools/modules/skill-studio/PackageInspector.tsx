@@ -32,6 +32,7 @@ interface FailedAssetItem {
 }
 
 interface PackageInspectorProps {
+  skillKey: string;
   skillName: string;
   files: readonly SkillPackageFile[];
   compiledSkillMd: string;
@@ -47,6 +48,7 @@ interface PackageInspectorProps {
 }
 
 export function PackageInspector({
+  skillKey,
   skillName,
   files,
   compiledSkillMd,
@@ -74,7 +76,7 @@ export function PackageInspector({
 
   useEffect(() => {
     setSelectedPath("SKILL.md");
-  }, [skillName]);
+  }, [skillKey]);
 
   useEffect(() => {
     return () => {
@@ -437,13 +439,7 @@ export function PackageInspector({
 
       {/* Active File Preview */}
       {loading ? (
-        <div
-          className="border p-5"
-          style={{
-            backgroundColor: "var(--vk-bg-surface)",
-            borderColor: "var(--vk-border-default)",
-          }}
-        >
+        <div className="vk-ss-loading-box" role="status" aria-live="polite">
           <span className="vk-eyebrow">{t(locale, "ss.loadingAssets")}</span>
         </div>
       ) : activeFile?.path === "SKILL.md" && compiledBodyResult ? (

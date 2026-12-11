@@ -16,6 +16,7 @@ interface ToolsPageProps {
   selectedToolId?: string;
   sourceDocId?: string;
   promptId?: string;
+  skillId?: string;
   onNavigate: (next: RouteState) => void;
 }
 
@@ -92,6 +93,7 @@ export function ToolsPage({
   selectedToolId,
   sourceDocId,
   promptId,
+  skillId,
   onNavigate,
 }: ToolsPageProps) {
   const isEmbedded = mode === "embedded";
@@ -104,7 +106,7 @@ export function ToolsPage({
   );
 
   const launchContext = useMemo(() => {
-    if (!sourceDocId && !promptId) return undefined;
+    if (!sourceDocId && !promptId && !skillId) return undefined;
     const matchedDoc = sourceDocId
       ? index.docs.find(
           (doc) => doc.id.toLowerCase() === sourceDocId.toLowerCase(),
@@ -115,15 +117,19 @@ export function ToolsPage({
       : sourceDocId
         ? { sourceDocId }
         : {};
-    return promptId ? { ...base, promptId } : base;
-  }, [assetBaseUrl, index.docs, promptId, sourceDocId]);
+    return {
+      ...base,
+      ...(promptId ? { promptId } : {}),
+      ...(skillId ? { skillId } : {}),
+    };
+  }, [assetBaseUrl, index.docs, promptId, skillId, sourceDocId]);
 
   if (selectedToolId) {
     const ToolComponent = activeTool?.component;
     return (
-      <div className="vk-container py-6 md:py-8">
+      <div className="vk-container pt-3 pb-6">
         <div
-          className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b pb-4"
+          className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b pb-2.5"
           style={{ borderColor: "var(--vk-border-default)" }}
         >
           <div className="flex flex-wrap items-center gap-3">

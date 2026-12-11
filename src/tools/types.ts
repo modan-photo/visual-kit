@@ -16,6 +16,8 @@ export interface ToolLaunchContext {
   referenceImages?: string[];
   /** Optional target prompt ID for direct deep-linking into Prompt Studio workbench. */
   promptId?: string;
+  /** Optional target skill ID (or name) for direct deep-linking into Skill Studio workbench. */
+  skillId?: string;
 }
 
 /** Unified props contract for both standalone workbench and embedded doc views. */

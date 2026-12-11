@@ -10,6 +10,65 @@
   border-top: 1px solid var(--vk-border-default);
 }
 
+/* ---- Catalog & Rail additions (skill-studio specific) --------------------- */
+
+.vk-root .vk-ss-card-slug {
+  font-family: var(--vk-font-mono);
+  font-size: 12px;
+  line-height: 1.3;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--vk-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.vk-root .vk-ss-wb-slug {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  background-color: var(--vk-bg-base);
+  border: 1px solid var(--vk-border-default);
+  border-radius: var(--vk-radius-none);
+  font-family: var(--vk-font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--vk-text-primary);
+  white-space: nowrap;
+}
+
+.vk-root .vk-ss-custom-card {
+  background-color: var(--vk-bg-surface);
+  border-style: dashed;
+}
+
+.vk-root .vk-ss-custom-card:hover {
+  background-color: var(--vk-bg-featured);
+  border-style: solid;
+  border-color: var(--vk-border-strong);
+}
+
+.vk-root .vk-ss-rail-custom-wrap {
+  flex-shrink: 0;
+  border-top: 1px solid var(--vk-border-default);
+  background-color: var(--vk-bg-surface);
+}
+
+.vk-root .vk-ss-rail-custom-item {
+  border-bottom: none;
+}
+
+.vk-root .vk-ss-loading-box {
+  display: flex;
+  align-items: center;
+  min-height: 220px;
+  padding: var(--vk-space-5);
+  background-color: var(--vk-bg-surface);
+  border: 1px solid var(--vk-border-default);
+}
+
 .vk-root .vk-ss-check-row {
   display: flex;
   align-items: flex-start;
@@ -175,7 +234,14 @@
 
 @media (max-width: 767px) {
   .vk-root .vk-ss-tree-item,
-  .vk-root .vk-ss-check-row {
+  .vk-root .vk-ss-check-row,
+  .vk-root .vk-ps-rail-item {
+    min-height: 44px;
+  }
+
+  .vk-root .vk-ps-rail-icon-btn,
+  .vk-root .vk-ps-step-btn {
+    min-width: 44px;
     min-height: 44px;
   }
 

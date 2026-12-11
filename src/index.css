@@ -64,6 +64,11 @@
   min-height: 100vh;
 }
 
+/* Collapse sticky top-bar offset when global Header is hidden inside sub-item workbenches */
+.vk-root[data-vk-header-hidden="true"] {
+  --vk-utility-bar-h: 0px;
+}
+
 .vk-root *,
 .vk-root *::before,
 .vk-root *::after {

@@ -798,37 +798,17 @@ export default function PromptStudioView({
                   </span>
                 </button>
 
-                {/* Prev / Next quick step arrows */}
-                {prompts.length > 1 && (
-                  <div className="vk-ps-step-group">
-                    <button
-                      type="button"
-                      onClick={() => handleStepPrompt(-1)}
-                      className="vk-ps-step-btn"
-                      aria-label={t(locale, "ps.rail.prev")}
-                      title={t(locale, "ps.rail.prev")}
-                    >
-                      <ChevronLeft
-                        size={14}
-                        strokeWidth={1.6}
-                        aria-hidden="true"
-                      />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleStepPrompt(1)}
-                      className="vk-ps-step-btn"
-                      aria-label={t(locale, "ps.rail.next")}
-                      title={t(locale, "ps.rail.next")}
-                    >
-                      <ChevronRight
-                        size={14}
-                        strokeWidth={1.6}
-                        aria-hidden="true"
-                      />
-                    </button>
-                  </div>
-                )}
+                {/* Primary Back to Catalog Exit */}
+                <button
+                  type="button"
+                  onClick={handleBackToCatalog}
+                  className="vk-action-btn shrink-0"
+                >
+                  <ArrowLeft size={13} strokeWidth={1.6} aria-hidden="true" />
+                  <span>{t(locale, "ps.workbench.backToCatalog")}</span>
+                </button>
+
+                <span aria-hidden="true" className="vk-nav-divider" />
 
                 {/* Active Prompt Identity & Compact Meta Badges */}
                 <div className="flex min-w-0 flex-wrap items-center gap-1.5">
@@ -861,14 +841,38 @@ export default function PromptStudioView({
               </div>
 
               <div className="vk-ps-wb-bar-right">
-                <button
-                  type="button"
-                  onClick={handleBackToCatalog}
-                  className="vk-action-btn shrink-0"
-                >
-                  <ArrowLeft size={13} strokeWidth={1.6} aria-hidden="true" />
-                  <span>{t(locale, "ps.workbench.backToCatalog")}</span>
-                </button>
+                {/* Prev / Next quick step arrows */}
+                {prompts.length > 1 && (
+                  <div className="vk-ps-step-group">
+                    <button
+                      type="button"
+                      onClick={() => handleStepPrompt(-1)}
+                      className="vk-ps-step-btn"
+                      aria-label={t(locale, "ps.rail.prev")}
+                      title={t(locale, "ps.rail.prev")}
+                    >
+                      <ChevronLeft
+                        size={14}
+                        strokeWidth={1.6}
+                        aria-hidden="true"
+                      />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleStepPrompt(1)}
+                      className="vk-ps-step-btn"
+                      aria-label={t(locale, "ps.rail.next")}
+                      title={t(locale, "ps.rail.next")}
+                    >
+                      <ChevronRight
+                        size={14}
+                        strokeWidth={1.6}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </div>
+                )}
+
                 <button
                   type="button"
                   onClick={() => setIngestOpen(true)}
