@@ -21,33 +21,90 @@
   border-bottom: 1px solid var(--vk-border-default);
 }
 
-.vk-root .vk-sd-deck {
-  max-width: 58ch;
-  font-size: 14px;
+.vk-root .vk-sd-header-main {
+  min-width: 0;
 }
 
-/* ---- Top I/O Toolbar ---------------------------------------------------- */
+.vk-root .vk-sd-header-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 8px;
+}
 
-.vk-root .vk-sd-toolbar {
+.vk-root .vk-sd-look-pill {
+  padding: 2px 6px;
+  background-color: var(--vk-bg-featured);
+  border: 1px solid var(--vk-border-default);
+  font-size: 11px;
+  color: var(--vk-text-secondary);
+}
+
+.vk-root .vk-sd-header-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: var(--vk-space-2);
-  padding: var(--vk-space-3);
+  gap: 8px;
+}
+
+.vk-root .vk-sd-inline-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 4px 8px;
   background-color: var(--vk-bg-surface);
   border: 1px solid var(--vk-border-default);
+  font-family: var(--vk-font-sans);
+  font-size: 12px;
+  color: var(--vk-text-primary);
 }
 
-.vk-root .vk-sd-toolbar-group {
+.vk-root .vk-sd-inline-status[data-tone="danger"] {
+  border-left: 2px solid var(--vk-status-danger);
+  color: var(--vk-status-danger);
+}
+
+.vk-root .vk-sd-inline-status[data-tone="info"] {
+  border-left: 2px solid var(--vk-status-success);
+}
+
+/* ---- Right Panel Top: Preset I/O Bar ------------------------------------ */
+
+.vk-root .vk-sd-preset-io {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: var(--vk-space-3);
+  background-color: var(--vk-bg-featured);
+  border-bottom: 1px solid var(--vk-border-strong);
+}
+
+.vk-root .vk-sd-preset-io-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vk-root .vk-sd-io-row {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  gap: 6px;
+}
+
+.vk-root .vk-sd-io-primary {
+  flex: 1 1 auto;
+}
+
+.vk-root .vk-sd-export-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
 
 .vk-root .vk-sd-select {
-  height: 30px;
+  height: 32px;
   max-width: 220px;
   padding: 0 8px;
   background-color: var(--vk-bg-base);
@@ -57,6 +114,11 @@
   font-size: var(--vk-text-caption);
   color: var(--vk-text-primary);
   cursor: pointer;
+}
+
+.vk-root .vk-sd-select-full {
+  width: 100%;
+  max-width: 100%;
 }
 
 .vk-root .vk-sd-select:focus {
@@ -194,13 +256,64 @@
 @container vk-sd (min-width: 820px) {
   .vk-root .vk-sd-header {
     flex-direction: row;
-    align-items: flex-end;
+    align-items: center;
     justify-content: space-between;
   }
 
   .vk-root .vk-sd-workspace {
-    grid-template-columns: minmax(0, 1.45fr) 340px;
+    grid-template-columns: minmax(0, 1.45fr) 356px;
   }
+
+  .vk-root .vk-sd-preset-io {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+  }
+}
+
+/* Narrow / Mobile Touch Targets (>= 44px) & Zero Overflow */
+@container vk-sd (max-width: 639px) {
+  .vk-root .vk-sd-touch-btn {
+    min-height: 44px;
+    padding-inline: 12px;
+  }
+
+  .vk-root .vk-sd-select-full {
+    min-height: 44px;
+  }
+}
+
+/* ---- Sample Photo & Inspection Bar (Directly Under Proofing Canvas) ----- */
+
+.vk-root .vk-sd-photo-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px;
+  background-color: var(--vk-bg-surface);
+  border: 1px solid var(--vk-border-default);
+  border-top: none;
+}
+
+.vk-root .vk-sd-photo-bar-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vk-root .vk-sd-photo-actions,
+.vk-root .vk-sd-photo-bar-inspect {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.vk-root .vk-sd-photo-bar-inspect {
+  padding-top: 8px;
+  border-top: 1px solid var(--vk-border-default);
 }
 
 /* ---- Proofing Canvas Column (--vk-canvas-proof mandatory) --------------- */
@@ -208,7 +321,7 @@
 .vk-root .vk-sd-stage-col {
   display: flex;
   flex-direction: column;
-  gap: var(--vk-space-2);
+  gap: 0;
   min-width: 0;
 }
 
@@ -218,6 +331,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  margin-bottom: var(--vk-space-2);
   padding: 8px 12px;
   background-color: var(--vk-bg-featured);
   border: 1px solid var(--vk-border-default);

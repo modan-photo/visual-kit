@@ -5,6 +5,8 @@ import {
   Columns2,
   Contrast,
   Eye,
+  ImagePlus,
+  RotateCcw,
 } from "lucide-react";
 import type { Locale } from "@/config/modules";
 import { t } from "@/i18n";
@@ -32,6 +34,8 @@ interface ProofingCanvasProps {
   context?: ToolLaunchContext;
   onNavigateDoc?: (docId: string) => void;
   onDropFiles: (files: FileList) => void;
+  onUploadPhotoClick: () => void;
+  onResetSamplePhoto: () => void;
 }
 
 export function ProofingCanvas({
@@ -44,6 +48,8 @@ export function ProofingCanvas({
   context,
   onNavigateDoc,
   onDropFiles,
+  onUploadPhotoClick,
+  onResetSamplePhoto,
 }: ProofingCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -222,63 +228,6 @@ export function ProofingCanvas({
         </div>
       )}
 
-      {/* Stage Inspection Controls Bar */}
-      <div className="vk-sd-stage-bar">
-        <div className="vk-sd-stage-controls">
-          <button
-            type="button"
-            className="vk-tag-rule"
-            data-active={splitEnabled ? "true" : "false"}
-            onClick={() => setSplitEnabled((v) => !v)}
-          >
-            <Columns2 size={13} strokeWidth={1.6} aria-hidden="true" />
-            <span>{t(locale, "sd.canvas.split")}</span>
-          </button>
-
-          <button
-            type="button"
-            className="vk-tag-rule"
-            data-active={compareOriginal ? "true" : "false"}
-            onPointerDown={() => setCompareOriginal(true)}
-            onPointerUp={() => setCompareOriginal(false)}
-            onPointerLeave={() => setCompareOriginal(false)}
-            onPointerCancel={() => setCompareOriginal(false)}
-            onKeyDown={(e) => {
-              if (e.key === " " || e.key === "Enter") {
-                e.preventDefault();
-                setCompareOriginal(true);
-              }
-            }}
-            onKeyUp={(e) => {
-              if (e.key === " " || e.key === "Enter") {
-                setCompareOriginal(false);
-              }
-            }}
-          >
-            <Eye size={13} strokeWidth={1.6} aria-hidden="true" />
-            <span>{t(locale, "sd.canvas.holdOriginal")}</span>
-          </button>
-
-          <button
-            type="button"
-            className="vk-tag-rule"
-            data-active={monochromeLuminance ? "true" : "false"}
-            onClick={() => setMonochromeLuminance((v) => !v)}
-          >
-            <Contrast size={13} strokeWidth={1.6} aria-hidden="true" />
-            <span>{t(locale, "sd.canvas.monochrome")}</span>
-          </button>
-        </div>
-
-        <div className="vk-sd-stage-meta font-mono">
-          <span>
-            {imageMeta.name} · {imageMeta.width}×{imageMeta.height}
-          </span>
-          <span aria-hidden="true">·</span>
-          <span>{backend === "webgl2" ? "WEBGL2" : "CANVAS 2D"}</span>
-        </div>
-      </div>
-
       {/* Mandatory 0% Saturation 18% Neutral Gray Proofing Canvas (--vk-canvas-proof) */}
       <div
         ref={stageRef}
@@ -366,6 +315,90 @@ export function ProofingCanvas({
             <span className="vk-ui-label">{t(locale, "sd.drop.hint")}</span>
           </div>
         )}
+      </div>
+
+      {/* Sample Photo & Canvas Inspection Control Bar (Anchored Directly Below Proofing Canvas) */}
+      <div
+        className="vk-sd-photo-bar"
+        role="toolbar"
+        aria-label={t(locale, "sd.photoBar.ariaLabel")}
+      >
+        <div className="vk-sd-photo-bar-row">
+          <div className="vk-sd-photo-actions">
+            <button
+              type="button"
+              className="vk-action-btn vk-sd-touch-btn"
+              onClick={onUploadPhotoClick}
+            >
+              <ImagePlus size={13} strokeWidth={1.6} aria-hidden="true" />
+              <span>{t(locale, "sd.io.uploadPhoto")}</span>
+            </button>
+
+            <button
+              type="button"
+              className="vk-tag-rule vk-sd-touch-btn"
+              onClick={onResetSamplePhoto}
+              title={t(locale, "sd.io.defaultSample")}
+            >
+              <RotateCcw size={12} strokeWidth={1.6} aria-hidden="true" />
+              <span>{t(locale, "sd.io.defaultSample")}</span>
+            </button>
+          </div>
+
+          <div className="vk-sd-stage-meta font-mono">
+            <span>
+              {imageMeta.name} · {imageMeta.width}×{imageMeta.height}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span>{backend === "webgl2" ? "WEBGL2" : "CANVAS 2D"}</span>
+          </div>
+        </div>
+
+        <div className="vk-sd-photo-bar-inspect">
+          <button
+            type="button"
+            className="vk-tag-rule vk-sd-touch-btn"
+            data-active={splitEnabled ? "true" : "false"}
+            onClick={() => setSplitEnabled((v) => !v)}
+          >
+            <Columns2 size={13} strokeWidth={1.6} aria-hidden="true" />
+            <span>{t(locale, "sd.canvas.split")}</span>
+          </button>
+
+          <button
+            type="button"
+            className="vk-tag-rule vk-sd-touch-btn"
+            data-active={compareOriginal ? "true" : "false"}
+            onPointerDown={() => setCompareOriginal(true)}
+            onPointerUp={() => setCompareOriginal(false)}
+            onPointerLeave={() => setCompareOriginal(false)}
+            onPointerCancel={() => setCompareOriginal(false)}
+            onKeyDown={(e) => {
+              if (e.key === " " || e.key === "Enter") {
+                e.preventDefault();
+                setCompareOriginal(true);
+              }
+            }}
+            onKeyUp={(e) => {
+              if (e.key === " " || e.key === "Enter") {
+                setCompareOriginal(false);
+              }
+            }}
+          >
+            <Eye size={13} strokeWidth={1.6} aria-hidden="true" />
+            <span>{t(locale, "sd.canvas.holdOriginal")}</span>
+          </button>
+
+          <button
+            type="button"
+            className="vk-tag-rule vk-sd-touch-btn"
+            data-active={monochromeLuminance ? "true" : "false"}
+            onClick={() => setMonochromeLuminance((v) => !v)}
+          >
+            <Contrast size={13} strokeWidth={1.6} aria-hidden="true" />
+            <span>{t(locale, "sd.canvas.monochrome")}</span>
+          </button>
+        </div>
       </div>
     </section>
   );

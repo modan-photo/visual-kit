@@ -470,6 +470,9 @@ const en = {
   "sd.deck":
     "Import or convert Lightroom (.xmp), Capture One (.costyle) and Modan Visual JSON recipes with real-time WebGL2 grading on an 18% neutral gray proofing stage.",
   "sd.toolbar.ariaLabel": "Preset import, photo and export actions",
+  "sd.presetIo.title": "PRESET I/O",
+  "sd.presetIo.ariaLabel": "Preset import and export controls",
+  "sd.photoBar.ariaLabel": "Sample photo upload and proofing inspection controls",
   "sd.io.importPreset": "IMPORT .XMP / .COSTYLE",
   "sd.io.loadRecipe": "Load archive recipe…",
   "sd.io.pasteJson": "PASTE JSON",
@@ -1011,6 +1014,9 @@ const zh: Record<MessageKey, string> = {
   "sd.deck":
     "导入并双向转换 Lightroom (.xmp)、Capture One (.costyle) 与 Modan Visual 标准 JSON 配方，在 18% 中性灰防偏色画布上实时检视调色效果。",
   "sd.toolbar.ariaLabel": "预设导入、样片与导出操作栏",
+  "sd.presetIo.title": "预设导入与导出",
+  "sd.presetIo.ariaLabel": "预设文件导入与导出调用区",
+  "sd.photoBar.ariaLabel": "样片上传与画布检视控制栏",
   "sd.io.importPreset": "导入 .XMP / .COSTYLE",
   "sd.io.loadRecipe": "载入知识库配方…",
   "sd.io.pasteJson": "粘贴 JSON",

@@ -1,18 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import {
-  AlertTriangle,
-  Check,
-  ChevronDown,
-  ChevronRight,
-  Code2,
-  Copy,
-  Download,
-  ImagePlus,
-  RotateCcw,
-  Upload,
-} from "lucide-react";
+import { AlertTriangle, Check, RotateCcw } from "lucide-react";
 import { useToolEnvironment } from "@/core/tool-environment";
-import { t, tDynamic } from "@/i18n";
+import { t } from "@/i18n";
 import { copyPlainText } from "@/lib/clipboard";
 import { resolveContentUrl } from "@/lib/paths";
 import {
@@ -83,8 +72,6 @@ export default function StyleDesignerView({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedJson, setCopiedJson] = useState(false);
 
-  const [pasteOpen, setPasteOpen] = useState(false);
-  const [pasteText, setPasteText] = useState("");
   const [selectedRecipeId, setSelectedRecipeId] = useState("");
   const [drafts, setDrafts] = useState<StyleDraft[]>(() => listStyleDrafts());
 
@@ -257,13 +244,6 @@ export default function StyleDesignerView({
     }
   }, [locale, notify, preset]);
 
-  const handleApplyPastedJson = useCallback(() => {
-    if (!pasteText.trim()) return;
-    handleImportPresetText("pasted-preset.json", pasteText);
-    setPasteOpen(false);
-    setPasteText("");
-  }, [handleImportPresetText, pasteText]);
-
   const handleResetSamplePhoto = useCallback(() => {
     uploadSeqRef.current += 1;
     setImageError(null);
@@ -313,11 +293,6 @@ export default function StyleDesignerView({
     setDrafts(deleteStyleDraft(id));
   }, []);
 
-  const hasDiagnostics = Boolean(
-    parseInfo &&
-    (parseInfo.warnings.length > 0 || parseInfo.unmappedFields.length > 0),
-  );
-
   return (
     <div className="vk-sd" data-sd-mode={mode}>
       {/* Hidden File Inputs */}
@@ -350,239 +325,44 @@ export default function StyleDesignerView({
         }}
       />
 
-      {/* Workbench Masthead Row */}
+      {/* Streamlined Workbench Top Bar (Title, Active Look & Lightweight Status Only) */}
       <header className="vk-sd-header">
-        <div>
-          <p className="vk-eyebrow">{t(locale, "sd.eyebrow")}</p>
-          <h1 className="vk-title-md mt-1">{t(locale, "sd.title")}</h1>
-        </div>
-        <p className="vk-deck vk-sd-deck">{t(locale, "sd.deck")}</p>
-      </header>
-
-      {/* Top I/O Toolbar */}
-      <div
-        className="vk-sd-toolbar"
-        role="toolbar"
-        aria-label={t(locale, "sd.toolbar.ariaLabel")}
-      >
-        {/* Import & Source Group */}
-        <div className="vk-sd-toolbar-group">
-          <button
-            type="button"
-            className="vk-action-btn"
-            onClick={() => presetInputRef.current?.click()}
-          >
-            <Upload size={13} strokeWidth={1.6} aria-hidden="true" />
-            <span>{t(locale, "sd.io.importPreset")}</span>
-          </button>
-
-          {recipes.length > 0 && (
-            <select
-              aria-label={t(locale, "sd.io.loadRecipe")}
-              className="vk-sd-select"
-              value={selectedRecipeId}
-              onChange={(e) => {
-                if (e.target.value) void loadKbRecipe(e.target.value);
-              }}
-            >
-              <option value="">{t(locale, "sd.io.loadRecipe")}</option>
-              {recipes.map((r) => (
-                <option key={r.preset_id} value={r.preset_id}>
-                  {r.preset_id} · {r.name}
-                </option>
-              ))}
-            </select>
-          )}
-
-          <button
-            type="button"
-            className="vk-tag-rule"
-            data-active={pasteOpen ? "true" : "false"}
-            onClick={() => setPasteOpen((v) => !v)}
-          >
-            <Code2 size={13} strokeWidth={1.6} aria-hidden="true" />
-            <span>{t(locale, "sd.io.pasteJson")}</span>
-          </button>
-
-          <button
-            type="button"
-            className="vk-tag-rule"
-            onClick={() => photoInputRef.current?.click()}
-          >
-            <ImagePlus size={13} strokeWidth={1.6} aria-hidden="true" />
-            <span>{t(locale, "sd.io.uploadPhoto")}</span>
-          </button>
-
-          <button
-            type="button"
-            className="vk-tag-rule"
-            onClick={handleResetSamplePhoto}
-            title={t(locale, "sd.io.defaultSample")}
-          >
-            <RotateCcw size={12} strokeWidth={1.6} aria-hidden="true" />
-            <span>{t(locale, "sd.io.defaultSample")}</span>
-          </button>
-        </div>
-
-        {/* Export & Convert Group */}
-        <div className="vk-sd-toolbar-group">
-          <button
-            type="button"
-            className="vk-tag-rule"
-            onClick={() => handleExport("xmp")}
-          >
-            <Download size={12} strokeWidth={1.6} aria-hidden="true" />
-            <span>.XMP</span>
-          </button>
-
-          <button
-            type="button"
-            className="vk-tag-rule"
-            onClick={() => handleExport("costyle")}
-          >
-            <Download size={12} strokeWidth={1.6} aria-hidden="true" />
-            <span>.COSTYLE</span>
-          </button>
-
-          <button
-            type="button"
-            className="vk-tag-rule"
-            onClick={() => handleExport("json")}
-          >
-            <Download size={12} strokeWidth={1.6} aria-hidden="true" />
-            <span>.JSON</span>
-          </button>
-
-          <button
-            type="button"
-            className="vk-tag-rule"
-            onClick={() => void handleCopyJson()}
-          >
-            {copiedJson ? (
-              <Check size={12} strokeWidth={1.7} aria-hidden="true" />
-            ) : (
-              <Copy size={12} strokeWidth={1.6} aria-hidden="true" />
-            )}
-            <span>
-              {copiedJson
-                ? t(locale, "sd.io.copied")
-                : t(locale, "sd.io.copyJson")}
-            </span>
-          </button>
-        </div>
-      </div>
-
-      {/* Inline Paste JSON / XML Drawer */}
-      {pasteOpen && (
-        <div className="vk-sd-paste-box">
-          <div className="vk-sd-paste-head">
-            <span className="vk-ui-label">{t(locale, "sd.paste.title")}</span>
-            <button
-              type="button"
-              className="vk-action-link"
-              onClick={() => setPasteOpen(false)}
-            >
-              {t(locale, "sd.paste.close")}
-            </button>
+        <div className="vk-sd-header-main">
+          <div className="vk-sd-header-title-row">
+            <h1 className="vk-title-md">{t(locale, "sd.title")}</h1>
+            <span className="vk-sd-look-pill font-mono">{preset.meta.name}</span>
           </div>
-          <textarea
-            className="vk-sd-textarea font-mono"
-            rows={6}
-            placeholder={t(locale, "sd.paste.placeholder")}
-            value={pasteText}
-            onChange={(e) => setPasteText(e.target.value)}
-          />
-          <div className="vk-sd-paste-actions">
-            <button
-              type="button"
-              className="vk-action-btn"
-              onClick={handleApplyPastedJson}
-            >
-              {t(locale, "sd.paste.apply")}
-            </button>
-          </div>
+          <p className="vk-eyebrow mt-0.5">{t(locale, "sd.eyebrow")}</p>
         </div>
-      )}
 
-      {/* Status / Error / Diagnostics Strip */}
-      {(statusMsg || errorMsg || hasDiagnostics) && (
-        <div className="vk-sd-status-stack">
+        <div className="vk-sd-header-actions">
           {errorMsg && (
-            <div className="vk-sd-notice" data-tone="danger" role="alert">
-              <AlertTriangle size={14} strokeWidth={1.6} aria-hidden="true" />
+            <div className="vk-sd-inline-status" data-tone="danger" role="alert">
+              <AlertTriangle size={13} strokeWidth={1.6} aria-hidden="true" />
               <span>{errorMsg}</span>
             </div>
           )}
 
           {statusMsg && !errorMsg && (
-            <div className="vk-sd-notice" data-tone="info" role="status">
-              <Check size={14} strokeWidth={1.6} aria-hidden="true" />
+            <div className="vk-sd-inline-status" data-tone="info" role="status">
+              <Check size={13} strokeWidth={1.6} aria-hidden="true" />
               <span>{statusMsg}</span>
             </div>
           )}
 
-          {hasDiagnostics && parseInfo && (
-            <div className="vk-sd-diag">
-              <button
-                type="button"
-                className="vk-sd-diag-toggle"
-                aria-expanded={diagnosticsOpen}
-                onClick={() => setDiagnosticsOpen((v) => !v)}
-              >
-                <span className="vk-sd-diag-title">
-                  <AlertTriangle
-                    size={13}
-                    strokeWidth={1.6}
-                    aria-hidden="true"
-                  />
-                  <span>
-                    {t(locale, "sd.diag.heading", {
-                      warnings: parseInfo.warnings.length,
-                      unmapped: parseInfo.unmappedFields.length,
-                    })}
-                  </span>
-                </span>
-                {diagnosticsOpen ? (
-                  <ChevronDown size={13} strokeWidth={1.6} aria-hidden="true" />
-                ) : (
-                  <ChevronRight
-                    size={13}
-                    strokeWidth={1.6}
-                    aria-hidden="true"
-                  />
-                )}
-              </button>
-
-              {diagnosticsOpen && (
-                <div className="vk-sd-diag-body">
-                  {parseInfo.warnings.length > 0 && (
-                    <ul className="vk-sd-diag-list">
-                      {parseInfo.warnings.map((code) => (
-                        <li key={code}>
-                          <code className="vk-inline-code">{code}</code>:{" "}
-                          {tDynamic(locale, `sd.warn.${code}`, code)}
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                  {parseInfo.unmappedFields.length > 0 && (
-                    <div className="vk-sd-unmapped">
-                      <span className="vk-meta">
-                        {t(locale, "sd.diag.unmappedLabel")}:
-                      </span>
-                      <code className="vk-inline-code">
-                        {parseInfo.unmappedFields.join(", ")}
-                      </code>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          )}
+          <button
+            type="button"
+            className="vk-sd-mini-btn vk-sd-touch-btn"
+            onClick={handleResetAllParams}
+            title={t(locale, "sd.actions.resetAll")}
+          >
+            <RotateCcw size={12} strokeWidth={1.6} aria-hidden="true" />
+            <span>{t(locale, "sd.actions.resetAll")}</span>
+          </button>
         </div>
-      )}
+      </header>
 
-      {/* Main Workspace: Neutral Gray Proofing Stage + Right Parameter Designer */}
+      {/* Main Workspace: Left/Main Proofing Stage (+ Photo Bar below) | Right Preset I/O + Parameters */}
       <div className="vk-sd-workspace">
         <ProofingCanvas
           locale={locale}
@@ -594,14 +374,28 @@ export default function StyleDesignerView({
           context={context}
           onNavigateDoc={onNavigateDoc}
           onDropFiles={handleDropFiles}
+          onUploadPhotoClick={() => photoInputRef.current?.click()}
+          onResetSamplePhoto={handleResetSamplePhoto}
         />
 
         <ParameterPanel
           locale={locale}
           preset={preset}
           drafts={drafts}
+          recipes={recipes}
+          selectedRecipeId={selectedRecipeId}
+          parseInfo={parseInfo}
+          diagnosticsOpen={diagnosticsOpen}
+          copiedJson={copiedJson}
+          onToggleDiagnostics={() => setDiagnosticsOpen((v) => !v)}
+          onImportPresetClick={() => presetInputRef.current?.click()}
+          onLoadKbRecipe={(id) => void loadKbRecipe(id)}
+          onImportPastedText={(text) =>
+            handleImportPresetText("pasted-preset.json", text)
+          }
+          onExportPreset={handleExport}
+          onCopyJson={() => void handleCopyJson()}
           onChangePreset={setPreset}
-          onResetAll={handleResetAllParams}
           onSaveDraft={handleSaveDraft}
           onLoadDraft={handleLoadDraft}
           onDeleteDraft={handleDeleteDraft}
