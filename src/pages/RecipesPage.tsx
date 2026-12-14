@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  ArrowRight,
   Check,
   Copy,
   Download,
@@ -21,10 +20,11 @@ interface RecipesPageProps {
   assetBaseUrl?: string;
   selectedRecipeId?: string;
   onSelectRecipe: (recipeId: string) => void;
-  onApplyPreset: (preset: Record<string, unknown>) => void;
+  /** Retained for micro-frontend host contract compatibility. */
+  onApplyPreset?: (preset: Record<string, unknown>) => void;
   onInspectModal: (recipeRef: string) => void;
   onRemixInDesigner?: (
-    preset: Record<string, unknown>,
+    preset: Record<string, unknown> | null,
     recipeId?: string,
   ) => void;
 }
@@ -91,7 +91,6 @@ export function RecipesPage({
   assetBaseUrl,
   selectedRecipeId,
   onSelectRecipe,
-  onApplyPreset,
   onInspectModal,
   onRemixInDesigner,
 }: RecipesPageProps) {
@@ -101,7 +100,6 @@ export function RecipesPage({
   const [loadedPresets, setLoadedPresets] = useState<
     Record<string, Record<string, unknown>>
   >({});
-  const [appliedId, setAppliedId] = useState<string | null>(null);
   const [copiedJson, setCopiedJson] = useState(false);
   const requestedKeysRef = useRef<Set<string>>(new Set());
   const inspectorRef = useRef<HTMLElement | null>(null);
@@ -190,15 +188,8 @@ export function RecipesPage({
     }
   };
 
-  const handleApply = (recipe: ContentRecipeItem) => {
-    const data = loadedPresets[recipe.preset_id];
-    if (data) {
-      onApplyPreset(data);
-      setAppliedId(recipe.preset_id);
-      setTimeout(() => setAppliedId(null), 2000);
-    } else {
-      onInspectModal(recipe.preset_id);
-    }
+  const handleOpenInDesigner = (recipe: ContentRecipeItem) => {
+    onRemixInDesigner?.(loadedPresets[recipe.preset_id] ?? null, recipe.preset_id);
   };
 
   return (
@@ -299,7 +290,6 @@ export function RecipesPage({
               const swatches = deriveRecipeSwatches(
                 loadedPresets[recipe.preset_id],
               );
-              const isApplied = appliedId === recipe.preset_id;
 
               return (
                 <article
@@ -355,48 +345,35 @@ export function RecipesPage({
                     )}
                   </button>
 
-                  {/* Sharp Monochrome Action Row (Zero Yellow Buttons) */}
+                  {/* Distinct Dual Actions: Open in Designer + View Details */}
                   <div className="mt-4 flex flex-wrap items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => handleApply(recipe)}
-                      className="vk-action-btn"
-                      style={
-                        isApplied
-                          ? {
-                              borderColor: "var(--vk-status-success)",
-                              color: "var(--vk-status-success)",
-                            }
-                          : undefined
-                      }
-                    >
-                      {isApplied ? (
-                        <>
-                          <Check
-                            size={13}
-                            strokeWidth={1.6}
-                            aria-hidden="true"
-                          />
-                          <span>{isEn ? "APPLIED" : "已应用预设"}</span>
-                        </>
-                      ) : (
-                        <>
-                          <span>{isEn ? "APPLY PRESET" : "应用预设"}</span>
-                          <ArrowRight
-                            size={13}
-                            strokeWidth={1.6}
-                            aria-hidden="true"
-                          />
-                        </>
-                      )}
-                    </button>
+                    {onRemixInDesigner && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleOpenInDesigner(recipe);
+                        }}
+                        className="vk-action-btn min-h-[44px] sm:min-h-0"
+                      >
+                        <SlidersHorizontal
+                          size={13}
+                          strokeWidth={1.6}
+                          aria-hidden="true"
+                        />
+                        <span>{t(locale, "recipes.action.openDesigner")}</span>
+                      </button>
+                    )}
 
                     <button
                       type="button"
-                      onClick={() => onInspectModal(recipe.preset_id)}
-                      className="vk-action-link"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onInspectModal(recipe.preset_id);
+                      }}
+                      className="vk-action-link min-h-[44px] sm:min-h-0"
                     >
-                      {isEn ? "INSPECT JSON" : "检视 JSON"}
+                      {t(locale, "recipes.action.viewDetails")}
                     </button>
                   </div>
                 </article>
@@ -460,22 +437,28 @@ export function RecipesPage({
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
-              {onRemixInDesigner && activeJson && (
+              {onRemixInDesigner && (
                 <button
                   type="button"
-                  onClick={() =>
-                    onRemixInDesigner(activeJson, activeRecipe.preset_id)
-                  }
-                  className="vk-action-btn"
+                  onClick={() => handleOpenInDesigner(activeRecipe)}
+                  className="vk-action-btn min-h-[44px] sm:min-h-0"
                 >
                   <SlidersHorizontal
                     size={13}
                     strokeWidth={1.6}
                     aria-hidden="true"
                   />
-                  <span>{t(locale, "recipes.action.remix")}</span>
+                  <span>{t(locale, "recipes.action.openDesigner")}</span>
                 </button>
               )}
+
+              <button
+                type="button"
+                onClick={() => onInspectModal(activeRecipe.preset_id)}
+                className="vk-tag-rule min-h-[44px] sm:min-h-0"
+              >
+                <span>{t(locale, "recipes.action.viewDetails")}</span>
+              </button>
 
               {activeJson && (
                 <button
@@ -486,38 +469,12 @@ export function RecipesPage({
                       activeRecipe.name || activeRecipe.preset_id,
                     )
                   }
-                  className="vk-tag-rule"
+                  className="vk-tag-rule min-h-[44px] sm:min-h-0"
                 >
                   <Download size={13} strokeWidth={1.6} aria-hidden="true" />
                   <span>{t(locale, "recipes.action.downloadJson")}</span>
                 </button>
               )}
-
-              <button
-                type="button"
-                onClick={() => handleApply(activeRecipe)}
-                className="vk-action-btn"
-                style={
-                  appliedId === activeRecipe.preset_id
-                    ? {
-                        borderColor: "var(--vk-status-success)",
-                        color: "var(--vk-status-success)",
-                      }
-                    : undefined
-                }
-              >
-                {appliedId === activeRecipe.preset_id ? (
-                  <>
-                    <Check size={14} strokeWidth={1.6} aria-hidden="true" />
-                    <span>{isEn ? "DISPATCHED" : "已回传宿主"}</span>
-                  </>
-                ) : (
-                  <>
-                    <span>{isEn ? "APPLY PRESET" : "应用此预设"}</span>
-                    <ArrowRight size={14} strokeWidth={1.6} aria-hidden="true" />
-                  </>
-                )}
-              </button>
             </div>
           </div>
 

@@ -1,6 +1,5 @@
 import { useState } from "react";
 import {
-  ArrowRight,
   Check,
   Copy,
   Download,
@@ -19,6 +18,7 @@ interface RecipeModalProps {
   locale?: Locale;
   mode?: VisualKitMode;
   onClose: () => void;
+  /** Retained for micro-frontend host contract compatibility. */
   onApplyPreset?: (preset: Record<string, unknown>) => void;
   onRemixInDesigner?: (preset: Record<string, unknown>) => void;
 }
@@ -174,11 +174,9 @@ export function RecipeModal({
   locale = "zh",
   mode = "standalone",
   onClose,
-  onApplyPreset,
   onRemixInDesigner,
 }: RecipeModalProps) {
   const [copied, setCopied] = useState(false);
-  const [applied, setApplied] = useState(false);
   const isEn = locale === "en";
 
   if (!preset) return null;
@@ -219,12 +217,6 @@ export function RecipeModal({
     a.click();
     document.body.removeChild(a);
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
-
-  const handleApply = () => {
-    onApplyPreset?.(preset);
-    setApplied(true);
-    setTimeout(() => setApplied(false), 2200);
   };
 
   return (
@@ -375,7 +367,7 @@ export function RecipeModal({
           </div>
         </div>
 
-        {/* Footer actions (Zero Yellow Buttons — Monochrome Sharp Rule Button) */}
+        {/* Footer actions (Zero Yellow Buttons — Monochrome Sharp Rule Buttons) */}
         <div
           className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 md:px-5 md:py-3.5"
           style={{
@@ -383,47 +375,14 @@ export function RecipeModal({
             backgroundColor: "var(--vk-bg-base)",
           }}
         >
-          <span
-            className="vk-meta hidden md:inline"
-            style={applied ? { color: "var(--vk-status-success)" } : undefined}
-          >
-            {applied
-              ? isEn
-                ? "Triggered onApplyPreset callback."
-                : "已触发 onApplyPreset 预设回传事件。"
-              : isEn
-                ? "Pass standardized JSON preset to host grading engine."
-                : "将标准参数对象传递给宿主调色引擎。"}
+          <span className="vk-meta hidden md:inline">
+            {t(locale, "recipes.modal.footerHint")}
           </span>
-          <div className="flex w-full flex-wrap items-center justify-between gap-2 md:w-auto md:justify-end md:gap-2.5">
-            {onRemixInDesigner && (
-              <button
-                type="button"
-                onClick={() => onRemixInDesigner(preset)}
-                className="vk-action-btn"
-              >
-                <SlidersHorizontal
-                  size={13}
-                  strokeWidth={1.6}
-                  aria-hidden="true"
-                />
-                <span>{t(locale, "recipes.action.remix")}</span>
-              </button>
-            )}
-
-            <button
-              type="button"
-              onClick={handleDownloadJson}
-              className="vk-tag-rule"
-            >
-              <Download size={13} strokeWidth={1.6} aria-hidden="true" />
-              <span>{t(locale, "recipes.action.downloadJson")}</span>
-            </button>
-
+          <div className="flex w-full flex-wrap items-center justify-end gap-2 md:w-auto md:gap-2.5">
             <button
               type="button"
               onClick={handleCopy}
-              className="vk-tag-rule"
+              className="vk-tag-rule min-h-[44px] md:min-h-0"
               style={
                 copied
                   ? {
@@ -436,41 +395,39 @@ export function RecipeModal({
               {copied ? (
                 <>
                   <Check size={13} strokeWidth={1.6} aria-hidden="true" />
-                  <span>{isEn ? "COPIED" : "已复制"}</span>
+                  <span>{t(locale, "sd.io.copied")}</span>
                 </>
               ) : (
                 <>
                   <Copy size={13} strokeWidth={1.6} aria-hidden="true" />
-                  <span>{isEn ? "COPY JSON" : "复制 JSON"}</span>
+                  <span>{t(locale, "sd.io.copyJson")}</span>
                 </>
               )}
             </button>
 
             <button
               type="button"
-              onClick={handleApply}
-              className="vk-action-btn"
-              style={
-                applied
-                  ? {
-                      borderColor: "var(--vk-status-success)",
-                      color: "var(--vk-status-success)",
-                    }
-                  : undefined
-              }
+              onClick={handleDownloadJson}
+              className="vk-tag-rule min-h-[44px] md:min-h-0"
             >
-              {applied ? (
-                <>
-                  <Check size={14} strokeWidth={1.6} aria-hidden="true" />
-                  <span>{isEn ? "APPLIED" : "已应用预设"}</span>
-                </>
-              ) : (
-                <>
-                  <span>{isEn ? "APPLY PRESET" : "应用预设"}</span>
-                  <ArrowRight size={14} strokeWidth={1.6} aria-hidden="true" />
-                </>
-              )}
+              <Download size={13} strokeWidth={1.6} aria-hidden="true" />
+              <span>{t(locale, "recipes.action.downloadJson")}</span>
             </button>
+
+            {onRemixInDesigner && (
+              <button
+                type="button"
+                onClick={() => onRemixInDesigner(preset)}
+                className="vk-action-btn min-h-[44px] md:min-h-0"
+              >
+                <SlidersHorizontal
+                  size={13}
+                  strokeWidth={1.6}
+                  aria-hidden="true"
+                />
+                <span>{t(locale, "recipes.action.openDesigner")}</span>
+              </button>
+            )}
           </div>
         </div>
       </div>

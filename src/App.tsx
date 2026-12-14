@@ -230,8 +230,8 @@ export function App({
   );
 
   const handleRemixInDesigner = useCallback(
-    (preset: Record<string, unknown>, recipeId?: string) => {
-      const meta = preset.meta as { id?: string } | undefined;
+    (preset: Record<string, unknown> | null, recipeId?: string) => {
+      const meta = preset?.meta as { id?: string } | undefined;
       const targetId = recipeId || meta?.id;
       setModalPreset(null);
       setPendingToolPreset(preset);
