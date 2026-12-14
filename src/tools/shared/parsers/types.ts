@@ -58,6 +58,9 @@ export interface UnifiedPreset {
     tags: string[];
     author: string;
     created_at: string;
+    series_id?: string;
+    series_name?: string;
+    series_order?: number;
   };
   profile: {
     name: string;

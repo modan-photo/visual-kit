@@ -4,16 +4,17 @@ import {
   Bookmark,
   Check,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Code2,
   Copy,
   Download,
+  Library,
   Trash2,
   Upload,
 } from "lucide-react";
 import type { Locale } from "@/config/modules";
 import { t, tDynamic } from "@/i18n";
-import type { ContentRecipeItem } from "@/types/content";
 import {
   clamp,
   HSL_COLOR_KEYS,
@@ -23,6 +24,11 @@ import {
   type PresetSourceFormat,
   type UnifiedPreset,
 } from "@tools/shared/parsers";
+import {
+  resolveSeriesLabel,
+  StyleLibraryPanel,
+  type PresetLibraryEntry,
+} from "@tools/shared/preset-library";
 import type { StyleDraft } from "./drafts";
 import { ToneCurveEditor, type CurveChannel } from "./ToneCurveEditor";
 
@@ -30,14 +36,20 @@ interface ParameterPanelProps {
   locale: Locale;
   preset: UnifiedPreset;
   drafts: StyleDraft[];
-  recipes: ContentRecipeItem[];
-  selectedRecipeId: string;
+  libraryEntries: readonly PresetLibraryEntry[];
+  activeEntryId: string | null;
+  activeSeriesId: string;
+  activeSeriesName?: string;
+  activeSeriesPosition?: { index: number; total: number };
+  libraryOpen: boolean;
   parseInfo: PresetParseResult | null;
   diagnosticsOpen: boolean;
   copiedJson: boolean;
+  onToggleLibrary: () => void;
+  onSelectLibraryEntry: (entry: PresetLibraryEntry) => void;
+  onStepSeries: (delta: -1 | 1) => void;
   onToggleDiagnostics: () => void;
   onImportPresetClick: () => void;
-  onLoadKbRecipe: (recipeId: string) => void;
   onImportPastedText: (text: string) => void;
   onExportPreset: (format: PresetSourceFormat) => void;
   onCopyJson: () => void;
@@ -150,14 +162,20 @@ export function ParameterPanel({
   locale,
   preset,
   drafts,
-  recipes,
-  selectedRecipeId,
+  libraryEntries,
+  activeEntryId,
+  activeSeriesId,
+  activeSeriesName,
+  activeSeriesPosition,
+  libraryOpen,
   parseInfo,
   diagnosticsOpen,
   copiedJson,
+  onToggleLibrary,
+  onSelectLibraryEntry,
+  onStepSeries,
   onToggleDiagnostics,
   onImportPresetClick,
-  onLoadKbRecipe,
   onImportPastedText,
   onExportPreset,
   onCopyJson,
@@ -179,7 +197,6 @@ export function ParameterPanel({
   const [draftName, setDraftName] = useState("");
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState("");
-  const [selectedDraftId, setSelectedDraftId] = useState("");
 
   const toggleIoOpen = () => {
     setIoOpen((prev) => {
@@ -215,63 +232,89 @@ export function ParameterPanel({
   const activeHslValues = preset.color.hsl[activeHsl];
   const activeZoneValues = preset.color.color_grading[activeZone];
 
-  const existingSelectValue = selectedRecipeId
-    ? `recipe:${selectedRecipeId}`
-    : selectedDraftId
-      ? `draft:${selectedDraftId}`
-      : "";
+  const currentSeriesLabel = resolveSeriesLabel(
+    locale,
+    activeSeriesId,
+    activeSeriesName,
+  );
+  const canStepSeries = (activeSeriesPosition?.total ?? 0) > 1;
+
+  if (libraryOpen) {
+    return (
+      <aside className="vk-sd-panel" aria-label={t(locale, "pl.ariaLabel")}>
+        <StyleLibraryPanel
+          locale={locale}
+          entries={libraryEntries}
+          activeEntryId={activeEntryId}
+          onSelectEntry={onSelectLibraryEntry}
+          onDeleteDraft={onDeleteDraft}
+          onClose={onToggleLibrary}
+        />
+      </aside>
+    );
+  }
 
   return (
     <aside className="vk-sd-panel" aria-label={t(locale, "sd.panel.ariaLabel")}>
-      {/* A. Always-Visible Section: Load Existing Presets (KB Recipes & Saved Drafts) */}
+      {/* A. Always-Visible Compact Active Look Bar (Series + Filter + < / > Stepper + Style Library) */}
       <div
         className="vk-sd-existing-presets"
         role="region"
         aria-label={t(locale, "sd.existing.ariaLabel")}
       >
-        <label htmlFor="vk-sd-existing-select" className="vk-sd-existing-label">
-          <span className="vk-eyebrow">{t(locale, "sd.existing.title")}</span>
-        </label>
-        <select
-          id="vk-sd-existing-select"
-          aria-label={t(locale, "sd.existing.ariaLabel")}
-          className="vk-sd-select vk-sd-select-full"
-          value={existingSelectValue}
-          onChange={(e) => {
-            const val = e.target.value;
-            if (val.startsWith("recipe:")) {
-              setSelectedDraftId("");
-              onLoadKbRecipe(val.slice(7));
-            } else if (val.startsWith("draft:")) {
-              const draftId = val.slice(6);
-              const matched = drafts.find((d) => d.id === draftId);
-              if (matched) {
-                setSelectedDraftId(draftId);
-                onLoadDraft(matched);
-              }
-            }
-          }}
+        <div className="vk-sd-look-bar-top">
+          <div className="vk-sd-look-meta">
+            <span className="vk-sd-series-tag">
+              {currentSeriesLabel}
+              {activeSeriesPosition && activeSeriesPosition.total > 0 && (
+                <span className="font-mono">
+                  {" "}
+                  · {activeSeriesPosition.index + 1}/{activeSeriesPosition.total}
+                </span>
+              )}
+            </span>
+            <strong className="vk-sd-look-name" title={preset.meta.name}>
+              {preset.meta.name}
+            </strong>
+          </div>
+
+          <div className="vk-sd-stepper" role="group" aria-label={t(locale, "sd.stepper.groupLabel")}>
+            <button
+              type="button"
+              className="vk-sd-step-btn vk-sd-touch-btn"
+              disabled={!canStepSeries}
+              aria-label={t(locale, "sd.stepper.prev")}
+              title={t(locale, "sd.stepper.prev")}
+              onClick={() => onStepSeries(-1)}
+            >
+              <ChevronLeft size={14} strokeWidth={1.7} aria-hidden="true" />
+            </button>
+            <button
+              type="button"
+              className="vk-sd-step-btn vk-sd-touch-btn"
+              disabled={!canStepSeries}
+              aria-label={t(locale, "sd.stepper.next")}
+              title={t(locale, "sd.stepper.next")}
+              onClick={() => onStepSeries(1)}
+            >
+              <ChevronRight size={14} strokeWidth={1.7} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          className="vk-action-btn vk-sd-library-trigger vk-sd-touch-btn"
+          onClick={onToggleLibrary}
         >
-          <option value="">{t(locale, "sd.existing.placeholder")}</option>
-          {recipes.length > 0 && (
-            <optgroup label={t(locale, "sd.existing.groupRecipes")}>
-              {recipes.map((r) => (
-                <option key={r.preset_id} value={`recipe:${r.preset_id}`}>
-                  {r.preset_id} · {r.name}
-                </option>
-              ))}
-            </optgroup>
-          )}
-          {drafts.length > 0 && (
-            <optgroup label={t(locale, "sd.existing.groupDrafts")}>
-              {drafts.map((d) => (
-                <option key={d.id} value={`draft:${d.id}`}>
-                  {d.name}
-                </option>
-              ))}
-            </optgroup>
-          )}
-        </select>
+          <span className="vk-sd-library-trigger-left">
+            <Library size={13} strokeWidth={1.6} aria-hidden="true" />
+            <span>{t(locale, "sd.library.open")}</span>
+          </span>
+          <span className="vk-sd-library-count font-mono">
+            {libraryEntries.length}
+          </span>
+        </button>
       </div>
 
       {/* B. Collapsible Section: Preset Import & Export */}

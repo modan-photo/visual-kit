@@ -69,21 +69,109 @@
   border-left: 2px solid var(--vk-status-success);
 }
 
-/* ---- Right Panel Top A: Always-Visible Existing Presets ----------------- */
+/* ---- Right Panel Top A: Always-Visible Active Look & Stepper Bar -------- */
 
 .vk-root .vk-sd-existing-presets {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 8px;
   padding: 10px 12px;
   background-color: var(--vk-bg-featured);
   border-bottom: 1px solid var(--vk-border-default);
 }
 
-.vk-root .vk-sd-existing-label {
+.vk-root .vk-sd-look-bar-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.vk-root .vk-sd-look-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.vk-root .vk-sd-series-tag {
+  font-family: var(--vk-font-sans);
+  font-size: 11px;
+  color: var(--vk-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vk-root .vk-sd-look-name {
+  font-family: var(--vk-font-serif);
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--vk-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vk-root .vk-sd-stepper {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.vk-root .vk-sd-step-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  background-color: var(--vk-bg-base);
+  border: 1px solid var(--vk-border-default);
+  border-radius: var(--vk-radius-none);
+  color: var(--vk-text-primary);
+  cursor: pointer;
+}
+
+.vk-root .vk-sd-step-btn + .vk-sd-step-btn {
+  border-left: none;
+}
+
+.vk-root .vk-sd-step-btn:hover:not(:disabled) {
+  background-color: var(--vk-bg-inverse);
+  border-color: var(--vk-bg-inverse);
+  color: var(--vk-text-inverse);
+}
+
+.vk-root .vk-sd-step-btn:disabled {
+  opacity: 0.38;
+  cursor: not-allowed;
+}
+
+.vk-root .vk-sd-library-trigger {
+  width: 100%;
+  justify-content: space-between;
+}
+
+.vk-root .vk-sd-library-trigger-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vk-root .vk-sd-library-count {
+  padding: 1px 6px;
+  background-color: var(--vk-bg-recessed);
+  color: var(--vk-text-primary);
+  font-size: 11px;
+}
+
+.vk-root .vk-sd-library-trigger:hover .vk-sd-library-count {
+  background-color: var(--vk-bg-base);
+  color: var(--vk-text-primary);
 }
 
 /* ---- Right Panel Top B: Collapsible Preset Import & Export -------------- */

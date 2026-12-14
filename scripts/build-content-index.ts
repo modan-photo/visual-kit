@@ -27,6 +27,9 @@ interface ContentRecipeItem {
   description: string;
   tags: string[];
   path: string;
+  series_id?: string;
+  series_name?: string;
+  series_order?: number;
 }
 
 type AssetSourceType = "original" | "collected" | "adapted";
@@ -532,6 +535,9 @@ function buildRecipesIndex(): ContentRecipeItem[] {
           category?: string;
           description?: string;
           tags?: unknown;
+          series_id?: string;
+          series_name?: string;
+          series_order?: number;
         };
       };
 
@@ -540,7 +546,7 @@ function buildRecipesIndex(): ContentRecipeItem[] {
         ? meta.tags.filter((t): t is string => typeof t === "string")
         : [];
 
-      recipes.push({
+      const recipeEntry: ContentRecipeItem = {
         preset_id:
           typeof meta.id === "string" && meta.id ? meta.id : fallbackId,
         name:
@@ -550,7 +556,21 @@ function buildRecipesIndex(): ContentRecipeItem[] {
           typeof meta.description === "string" ? meta.description : "",
         tags,
         path: relPosix,
-      });
+      };
+      if (typeof meta.series_id === "string" && meta.series_id.trim()) {
+        recipeEntry.series_id = meta.series_id.trim();
+      }
+      if (typeof meta.series_name === "string" && meta.series_name.trim()) {
+        recipeEntry.series_name = meta.series_name.trim();
+      }
+      if (
+        typeof meta.series_order === "number" &&
+        Number.isFinite(meta.series_order)
+      ) {
+        recipeEntry.series_order = meta.series_order;
+      }
+
+      recipes.push(recipeEntry);
     } catch (error) {
       console.warn(
         `[build-content-index] Failed to parse recipe ${relPosix}:`,

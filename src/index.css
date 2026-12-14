@@ -2,6 +2,7 @@
 @import "./styles/tokens.css";
 @import "./tools/modules/prompt-studio/prompt-studio.css";
 @import "./tools/modules/skill-studio/skill-studio.css";
+@import "./tools/shared/preset-library/preset-library.css";
 @import "./tools/modules/preset-parser/style-designer.css";
 
 /* Map .vk-root scoped tokens into Tailwind CSS v4 utilities without emitting

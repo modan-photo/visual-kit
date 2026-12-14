@@ -1,0 +1,295 @@
+/* ==========================================================================
+   preset-library — Reusable Series-Grouped Style / Filter Library
+   Scoped under .vk-root, tokens only (--vk-*), zero shadows, 0px sharp cards,
+   9999px series filter pills, 1px hairlines, container-query responsive.
+   ========================================================================== */
+
+.vk-root .vk-pl {
+  container-type: inline-size;
+  container-name: vk-pl;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: var(--vk-space-3);
+  background-color: var(--vk-bg-surface);
+  min-width: 0;
+}
+
+.vk-root .vk-pl-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--vk-border-default);
+}
+
+.vk-root .vk-pl-head-left {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+}
+
+.vk-root .vk-pl-title-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Search Input */
+.vk-root .vk-pl-search-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.vk-root .vk-pl-search-icon {
+  position: absolute;
+  left: 9px;
+  color: var(--vk-text-muted);
+  pointer-events: none;
+}
+
+.vk-root .vk-pl-search-input {
+  padding-left: 28px;
+  padding-right: 26px;
+}
+
+.vk-root .vk-pl-clear-btn {
+  position: absolute;
+  right: 6px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  background: transparent;
+  border: none;
+  color: var(--vk-text-secondary);
+  cursor: pointer;
+}
+
+/* Series Filter Pills (9999px full capsule per spec) */
+.vk-root .vk-pl-pills {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.vk-root .vk-pl-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+  white-space: nowrap;
+  padding: 5px 11px;
+  background-color: var(--vk-bg-base);
+  border: 1px solid var(--vk-border-default);
+  border-radius: var(--vk-radius-full);
+  font-family: var(--vk-font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--vk-text-secondary);
+  cursor: pointer;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease,
+    border-color 120ms ease;
+}
+
+.vk-root .vk-pl-pill:hover {
+  border-color: var(--vk-border-strong);
+  color: var(--vk-text-primary);
+}
+
+.vk-root .vk-pl-pill[data-active="true"] {
+  background-color: var(--vk-bg-inverse);
+  border-color: var(--vk-bg-inverse);
+  color: var(--vk-text-inverse);
+}
+
+.vk-root .vk-pl-pill:focus-visible {
+  outline: 1px solid var(--vk-border-strong);
+  outline-offset: 2px;
+}
+
+.vk-root .vk-pl-pill-count {
+  font-size: 10px;
+  opacity: 0.78;
+}
+
+/* Grouped Series Body */
+.vk-root .vk-pl-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-height: 58vh;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.vk-root .vk-pl-empty {
+  padding: 20px 12px;
+  text-align: center;
+  border: 1px solid var(--vk-border-default);
+  background-color: var(--vk-bg-featured);
+}
+
+.vk-root .vk-pl-series-block {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vk-root .vk-pl-series-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--vk-border-default);
+}
+
+.vk-root .vk-pl-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 6px;
+}
+
+@container vk-pl (min-width: 440px) {
+  .vk-root .vk-pl-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* 0px Sharp Hairline Filter Card */
+.vk-root .vk-pl-card {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  background-color: var(--vk-bg-base);
+  border: 1px solid var(--vk-border-default);
+  border-radius: var(--vk-radius-none);
+  transition: border-color 120ms ease;
+}
+
+.vk-root .vk-pl-card:hover {
+  border-color: var(--vk-border-strong);
+}
+
+.vk-root .vk-pl-card[data-active="true"] {
+  border-color: var(--vk-text-primary);
+  border-left: 3px solid var(--vk-text-primary);
+  background-color: var(--vk-bg-featured);
+}
+
+.vk-root .vk-pl-card-btn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  background: transparent;
+  border: none;
+  border-radius: var(--vk-radius-none);
+  text-align: left;
+  cursor: pointer;
+}
+
+.vk-root .vk-pl-card-btn:focus-visible {
+  outline: 1px solid var(--vk-border-strong);
+  outline-offset: -2px;
+}
+
+.vk-root .vk-pl-swatch-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  height: 8px;
+  width: 100%;
+  border: 1px solid var(--vk-border-default);
+}
+
+.vk-root .vk-pl-card-content {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.vk-root .vk-pl-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.vk-root .vk-pl-card-name {
+  font-family: var(--vk-font-serif);
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--vk-text-primary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vk-root .vk-pl-active-mark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  background-color: var(--vk-bg-inverse);
+  color: var(--vk-text-inverse);
+}
+
+.vk-root .vk-pl-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.vk-root .vk-pl-tag {
+  font-size: 10px;
+  color: var(--vk-text-secondary);
+  padding: 1px 4px;
+  background-color: var(--vk-bg-surface);
+  border: 1px solid var(--vk-border-default);
+}
+
+.vk-root .vk-pl-card-del {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 10px;
+  background: transparent;
+  border: none;
+  border-left: 1px solid var(--vk-border-default);
+  color: var(--vk-text-secondary);
+  cursor: pointer;
+}
+
+.vk-root .vk-pl-card-del:hover {
+  color: var(--vk-status-danger);
+}
+
+/* Narrow / Mobile Touch Target Compliance (>= 44px) */
+@container vk-pl (max-width: 420px) {
+
+  .vk-root .vk-pl-touch-btn,
+  .vk-root .vk-pl-pill {
+    min-height: 36px;
+  }
+
+  .vk-root .vk-pl-card-btn {
+    min-height: 52px;
+  }
+}

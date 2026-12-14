@@ -78,6 +78,15 @@ export function normalizeJsonPreset(
     base.meta.description = asStr(meta.description, base.meta.description);
     base.meta.author = asStr(meta.author, base.meta.author);
     base.meta.created_at = asStr(meta.created_at, base.meta.created_at);
+    if (typeof meta.series_id === "string" && meta.series_id.trim()) {
+      base.meta.series_id = meta.series_id.trim();
+    }
+    if (typeof meta.series_name === "string" && meta.series_name.trim()) {
+      base.meta.series_name = meta.series_name.trim();
+    }
+    if (typeof meta.series_order === "number" && Number.isFinite(meta.series_order)) {
+      base.meta.series_order = meta.series_order;
+    }
     if (Array.isArray(meta.tags)) {
       base.meta.tags = meta.tags
         .filter((t): t is string => typeof t === "string")

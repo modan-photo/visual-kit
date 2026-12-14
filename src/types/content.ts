@@ -32,6 +32,9 @@ export interface ContentRecipeItem {
   description: string;
   tags: string[];
   path: string;
+  series_id?: string;
+  series_name?: string;
+  series_order?: number;
 }
 
 /** Indexed prompt template (`content/03-parameters-recipes/prompts/*.md`). */

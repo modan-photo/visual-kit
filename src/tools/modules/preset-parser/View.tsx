@@ -14,6 +14,12 @@ import {
   type PresetSourceFormat,
   type UnifiedPreset,
 } from "@tools/shared/parsers";
+import {
+  BUILTIN_SEED_ENTRIES,
+  buildPresetLibraryEntries,
+  groupLibraryBySeries,
+  type PresetLibraryEntry,
+} from "@tools/shared/preset-library";
 import type { ImageSource } from "@tools/shared/renderer/grading-renderer";
 import {
   isSupportedImageFile,
@@ -72,8 +78,18 @@ export default function StyleDesignerView({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [copiedJson, setCopiedJson] = useState(false);
 
-  const [selectedRecipeId, setSelectedRecipeId] = useState("");
+  const [activeEntryId, setActiveEntryId] = useState<string | null>(null);
+  const [libraryOpen, setLibraryOpen] = useState(false);
   const [drafts, setDrafts] = useState<StyleDraft[]>(() => listStyleDrafts());
+
+  const libraryEntries = useMemo(
+    () => buildPresetLibraryEntries(BUILTIN_SEED_ENTRIES, recipes, drafts),
+    [drafts, recipes],
+  );
+  const libraryGroups = useMemo(
+    () => groupLibraryBySeries(libraryEntries),
+    [libraryEntries],
+  );
 
   const [imageSource, setImageSource] = useState<ImageSource | null>(() =>
     createDefaultSampleImage(1200, 800),
@@ -115,7 +131,7 @@ export default function StyleDesignerView({
         const result = normalizeJsonPreset(json, matched?.name ?? recipeId);
         setPreset(result.preset);
         setParseInfo(result);
-        setSelectedRecipeId(matched?.preset_id ?? recipeId);
+        setActiveEntryId(matched?.preset_id ?? recipeId);
         notify(
           t(locale, "sd.status.loadedRecipe", {
             name: result.preset.meta.name,
@@ -132,17 +148,21 @@ export default function StyleDesignerView({
     [assetBaseUrl, locale, notify, recipes],
   );
 
-  // Auto-load first linked recipe when launched from a knowledge note, or PRESET_001 by default
+  // Auto-load first linked recipe when launched from a knowledge note, or Classic Chrome seed by default
   useEffect(() => {
-    if (initialRecipeLoadedRef.current || recipes.length === 0) return;
-    initialRecipeLoadedRef.current = true;
+    if (initialRecipeLoadedRef.current) return;
     const contextRecipe = context?.recipeIds?.[0];
-    if (contextRecipe) {
+    if (contextRecipe && recipes.length > 0) {
+      initialRecipeLoadedRef.current = true;
       void loadKbRecipe(contextRecipe);
-    } else if (recipes[0]) {
-      void loadKbRecipe(recipes[0].preset_id);
+      return;
     }
-  }, [context?.recipeIds, loadKbRecipe, recipes]);
+    if (!contextRecipe && BUILTIN_SEED_ENTRIES[0]?.preset) {
+      initialRecipeLoadedRef.current = true;
+      setPreset(clonePreset(BUILTIN_SEED_ENTRIES[0].preset));
+      setActiveEntryId(BUILTIN_SEED_ENTRIES[0].id);
+    }
+  }, [context?.recipeIds, loadKbRecipe, recipes.length]);
 
   const handleImportPresetText = useCallback(
     (filename: string, text: string) => {
@@ -150,7 +170,7 @@ export default function StyleDesignerView({
         const result = importPresetFile(filename, text);
         setPreset(result.preset);
         setParseInfo(result);
-        setSelectedRecipeId("");
+        setActiveEntryId(null);
         if (result.warnings.length > 0) {
           setDiagnosticsOpen(true);
         }
@@ -280,10 +300,78 @@ export default function StyleDesignerView({
     [locale, notify, preset],
   );
 
+  const handleSelectLibraryEntry = useCallback(
+    (entry: PresetLibraryEntry) => {
+      if (entry.preset) {
+        setPreset(clonePreset(entry.preset));
+        setParseInfo(null);
+        setActiveEntryId(entry.id);
+        notify(t(locale, "sd.status.loadedRecipe", { name: entry.name }));
+        return;
+      }
+      if (entry.source === "archive") {
+        void loadKbRecipe(entry.id);
+      }
+    },
+    [loadKbRecipe, locale, notify],
+  );
+
+  const activeEntry = useMemo(
+    () =>
+      activeEntryId
+        ? libraryEntries.find(
+            (e) => e.id.toLowerCase() === activeEntryId.toLowerCase(),
+          )
+        : undefined,
+    [activeEntryId, libraryEntries],
+  );
+
+  const activeSeriesId =
+    activeEntry?.seriesId ?? preset.meta.series_id ?? "uncategorized";
+  const activeSeriesName =
+    activeEntry?.seriesName ?? preset.meta.series_name;
+
+  const activeSeriesGroup = useMemo(() => {
+    const matched = libraryGroups.find((g) => g.seriesId === activeSeriesId);
+    return matched ?? libraryGroups[0];
+  }, [activeSeriesId, libraryGroups]);
+
+  const activeSeriesPosition = useMemo(() => {
+    if (!activeSeriesGroup || activeSeriesGroup.entries.length === 0) {
+      return undefined;
+    }
+    const idx = activeEntryId
+      ? activeSeriesGroup.entries.findIndex(
+          (e) => e.id.toLowerCase() === activeEntryId.toLowerCase(),
+        )
+      : 0;
+    return {
+      index: idx >= 0 ? idx : 0,
+      total: activeSeriesGroup.entries.length,
+    };
+  }, [activeEntryId, activeSeriesGroup]);
+
+  const handleStepSeries = useCallback(
+    (delta: -1 | 1) => {
+      if (!activeSeriesGroup || activeSeriesGroup.entries.length < 2) return;
+      const list = activeSeriesGroup.entries;
+      const curIdx = activeEntryId
+        ? list.findIndex(
+            (e) => e.id.toLowerCase() === activeEntryId.toLowerCase(),
+          )
+        : -1;
+      const baseIdx = curIdx >= 0 ? curIdx : 0;
+      const nextIdx = (baseIdx + delta + list.length) % list.length;
+      handleSelectLibraryEntry(list[nextIdx]);
+    },
+    [activeEntryId, activeSeriesGroup, handleSelectLibraryEntry],
+  );
+
   const handleLoadDraft = useCallback(
     (draft: StyleDraft) => {
       setPreset(clonePreset(draft.preset));
       setParseInfo(null);
+      setActiveEntryId(draft.id);
       notify(t(locale, "sd.status.draftLoaded", { name: draft.name }));
     },
     [locale, notify],
@@ -382,14 +470,20 @@ export default function StyleDesignerView({
           locale={locale}
           preset={preset}
           drafts={drafts}
-          recipes={recipes}
-          selectedRecipeId={selectedRecipeId}
+          libraryEntries={libraryEntries}
+          activeEntryId={activeEntryId}
+          activeSeriesId={activeSeriesId}
+          activeSeriesName={activeSeriesName}
+          activeSeriesPosition={activeSeriesPosition}
+          libraryOpen={libraryOpen}
           parseInfo={parseInfo}
           diagnosticsOpen={diagnosticsOpen}
           copiedJson={copiedJson}
+          onToggleLibrary={() => setLibraryOpen((v) => !v)}
+          onSelectLibraryEntry={handleSelectLibraryEntry}
+          onStepSeries={handleStepSeries}
           onToggleDiagnostics={() => setDiagnosticsOpen((v) => !v)}
           onImportPresetClick={() => presetInputRef.current?.click()}
-          onLoadKbRecipe={(id) => void loadKbRecipe(id)}
           onImportPastedText={(text) =>
             handleImportPresetText("pasted-preset.json", text)
           }
