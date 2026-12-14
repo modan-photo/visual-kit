@@ -566,6 +566,7 @@ const en = {
   "sd.error.parseFailed": "Failed to parse preset: {reason}",
   "sd.error.loadRecipe": "Failed to load archive recipe: {reason}",
   "sd.error.imageDecode": "Unable to decode the selected image file.",
+  "sd.error.imageDecodeDetail": 'Unable to load "{name}": {reason}',
   "sd.error.storage": "Local storage is unavailable or full.",
 } as const;
 
@@ -1106,6 +1107,7 @@ const zh: Record<MessageKey, string> = {
   "sd.error.parseFailed": "预设解析失败：{reason}",
   "sd.error.loadRecipe": "加载知识库配方失败：{reason}",
   "sd.error.imageDecode": "无法解码所选图片文件。",
+  "sd.error.imageDecodeDetail": "无法载入图片「{name}」：{reason}",
   "sd.error.storage": "本地存储不可用或空间已满。",
 };
 

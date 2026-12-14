@@ -75,6 +75,7 @@ uniform float u_dehaze;
 uniform vec4 u_vignette; // amount(-1..1), midpoint(0..1), roundness(-1..1), feather(0..1)
 uniform float u_vigHighlights;
 uniform vec3 u_grain; // amount(0..1), size(0..1), roughness(0..1)
+uniform vec2 u_resolution;
 
 const vec3 LUMA_COEFF = vec3(0.2126, 0.7152, 0.0722);
 
@@ -245,7 +246,7 @@ vec3 gradeColor(vec3 orig, vec2 uv) {
   // 10. Film Grain
   if (u_grain.x > 0.001) {
     float cell = mix(1.0, 3.2, u_grain.y);
-    vec2 gridUv = floor(uv * vec2(1200.0, 800.0) / cell);
+    vec2 gridUv = floor(uv * max(u_resolution, vec2(1.0)) / cell);
     float n1 = hash12(gridUv) - 0.5;
     float n2 = hash12(gridUv + vec2(17.3, 41.7)) - 0.5;
     float noise = mix(n1, (n1 + n2) * 0.72, u_grain.z);
@@ -385,11 +386,12 @@ export class GradingRenderer {
   private lutTex: WebGLTexture | null = null;
   private uniforms = new Map<string, WebGLUniformLocation | null>();
 
-  // Canvas 2D source cache
-  private sourceCanvas2d: HTMLCanvasElement | null = null;
+  // Offscreen downsampling / Canvas 2D source cache
+  private stagingCanvas: HTMLCanvasElement | null = null;
   private sourcePixels: Uint8ClampedArray | null = null;
   private imgWidth = 0;
   private imgHeight = 0;
+  private maxTextureSize = 2048;
   private disposed = false;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -408,10 +410,14 @@ export class GradingRenderer {
         antialias: false,
         depth: false,
         stencil: false,
-        preserveDrawingBuffer: false,
+        preserveDrawingBuffer: true,
       });
-      if (gl) {
+      if (gl && !gl.isContextLost()) {
         this.gl = gl;
+        this.maxTextureSize = Math.min(
+          2048,
+          Number(gl.getParameter(gl.MAX_TEXTURE_SIZE)) || 2048,
+        );
         this.initWebGL2(gl);
         this.backend = "webgl2";
         return;
@@ -490,6 +496,7 @@ export class GradingRenderer {
       "u_vignette",
       "u_vigHighlights",
       "u_grain",
+      "u_resolution",
     ];
     for (const name of names) {
       this.uniforms.set(name, gl.getUniformLocation(this.program, name));
@@ -499,8 +506,8 @@ export class GradingRenderer {
     gl.uniform1i(this.uniforms.get("u_curveLut") ?? null, 1);
   }
 
-  public setImage(source: ImageSource): void {
-    if (this.disposed) return;
+  public setImage(source: ImageSource): { width: number; height: number } | null {
+    if (this.disposed) return null;
 
     const rawW =
       "naturalWidth" in source
@@ -510,10 +517,11 @@ export class GradingRenderer {
       "naturalHeight" in source
         ? source.naturalHeight || source.height
         : source.height;
-    if (rawW <= 0 || rawH <= 0) return;
+    if (rawW <= 0 || rawH <= 0) return null;
 
-    // Cap working texture resolution to 1600px on long edge for smooth 60fps grading
-    const maxEdge = this.backend === "webgl2" ? 1600 : 960;
+    // Cap working texture resolution to <= 2048px (WebGL2) or 1024px (Canvas 2D)
+    const maxEdge =
+      this.backend === "webgl2" ? Math.min(2048, this.maxTextureSize) : 1024;
     const scale = Math.min(1, maxEdge / Math.max(rawW, rawH));
     this.imgWidth = Math.max(1, Math.round(rawW * scale));
     this.imgHeight = Math.max(1, Math.round(rawH * scale));
@@ -521,38 +529,59 @@ export class GradingRenderer {
     this.canvas.width = this.imgWidth;
     this.canvas.height = this.imgHeight;
 
-    if (this.backend === "webgl2" && this.gl && this.imageTex) {
+    // Always downsample into stagingCanvas if raw dimensions exceed working dimensions
+    let uploadSource: TexImageSource = source;
+    if (rawW !== this.imgWidth || rawH !== this.imgHeight || this.backend === "canvas2d") {
+      if (!this.stagingCanvas) {
+        this.stagingCanvas = document.createElement("canvas");
+      }
+      this.stagingCanvas.width = this.imgWidth;
+      this.stagingCanvas.height = this.imgHeight;
+      const sctx = this.stagingCanvas.getContext("2d", {
+        willReadFrequently: this.backend === "canvas2d",
+      });
+      if (sctx) {
+        sctx.imageSmoothingEnabled = true;
+        sctx.imageSmoothingQuality = "high";
+        sctx.drawImage(source, 0, 0, this.imgWidth, this.imgHeight);
+        uploadSource = this.stagingCanvas;
+        if (this.backend === "canvas2d") {
+          this.sourcePixels = sctx.getImageData(
+            0,
+            0,
+            this.imgWidth,
+            this.imgHeight,
+          ).data;
+        }
+      }
+    }
+
+    if (
+      this.backend === "webgl2" &&
+      this.gl &&
+      !this.gl.isContextLost() &&
+      this.imageTex
+    ) {
       const gl = this.gl;
       gl.viewport(0, 0, this.imgWidth, this.imgHeight);
       gl.activeTexture(gl.TEXTURE0);
       gl.bindTexture(gl.TEXTURE_2D, this.imageTex);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
       gl.texImage2D(
         gl.TEXTURE_2D,
         0,
         gl.RGBA,
         gl.RGBA,
         gl.UNSIGNED_BYTE,
-        source,
+        uploadSource,
       );
-    } else {
-      if (!this.sourceCanvas2d) {
-        this.sourceCanvas2d = document.createElement("canvas");
-      }
-      this.sourceCanvas2d.width = this.imgWidth;
-      this.sourceCanvas2d.height = this.imgHeight;
-      const sctx = this.sourceCanvas2d.getContext("2d", {
-        willReadFrequently: true,
-      });
-      if (sctx) {
-        sctx.drawImage(source, 0, 0, this.imgWidth, this.imgHeight);
-        this.sourcePixels = sctx.getImageData(
-          0,
-          0,
-          this.imgWidth,
-          this.imgHeight,
-        ).data;
-      }
     }
+
+    return { width: this.imgWidth, height: this.imgHeight };
   }
 
   public render(preset: UnifiedPreset, options: RenderOptions): void {
@@ -573,13 +602,19 @@ export class GradingRenderer {
     lutRgba: Uint8Array,
   ): void {
     const gl = this.gl!;
+    if (gl.isContextLost()) return;
     gl.viewport(0, 0, this.imgWidth, this.imgHeight);
     gl.useProgram(this.program);
     gl.bindVertexArray(this.vao);
 
-    // Upload 256×1 LUT
+    // Ensure source image texture is bound to unit 0
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.imageTex);
+
+    // Upload 256×1 LUT to unit 1
     gl.activeTexture(gl.TEXTURE1);
     gl.bindTexture(gl.TEXTURE_2D, this.lutTex);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
     gl.texImage2D(
       gl.TEXTURE_2D,
       0,
@@ -660,6 +695,7 @@ export class GradingRenderer {
       preset.effects.grain.size / 100,
       preset.effects.grain.roughness / 100,
     );
+    gl.uniform2f(u("u_resolution"), this.imgWidth, this.imgHeight);
 
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
@@ -869,15 +905,16 @@ export class GradingRenderer {
   private cleanupWebGL2(): void {
     const gl = this.gl;
     if (!gl) return;
-    if (this.imageTex) gl.deleteTexture(this.imageTex);
-    if (this.lutTex) gl.deleteTexture(this.lutTex);
-    if (this.vbo) gl.deleteBuffer(this.vbo);
-    if (this.vao) gl.deleteVertexArray(this.vao);
-    if (this.program) gl.deleteProgram(this.program);
-    const loseExt = gl.getExtension("WEBGL_lose_context");
-    if (loseExt) {
-      loseExt.loseContext();
+    if (!gl.isContextLost()) {
+      if (this.imageTex) gl.deleteTexture(this.imageTex);
+      if (this.lutTex) gl.deleteTexture(this.lutTex);
+      if (this.vbo) gl.deleteBuffer(this.vbo);
+      if (this.vao) gl.deleteVertexArray(this.vao);
+      if (this.program) gl.deleteProgram(this.program);
     }
+    // Note: Do NOT call WEBGL_lose_context.loseContext() here — in React 19
+    // StrictMode, effects mount -> cleanup -> remount on the same <canvas> DOM
+    // node, and loseContext() permanently poisons the canvas's WebGL2 context.
     this.imageTex = null;
     this.lutTex = null;
     this.vbo = null;
@@ -892,7 +929,7 @@ export class GradingRenderer {
     this.disposed = true;
     this.cleanupWebGL2();
     this.ctx2d = null;
-    this.sourceCanvas2d = null;
+    this.stagingCanvas = null;
     this.sourcePixels = null;
   }
 }

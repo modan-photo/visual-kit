@@ -26,6 +26,10 @@ import {
   type UnifiedPreset,
 } from "@tools/shared/parsers";
 import type { ImageSource } from "@tools/shared/renderer/grading-renderer";
+import {
+  isSupportedImageFile,
+  loadLocalImageFile,
+} from "@tools/shared/renderer/image-loader";
 import { createDefaultSampleImage } from "@tools/shared/renderer/sample-image";
 import type { ToolViewProps } from "@tools/types";
 import {
@@ -35,7 +39,7 @@ import {
   type StyleDraft,
 } from "./drafts";
 import { ParameterPanel } from "./ParameterPanel";
-import { ProofingCanvas } from "./ProofingCanvas";
+import { ProofingCanvas, type PreviewImageMeta } from "./ProofingCanvas";
 
 function triggerDownload(
   content: string,
@@ -84,29 +88,25 @@ export default function StyleDesignerView({
   const [selectedRecipeId, setSelectedRecipeId] = useState("");
   const [drafts, setDrafts] = useState<StyleDraft[]>(() => listStyleDrafts());
 
-  const [imageSource, setImageSource] = useState<ImageSource | null>(null);
-  const [imageLabel, setImageLabel] = useState("SAMPLE · 3:2");
+  const [imageSource, setImageSource] = useState<ImageSource | null>(() =>
+    createDefaultSampleImage(1200, 800),
+  );
+  const [imageVersion, setImageVersion] = useState(1);
+  const [imageMeta, setImageMeta] = useState<PreviewImageMeta>({
+    name: "SAMPLE",
+    width: 1200,
+    height: 800,
+  });
+  const [imageError, setImageError] = useState<string | null>(null);
 
   const presetInputRef = useRef<HTMLInputElement | null>(null);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
-  const loadedObjectUrlRef = useRef<string | null>(null);
+  const uploadSeqRef = useRef(0);
   const initialRecipeLoadedRef = useRef(false);
 
   const notify = useCallback((msg: string) => {
     setErrorMsg(null);
     setStatusMsg(msg);
-  }, []);
-
-  // Generate default procedural sample image on mount
-  useEffect(() => {
-    const sample = createDefaultSampleImage(1200, 800);
-    setImageSource(sample);
-    return () => {
-      if (loadedObjectUrlRef.current) {
-        URL.revokeObjectURL(loadedObjectUrlRef.current);
-        loadedObjectUrlRef.current = null;
-      }
-    };
   }, []);
 
   const loadKbRecipe = useCallback(
@@ -185,22 +185,33 @@ export default function StyleDesignerView({
   );
 
   const handleLoadImageFile = useCallback(
-    (file: File) => {
-      if (loadedObjectUrlRef.current) {
-        URL.revokeObjectURL(loadedObjectUrlRef.current);
+    async (file: File) => {
+      const seq = ++uploadSeqRef.current;
+      setImageError(null);
+      try {
+        const decoded = await loadLocalImageFile(file);
+        if (seq !== uploadSeqRef.current) return;
+        setImageSource(decoded.canvas);
+        setImageVersion((v) => v + 1);
+        setImageMeta({
+          name: file.name.slice(0, 28),
+          width: decoded.width,
+          height: decoded.height,
+        });
+        notify(
+          t(locale, "sd.status.photoLoaded", {
+            name: `${file.name} (${decoded.width}×${decoded.height})`,
+          }),
+        );
+      } catch (err) {
+        if (seq !== uploadSeqRef.current) return;
+        const msg = t(locale, "sd.error.imageDecodeDetail", {
+          name: file.name,
+          reason: err instanceof Error ? err.message : String(err),
+        });
+        setImageError(msg);
+        setErrorMsg(msg);
       }
-      const objectUrl = URL.createObjectURL(file);
-      loadedObjectUrlRef.current = objectUrl;
-      const img = new Image();
-      img.onload = () => {
-        setImageSource(img);
-        setImageLabel(file.name.slice(0, 28));
-        notify(t(locale, "sd.status.photoLoaded", { name: file.name }));
-      };
-      img.onerror = () => {
-        setErrorMsg(t(locale, "sd.error.imageDecode"));
-      };
-      img.src = objectUrl;
     },
     [locale, notify],
   );
@@ -218,8 +229,8 @@ export default function StyleDesignerView({
           void file
             .text()
             .then((text) => handleImportPresetText(file.name, text));
-        } else if (file.type.startsWith("image/")) {
-          handleLoadImageFile(file);
+        } else if (isSupportedImageFile(file)) {
+          void handleLoadImageFile(file);
         }
       }
     },
@@ -254,12 +265,11 @@ export default function StyleDesignerView({
   }, [handleImportPresetText, pasteText]);
 
   const handleResetSamplePhoto = useCallback(() => {
-    if (loadedObjectUrlRef.current) {
-      URL.revokeObjectURL(loadedObjectUrlRef.current);
-      loadedObjectUrlRef.current = null;
-    }
+    uploadSeqRef.current += 1;
+    setImageError(null);
     setImageSource(createDefaultSampleImage(1200, 800));
-    setImageLabel("SAMPLE · 3:2");
+    setImageVersion((v) => v + 1);
+    setImageMeta({ name: "SAMPLE", width: 1200, height: 800 });
     notify(t(locale, "sd.status.sampleReset"));
   }, [locale, notify]);
 
@@ -329,11 +339,13 @@ export default function StyleDesignerView({
       <input
         ref={photoInputRef}
         type="file"
-        accept="image/jpeg,image/png,image/webp"
+        accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp"
         className="sr-only"
         onChange={(e) => {
           const file = e.target.files?.[0];
-          if (file) handleLoadImageFile(file);
+          if (file) {
+            void handleLoadImageFile(file);
+          }
           e.target.value = "";
         }}
       />
@@ -576,7 +588,9 @@ export default function StyleDesignerView({
           locale={locale}
           preset={preset}
           imageSource={imageSource}
-          imageLabel={imageLabel}
+          imageVersion={imageVersion}
+          imageMeta={imageMeta}
+          imageError={imageError}
           context={context}
           onNavigateDoc={onNavigateDoc}
           onDropFiles={handleDropFiles}

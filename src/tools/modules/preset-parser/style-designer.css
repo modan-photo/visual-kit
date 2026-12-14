@@ -285,12 +285,34 @@
   outline-offset: -6px;
 }
 
-.vk-root .vk-sd-canvas-frame {
-  position: relative;
+.vk-root .vk-sd-canvas-error {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background-color: var(--vk-bg-base);
+  border: 1px solid var(--vk-status-danger);
+  border-left: 2px solid var(--vk-status-danger);
+  font-family: var(--vk-font-sans);
+  font-size: var(--vk-text-caption);
+  color: var(--vk-status-danger);
+}
+
+.vk-root .vk-sd-canvas-stage-inner {
   width: 100%;
+  min-height: 220px;
   display: flex;
   align-items: center;
   justify-content: center;
+}
+
+.vk-root .vk-sd-canvas-frame {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  max-height: 62vh;
   overflow: hidden;
   user-select: none;
   touch-action: none;
@@ -302,9 +324,10 @@
 
 .vk-root .vk-sd-canvas {
   display: block;
-  width: 100%;
+  width: auto;
+  height: auto;
+  max-width: 100%;
   max-height: 62vh;
-  object-fit: contain;
   background-color: var(--vk-canvas-proof);
 }
 

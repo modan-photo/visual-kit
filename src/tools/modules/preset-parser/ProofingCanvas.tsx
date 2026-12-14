@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ArrowLeft, Columns2, Contrast, Eye } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  Columns2,
+  Contrast,
+  Eye,
+} from "lucide-react";
 import type { Locale } from "@/config/modules";
 import { t } from "@/i18n";
 import { clamp, type UnifiedPreset } from "@tools/shared/parsers";
@@ -10,11 +16,19 @@ import {
 } from "@tools/shared/renderer/grading-renderer";
 import type { ToolLaunchContext } from "@tools/types";
 
+export interface PreviewImageMeta {
+  name: string;
+  width: number;
+  height: number;
+}
+
 interface ProofingCanvasProps {
   locale: Locale;
   preset: UnifiedPreset;
   imageSource: ImageSource | null;
-  imageLabel: string;
+  imageVersion: number;
+  imageMeta: PreviewImageMeta;
+  imageError: string | null;
   context?: ToolLaunchContext;
   onNavigateDoc?: (docId: string) => void;
   onDropFiles: (files: FileList) => void;
@@ -24,7 +38,9 @@ export function ProofingCanvas({
   locale,
   preset,
   imageSource,
-  imageLabel,
+  imageVersion,
+  imageMeta,
+  imageError,
   context,
   onNavigateDoc,
   onDropFiles,
@@ -41,6 +57,24 @@ export function ProofingCanvas({
   const [isDraggingSplit, setIsDraggingSplit] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
 
+  // Keep latest render inputs in refs so StrictMode remounts immediately draw
+  const latestRef = useRef({
+    preset,
+    imageSource,
+    splitEnabled,
+    splitRatio,
+    compareOriginal,
+    monochromeLuminance,
+  });
+  latestRef.current = {
+    preset,
+    imageSource,
+    splitEnabled,
+    splitRatio,
+    compareOriginal,
+    monochromeLuminance,
+  };
+
   // Mount single-instance WebGL2 / Canvas2D renderer and dispose cleanly on unmount
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -49,24 +83,34 @@ export function ProofingCanvas({
     rendererRef.current = renderer;
     setBackend(renderer.getBackend());
 
+    const cur = latestRef.current;
+    if (cur.imageSource) {
+      renderer.setImage(cur.imageSource);
+      renderer.render(cur.preset, {
+        splitRatio: cur.splitEnabled ? cur.splitRatio : 0,
+        compareOriginal: cur.compareOriginal,
+        monochromeLuminance: cur.monochromeLuminance,
+      });
+    }
+
     return () => {
       renderer.dispose();
       rendererRef.current = null;
     };
   }, []);
 
-  // Upload image source whenever it changes
+  // Re-upload GPU texture & force immediate redraw whenever imageSource or imageVersion changes
   useEffect(() => {
     const renderer = rendererRef.current;
     if (!renderer || !imageSource) return;
+    const cur = latestRef.current;
     renderer.setImage(imageSource);
-    renderer.render(preset, {
-      splitRatio: splitEnabled ? splitRatio : 0,
-      compareOriginal,
-      monochromeLuminance,
+    renderer.render(cur.preset, {
+      splitRatio: cur.splitEnabled ? cur.splitRatio : 0,
+      compareOriginal: cur.compareOriginal,
+      monochromeLuminance: cur.monochromeLuminance,
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [imageSource]);
+  }, [imageSource, imageVersion]);
 
   // Re-render on every preset or view option change via requestAnimationFrame
   useEffect(() => {
@@ -83,6 +127,7 @@ export function ProofingCanvas({
   }, [
     preset,
     imageSource,
+    imageVersion,
     splitEnabled,
     splitRatio,
     compareOriginal,
@@ -226,7 +271,9 @@ export function ProofingCanvas({
         </div>
 
         <div className="vk-sd-stage-meta font-mono">
-          <span>{imageLabel}</span>
+          <span>
+            {imageMeta.name} · {imageMeta.width}×{imageMeta.height}
+          </span>
           <span aria-hidden="true">·</span>
           <span>{backend === "webgl2" ? "WEBGL2" : "CANVAS 2D"}</span>
         </div>
@@ -250,40 +297,49 @@ export function ProofingCanvas({
           }
         }}
       >
-        <div
-          className="vk-sd-canvas-frame"
-          data-split-active={splitEnabled ? "true" : "false"}
-          onPointerDown={handleSplitPointerDown}
-          onPointerMove={handleSplitPointerMove}
-          onPointerUp={handleSplitPointerUp}
-          onPointerCancel={handleSplitPointerUp}
-        >
-          <canvas ref={canvasRef} className="vk-sd-canvas" />
+        {imageError && (
+          <div className="vk-sd-canvas-error" role="alert">
+            <AlertTriangle size={14} strokeWidth={1.6} aria-hidden="true" />
+            <span>{imageError}</span>
+          </div>
+        )}
 
-          {/* Before / After Split Line Overlay */}
-          {splitEnabled && !compareOriginal && (
-            <>
-              <div
-                className="vk-sd-split-line"
-                style={{ left: `${(splitRatio * 100).toFixed(2)}%` }}
-                aria-hidden="true"
-              >
-                <span className="vk-sd-split-handle" />
-              </div>
+        <div className="vk-sd-canvas-stage-inner">
+          <div
+            className="vk-sd-canvas-frame"
+            data-split-active={splitEnabled ? "true" : "false"}
+            onPointerDown={handleSplitPointerDown}
+            onPointerMove={handleSplitPointerMove}
+            onPointerUp={handleSplitPointerUp}
+            onPointerCancel={handleSplitPointerUp}
+          >
+            <canvas ref={canvasRef} className="vk-sd-canvas" />
+
+            {/* Before / After Split Line Overlay */}
+            {splitEnabled && !compareOriginal && (
+              <>
+                <div
+                  className="vk-sd-split-line"
+                  style={{ left: `${(splitRatio * 100).toFixed(2)}%` }}
+                  aria-hidden="true"
+                >
+                  <span className="vk-sd-split-handle" />
+                </div>
+                <span className="vk-sd-badge vk-sd-badge-left font-mono">
+                  {t(locale, "sd.canvas.before")}
+                </span>
+                <span className="vk-sd-badge vk-sd-badge-right font-mono">
+                  {t(locale, "sd.canvas.after")}
+                </span>
+              </>
+            )}
+
+            {compareOriginal && (
               <span className="vk-sd-badge vk-sd-badge-left font-mono">
-                {t(locale, "sd.canvas.before")}
+                {t(locale, "sd.canvas.originalPreview")}
               </span>
-              <span className="vk-sd-badge vk-sd-badge-right font-mono">
-                {t(locale, "sd.canvas.after")}
-              </span>
-            </>
-          )}
-
-          {compareOriginal && (
-            <span className="vk-sd-badge vk-sd-badge-left font-mono">
-              {t(locale, "sd.canvas.originalPreview")}
-            </span>
-          )}
+            )}
+          </div>
         </div>
 
         {/* Neutral Proofing Footer Strip */}
