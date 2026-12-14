@@ -54,7 +54,13 @@ interface ParameterPanelProps {
   onExportPreset: (format: PresetSourceFormat) => void;
   onCopyJson: () => void;
   onChangePreset: (updater: (prev: UnifiedPreset) => UnifiedPreset) => void;
-  onSaveDraft: (name: string) => void;
+  onSaveDraft: (
+    name: string,
+    options?: { seriesId?: string; tags?: string[] },
+  ) => void;
+  derivedFromId?: string | null;
+  lastSavedRecipeId?: string | null;
+  onNavigateRecipes?: (recipeId?: string) => void;
   onLoadDraft: (draft: StyleDraft) => void;
   onDeleteDraft: (id: string) => void;
 }
@@ -181,6 +187,9 @@ export function ParameterPanel({
   onCopyJson,
   onChangePreset,
   onSaveDraft,
+  derivedFromId,
+  lastSavedRecipeId,
+  onNavigateRecipes,
   onLoadDraft,
   onDeleteDraft,
 }: ParameterPanelProps) {
@@ -195,6 +204,8 @@ export function ParameterPanel({
   const [activeHsl, setActiveHsl] = useState<HslColorKey>("orange");
   const [activeZone, setActiveZone] = useState<GradingZone>("shadows");
   const [draftName, setDraftName] = useState("");
+  const [draftSeries, setDraftSeries] = useState("");
+  const [draftTags, setDraftTags] = useState("");
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState("");
 
@@ -1163,23 +1174,42 @@ export function ParameterPanel({
         )}
       </section>
 
-      {/* Local Drafts Section */}
+      {/* Save to Recipes / Local Custom Presets Section */}
       <section className="vk-sd-drafts">
         <div className="vk-sd-drafts-head">
-          <span className="vk-eyebrow">{t(locale, "sd.drafts.title")}</span>
+          <span className="vk-eyebrow">{t(locale, "sd.saveRecipes.title")}</span>
           <span className="vk-meta font-mono">{drafts.length}</span>
         </div>
+
+        {derivedFromId && (
+          <p className="vk-meta font-mono">
+            {t(locale, "sd.saveRecipes.derivedHint", { id: derivedFromId })}
+          </p>
+        )}
+
         <div className="vk-sd-draft-form">
           <input
             type="text"
             className="vk-sd-text-input"
-            placeholder={t(locale, "sd.drafts.placeholder")}
+            placeholder={
+              derivedFromId && !preset.meta.name.endsWith("(Remix)")
+                ? `${preset.meta.name} (Remix)`
+                : t(locale, "sd.drafts.placeholder")
+            }
             value={draftName}
             onChange={(e) => setDraftName(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
-                onSaveDraft(draftName || preset.meta.name);
+                const parsedTags = draftTags
+                  .split(/[,，]+/)
+                  .map((s) => s.trim())
+                  .filter(Boolean);
+                onSaveDraft(draftName, {
+                  seriesId: draftSeries || undefined,
+                  tags: parsedTags.length > 0 ? parsedTags : undefined,
+                });
                 setDraftName("");
+                setDraftTags("");
               }
             }}
           />
@@ -1187,14 +1217,55 @@ export function ParameterPanel({
             type="button"
             className="vk-sd-mini-btn"
             onClick={() => {
-              onSaveDraft(draftName || preset.meta.name);
+              const parsedTags = draftTags
+                .split(/[,，]+/)
+                .map((s) => s.trim())
+                .filter(Boolean);
+              onSaveDraft(draftName, {
+                seriesId: draftSeries || undefined,
+                tags: parsedTags.length > 0 ? parsedTags : undefined,
+              });
               setDraftName("");
+              setDraftTags("");
             }}
           >
             <Bookmark size={12} strokeWidth={1.6} aria-hidden="true" />
-            <span>{t(locale, "sd.drafts.save")}</span>
+            <span>{t(locale, "sd.saveRecipes.button")}</span>
           </button>
         </div>
+
+        <div className="vk-sd-draft-form">
+          <select
+            aria-label={t(locale, "sd.saveRecipes.seriesLabel")}
+            className="vk-sd-select"
+            value={draftSeries}
+            onChange={(e) => setDraftSeries(e.target.value)}
+          >
+            <option value="">{t(locale, "sd.saveRecipes.seriesDefault")}</option>
+            <option value="fujifilm-sim">{t(locale, "pl.series.fujifilm-sim")}</option>
+            <option value="sony-creative-look">{t(locale, "pl.series.sony-creative-look")}</option>
+            <option value="cinema-look">{t(locale, "pl.series.cinema-look")}</option>
+            <option value="classic-film">{t(locale, "pl.series.classic-film")}</option>
+          </select>
+          <input
+            type="text"
+            className="vk-sd-text-input"
+            placeholder={t(locale, "sd.saveRecipes.tagsPlaceholder")}
+            value={draftTags}
+            onChange={(e) => setDraftTags(e.target.value)}
+          />
+        </div>
+
+        {lastSavedRecipeId && onNavigateRecipes && (
+          <button
+            type="button"
+            className="vk-action-link"
+            onClick={() => onNavigateRecipes(lastSavedRecipeId)}
+          >
+            <span>{t(locale, "sd.actions.viewInRecipes")}</span>
+          </button>
+        )}
+
         {drafts.length === 0 ? (
           <p className="vk-meta">{t(locale, "sd.drafts.empty")}</p>
         ) : (

@@ -8,10 +8,13 @@ export type ToolCategory =
 
 export type ToolStatus = "planned" | "beta" | "stable";
 
-/** Context passed when launching a tool from a knowledge document. */
+/** Context passed when launching a tool from a knowledge document or Recipes page. */
 export interface ToolLaunchContext {
   sourceDocId?: string;
+  sourceTab?: "recipes";
   recipeIds?: string[];
+  /** Optional full JSON preset object (supports both built-in and local custom recipes). */
+  initialPreset?: Record<string, unknown>;
   palette?: string[];
   referenceImages?: string[];
   /** Optional target prompt ID for direct deep-linking into Prompt Studio workbench. */
@@ -25,6 +28,7 @@ export interface ToolViewProps {
   mode: "full" | "embed";
   context?: ToolLaunchContext;
   onNavigateDoc?: (docId: string) => void;
+  onNavigateRecipes?: (recipeId?: string) => void;
 }
 
 /** Declarative manifest registered in `src/tools/registry.ts`. */

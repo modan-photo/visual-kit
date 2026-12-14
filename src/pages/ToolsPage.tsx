@@ -15,6 +15,9 @@ interface ToolsPageProps {
   assetBaseUrl?: string;
   selectedToolId?: string;
   sourceDocId?: string;
+  sourceTab?: "recipes";
+  recipeId?: string;
+  initialPreset?: Record<string, unknown> | null;
   promptId?: string;
   skillId?: string;
   onNavigate: (next: RouteState) => void;
@@ -83,6 +86,9 @@ export function ToolsPage({
   assetBaseUrl,
   selectedToolId,
   sourceDocId,
+  sourceTab,
+  recipeId,
+  initialPreset,
   promptId,
   skillId,
   onNavigate,
@@ -97,7 +103,16 @@ export function ToolsPage({
   );
 
   const launchContext = useMemo(() => {
-    if (!sourceDocId && !promptId && !skillId) return undefined;
+    if (
+      !sourceDocId &&
+      !sourceTab &&
+      !recipeId &&
+      !initialPreset &&
+      !promptId &&
+      !skillId
+    ) {
+      return undefined;
+    }
     const matchedDoc = sourceDocId
       ? index.docs.find(
           (doc) => doc.id.toLowerCase() === sourceDocId.toLowerCase(),
@@ -108,12 +123,29 @@ export function ToolsPage({
       : sourceDocId
         ? { sourceDocId }
         : {};
+    const mergedRecipeIds = recipeId
+      ? [recipeId, ...(base.recipeIds ?? []).filter((id) => id !== recipeId)]
+      : base.recipeIds;
     return {
       ...base,
+      ...(sourceTab ? { sourceTab } : {}),
+      ...(mergedRecipeIds && mergedRecipeIds.length > 0
+        ? { recipeIds: mergedRecipeIds }
+        : {}),
+      ...(initialPreset ? { initialPreset } : {}),
       ...(promptId ? { promptId } : {}),
       ...(skillId ? { skillId } : {}),
     };
-  }, [assetBaseUrl, index.docs, promptId, skillId, sourceDocId]);
+  }, [
+    assetBaseUrl,
+    index.docs,
+    initialPreset,
+    promptId,
+    recipeId,
+    skillId,
+    sourceDocId,
+    sourceTab,
+  ]);
 
   if (selectedToolId) {
     const ToolComponent = activeTool?.component;
@@ -132,6 +164,25 @@ export function ToolsPage({
               <ArrowLeft size={14} strokeWidth={1.6} aria-hidden="true" />
               <span>{t(locale, "tools.backToStudio")}</span>
             </button>
+
+            {sourceTab === "recipes" && (
+              <>
+                <span aria-hidden="true" className="vk-pipe-sep shrink-0">
+                  |
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    onNavigate({ tab: "recipes", recipeId: recipeId })
+                  }
+                  className="vk-action-link min-w-0 truncate"
+                >
+                  <span className="truncate">
+                    {t(locale, "tools.backToRecipes")}
+                  </span>
+                </button>
+              </>
+            )}
 
             {sourceDocId && (
               <>
@@ -207,6 +258,9 @@ export function ToolsPage({
               mode={isEmbedded ? "embed" : "full"}
               context={launchContext}
               onNavigateDoc={(docId) => onNavigate({ tab: "kb", topicId: docId })}
+              onNavigateRecipes={(targetRecipeId) =>
+                onNavigate({ tab: "recipes", recipeId: targetRecipeId })
+              }
             />
           </Suspense>
         ) : (

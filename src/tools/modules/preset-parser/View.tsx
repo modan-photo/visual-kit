@@ -17,7 +17,9 @@ import {
 import {
   BUILTIN_SEED_ENTRIES,
   buildPresetLibraryEntries,
+  getCustomRecipeById,
   groupLibraryBySeries,
+  subscribeCustomRecipes,
   type PresetLibraryEntry,
 } from "@tools/shared/preset-library";
 import type { ImageSource } from "@tools/shared/renderer/grading-renderer";
@@ -65,6 +67,7 @@ export default function StyleDesignerView({
   mode,
   context,
   onNavigateDoc,
+  onNavigateRecipes,
 }: ToolViewProps) {
   const { index, locale, assetBaseUrl } = useToolEnvironment();
   const recipes = useMemo(() => index?.recipes ?? [], [index]);
@@ -79,8 +82,18 @@ export default function StyleDesignerView({
   const [copiedJson, setCopiedJson] = useState(false);
 
   const [activeEntryId, setActiveEntryId] = useState<string | null>(null);
+  const [derivedFromId, setDerivedFromId] = useState<string | null>(null);
+  const [lastSavedRecipeId, setLastSavedRecipeId] = useState<string | null>(
+    null,
+  );
   const [libraryOpen, setLibraryOpen] = useState(false);
   const [drafts, setDrafts] = useState<StyleDraft[]>(() => listStyleDrafts());
+
+  useEffect(() => {
+    return subscribeCustomRecipes(() => {
+      setDrafts(listStyleDrafts());
+    });
+  }, []);
 
   const libraryEntries = useMemo(
     () => buildPresetLibraryEntries(BUILTIN_SEED_ENTRIES, recipes, drafts),
@@ -115,6 +128,19 @@ export default function StyleDesignerView({
   const loadKbRecipe = useCallback(
     async (recipeId: string) => {
       if (!recipeId) return;
+      // Check unified local custom recipes store first
+      const localMatch = getCustomRecipeById(recipeId);
+      if (localMatch) {
+        setPreset(clonePreset(localMatch.preset));
+        setParseInfo(null);
+        setActiveEntryId(localMatch.id);
+        setDerivedFromId(localMatch.id);
+        notify(
+          t(locale, "sd.status.loadedRecipe", { name: localMatch.name }),
+        );
+        return;
+      }
+
       const lower = recipeId.trim().toLowerCase();
       const matched = recipes.find(
         (r) =>
@@ -132,6 +158,7 @@ export default function StyleDesignerView({
         setPreset(result.preset);
         setParseInfo(result);
         setActiveEntryId(matched?.preset_id ?? recipeId);
+        setDerivedFromId(result.preset.meta.id);
         notify(
           t(locale, "sd.status.loadedRecipe", {
             name: result.preset.meta.name,
@@ -148,21 +175,46 @@ export default function StyleDesignerView({
     [assetBaseUrl, locale, notify, recipes],
   );
 
-  // Auto-load first linked recipe when launched from a knowledge note, or Classic Chrome seed by default
+  // Auto-load initialPreset / linked recipe from launch context, or Classic Chrome seed by default
   useEffect(() => {
-    if (initialRecipeLoadedRef.current) return;
+    if (context?.initialPreset) {
+      initialRecipeLoadedRef.current = true;
+      try {
+        const result = normalizeJsonPreset(
+          context.initialPreset,
+          context.recipeIds?.[0],
+        );
+        setPreset(result.preset);
+        setParseInfo(null);
+        setActiveEntryId(result.preset.meta.id);
+        setDerivedFromId(result.preset.meta.id);
+        setLastSavedRecipeId(null);
+        notify(
+          t(locale, "sd.status.loadedRecipe", {
+            name: result.preset.meta.name,
+          }),
+        );
+      } catch {
+        // Fallback to recipeId lookup below
+      }
+      return;
+    }
+
     const contextRecipe = context?.recipeIds?.[0];
-    if (contextRecipe && recipes.length > 0) {
+    if (contextRecipe) {
       initialRecipeLoadedRef.current = true;
       void loadKbRecipe(contextRecipe);
       return;
     }
-    if (!contextRecipe && BUILTIN_SEED_ENTRIES[0]?.preset) {
+
+    if (initialRecipeLoadedRef.current) return;
+    if (BUILTIN_SEED_ENTRIES[0]?.preset) {
       initialRecipeLoadedRef.current = true;
       setPreset(clonePreset(BUILTIN_SEED_ENTRIES[0].preset));
       setActiveEntryId(BUILTIN_SEED_ENTRIES[0].id);
+      setDerivedFromId(BUILTIN_SEED_ENTRIES[0].id);
     }
-  }, [context?.recipeIds, loadKbRecipe, recipes.length]);
+  }, [context?.initialPreset, context?.recipeIds, loadKbRecipe, notify]);
 
   const handleImportPresetText = useCallback(
     (filename: string, text: string) => {
@@ -244,25 +296,39 @@ export default function StyleDesignerView({
     [handleImportPresetText, handleLoadImageFile],
   );
 
+  const prepareExportPreset = useCallback((): UnifiedPreset => {
+    const out = clonePreset(preset);
+    out.schema_version = out.schema_version || "1.0.0";
+    out.process_version = out.process_version || "acr-2024";
+    out.meta.created_at =
+      out.meta.created_at || new Date().toISOString().slice(0, 10);
+    if (derivedFromId && !out.meta.derived_from && out.meta.id !== derivedFromId) {
+      out.meta.derived_from = derivedFromId;
+    }
+    return out;
+  }, [derivedFromId, preset]);
+
   const handleExport = useCallback(
     (format: PresetSourceFormat) => {
-      const { content, mimeType, extension } = exportPreset(preset, format);
-      const filename = `${safeSlug(preset.meta.name || preset.meta.id)}.${extension}`;
+      const normalized = prepareExportPreset();
+      const { content, mimeType, extension } = exportPreset(normalized, format);
+      const filename = `${safeSlug(normalized.meta.name || normalized.meta.id)}.${extension}`;
       triggerDownload(content, filename, mimeType);
       notify(t(locale, "sd.status.exported", { file: filename }));
     },
-    [locale, notify, preset],
+    [locale, notify, prepareExportPreset],
   );
 
   const handleCopyJson = useCallback(async () => {
-    const { content } = exportPreset(preset, "json");
+    const normalized = prepareExportPreset();
+    const { content } = exportPreset(normalized, "json");
     const ok = await copyPlainText(content);
     if (ok) {
       setCopiedJson(true);
       notify(t(locale, "sd.status.copiedJson"));
       window.setTimeout(() => setCopiedJson(false), 1800);
     }
-  }, [locale, notify, preset]);
+  }, [locale, notify, prepareExportPreset]);
 
   const handleResetSamplePhoto = useCallback(() => {
     uploadSeqRef.current += 1;
@@ -286,18 +352,32 @@ export default function StyleDesignerView({
   }, [locale, notify]);
 
   const handleSaveDraft = useCallback(
-    (name: string) => {
-      const updated = saveStyleDraft(name, preset);
-      if (updated) {
-        setDrafts(updated);
+    (
+      name: string,
+      options?: { seriesId?: string; tags?: string[] },
+    ) => {
+      const fallbackRemix =
+        derivedFromId && !preset.meta.name.endsWith("(Remix)")
+          ? `${preset.meta.name} (Remix)`
+          : preset.meta.name;
+      const res = saveStyleDraft(name.trim() || fallbackRemix, preset, {
+        seriesId: options?.seriesId,
+        tags: options?.tags,
+        derivedFrom: derivedFromId ?? undefined,
+      });
+      if (res.ok) {
+        setDrafts(res.records);
+        setPreset(clonePreset(res.record.preset));
+        setActiveEntryId(res.record.id);
+        setLastSavedRecipeId(res.record.id);
         notify(
-          t(locale, "sd.status.draftSaved", { name: name || preset.meta.name }),
+          t(locale, "sd.status.savedToRecipes", { name: res.record.name }),
         );
       } else {
         setErrorMsg(t(locale, "sd.error.storage"));
       }
     },
-    [locale, notify, preset],
+    [derivedFromId, locale, notify, preset],
   );
 
   const handleSelectLibraryEntry = useCallback(
@@ -306,6 +386,8 @@ export default function StyleDesignerView({
         setPreset(clonePreset(entry.preset));
         setParseInfo(null);
         setActiveEntryId(entry.id);
+        setDerivedFromId(entry.id);
+        setLastSavedRecipeId(null);
         notify(t(locale, "sd.status.loadedRecipe", { name: entry.name }));
         return;
       }
@@ -435,6 +517,15 @@ export default function StyleDesignerView({
             <div className="vk-sd-inline-status" data-tone="info" role="status">
               <Check size={13} strokeWidth={1.6} aria-hidden="true" />
               <span>{statusMsg}</span>
+              {lastSavedRecipeId && onNavigateRecipes && (
+                <button
+                  type="button"
+                  className="vk-action-link shrink-0"
+                  onClick={() => onNavigateRecipes(lastSavedRecipeId)}
+                >
+                  {t(locale, "sd.actions.viewInRecipes")}
+                </button>
+              )}
             </div>
           )}
 
@@ -491,6 +582,9 @@ export default function StyleDesignerView({
           onCopyJson={() => void handleCopyJson()}
           onChangePreset={setPreset}
           onSaveDraft={handleSaveDraft}
+          derivedFromId={derivedFromId}
+          lastSavedRecipeId={lastSavedRecipeId}
+          onNavigateRecipes={onNavigateRecipes}
           onLoadDraft={handleLoadDraft}
           onDeleteDraft={handleDeleteDraft}
         />

@@ -87,6 +87,9 @@ export function normalizeJsonPreset(
     if (typeof meta.series_order === "number" && Number.isFinite(meta.series_order)) {
       base.meta.series_order = meta.series_order;
     }
+    if (typeof meta.derived_from === "string" && meta.derived_from.trim()) {
+      base.meta.derived_from = meta.derived_from.trim();
+    }
     if (Array.isArray(meta.tags)) {
       base.meta.tags = meta.tags
         .filter((t): t is string => typeof t === "string")

@@ -10,6 +10,7 @@ export interface RouteState {
   recipeId?: string;
   toolId?: string;
   sourceDocId?: string;
+  sourceTab?: "recipes";
   promptId?: string;
   skillId?: string;
 }
@@ -54,10 +55,13 @@ export function parseHashRoute(hash: string): RouteState {
     const toolFromSegment = segments[1]
       ? decodeURIComponent(segments[1])
       : undefined;
+    const fromTab = params.get("fromTab");
     return {
       tab: "tools",
       toolId: params.get("tool") ?? toolFromSegment ?? undefined,
       sourceDocId: params.get("from") ?? undefined,
+      sourceTab: fromTab === "recipes" ? "recipes" : undefined,
+      recipeId: params.get("recipe") ?? undefined,
       promptId: params.get("prompt") ?? undefined,
       skillId: params.get("skill") ?? undefined,
     };
@@ -90,6 +94,8 @@ export function serializeHashRoute(route: RouteState): string {
     const base = `#/tools/${encodeURIComponent(route.toolId)}`;
     const params = new URLSearchParams();
     if (route.sourceDocId) params.set("from", route.sourceDocId);
+    if (route.sourceTab) params.set("fromTab", route.sourceTab);
+    if (route.recipeId) params.set("recipe", route.recipeId);
     if (route.promptId) params.set("prompt", route.promptId);
     if (route.skillId) params.set("skill", route.skillId);
     const qs = params.toString();

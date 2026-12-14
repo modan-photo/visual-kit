@@ -1,10 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowRight, Check, Copy, SlidersHorizontal } from "lucide-react";
+import {
+  AlertTriangle,
+  ArrowRight,
+  Check,
+  Code2,
+  Copy,
+  Download,
+  SlidersHorizontal,
+  Trash2,
+  Upload,
+} from "lucide-react";
 import { extractRecipeMetrics } from "../components/RecipeModal";
 import type { Locale } from "../config/modules";
 import { t } from "../i18n";
 import { copyPlainText } from "../lib/clipboard";
 import { resolveContentUrl } from "../lib/paths";
+import {
+  deleteCustomRecipe,
+  importCustomRecipeJson,
+  listCustomRecipes,
+  subscribeCustomRecipes,
+  type CustomRecipeRecord,
+} from "../tools/shared/preset-library";
 import type { ContentIndex, ContentRecipeItem } from "../types/content";
 import type { VisualKitMode } from "../types/contract";
 
@@ -17,6 +34,16 @@ interface RecipesPageProps {
   onSelectRecipe: (recipeId: string) => void;
   onApplyPreset: (preset: Record<string, unknown>) => void;
   onInspectModal: (recipeRef: string) => void;
+  onRemixInDesigner?: (
+    preset: Record<string, unknown>,
+    recipeId?: string,
+  ) => void;
+}
+
+interface UnifiedRecipeListItem extends ContentRecipeItem {
+  source: "builtin" | "local";
+  derived_from?: string;
+  localPreset?: Record<string, unknown>;
 }
 
 function asObj(val: unknown): Record<string, unknown> | null {
@@ -53,6 +80,27 @@ function deriveRecipeSwatches(preset?: Record<string, unknown>): string[] {
   return [shadowTone, midDark, neutralMid, midLight, highlightTone];
 }
 
+function downloadRecipeJson(
+  preset: Record<string, unknown>,
+  fallbackName: string,
+): void {
+  const slug = fallbackName
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  const blob = new Blob([`${JSON.stringify(preset, null, 2)}\n`], {
+    type: "application/json;charset=utf-8",
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `${slug || "recipe"}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 export function RecipesPage({
   index,
   mode,
@@ -62,32 +110,84 @@ export function RecipesPage({
   onSelectRecipe,
   onApplyPreset,
   onInspectModal,
+  onRemixInDesigner,
 }: RecipesPageProps) {
   const isEmbedded = mode === "embedded";
   const isEn = locale === "en";
+  const [sourceFilter, setSourceFilter] = useState<"ALL" | "builtin" | "local">(
+    "ALL",
+  );
   const [activeCategory, setActiveCategory] = useState<string>("ALL");
+  const [localRecipes, setLocalRecipes] = useState<CustomRecipeRecord[]>(() =>
+    listCustomRecipes(),
+  );
   const [loadedPresets, setLoadedPresets] = useState<
     Record<string, Record<string, unknown>>
   >({});
   const [appliedId, setAppliedId] = useState<string | null>(null);
   const [copiedJson, setCopiedJson] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+
+  const [pasteOpen, setPasteOpen] = useState(false);
+  const [pasteText, setPasteText] = useState("");
+  const [importNotice, setImportNotice] = useState<{
+    tone: "info" | "danger";
+    text: string;
+  } | null>(null);
+
   const requestedKeysRef = useRef<Set<string>>(new Set());
   const inspectorRef = useRef<HTMLElement | null>(null);
+  const importFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Sync live with Style Designer saves/deletes
+  useEffect(() => {
+    return subscribeCustomRecipes(() => {
+      setLocalRecipes(listCustomRecipes());
+    });
+  }, []);
+
+  const allRecipes = useMemo<UnifiedRecipeListItem[]>(() => {
+    const locals: UnifiedRecipeListItem[] = localRecipes.map((rec) => ({
+      preset_id: rec.id,
+      name: rec.name,
+      category: rec.preset.meta.series_id || rec.preset.meta.category || "custom",
+      description: rec.preset.meta.description || "",
+      tags: rec.preset.meta.tags ?? [],
+      path: `localStorage/${rec.id}.json`,
+      series_id: rec.preset.meta.series_id,
+      series_name: rec.preset.meta.series_name,
+      derived_from: rec.preset.meta.derived_from,
+      source: "local",
+      localPreset: rec.preset as unknown as Record<string, unknown>,
+    }));
+
+    const builtins: UnifiedRecipeListItem[] = index.recipes.map((r) => ({
+      ...r,
+      source: "builtin",
+    }));
+
+    return [...locals, ...builtins];
+  }, [index.recipes, localRecipes]);
 
   const categories = useMemo(() => {
     const set = new Set<string>();
-    for (const r of index.recipes) {
+    for (const r of allRecipes) {
       if (r.category) set.add(r.category);
     }
     return Array.from(set);
-  }, [index.recipes]);
+  }, [allRecipes]);
 
   const visibleRecipes = useMemo(() => {
-    if (activeCategory === "ALL") return index.recipes;
-    return index.recipes.filter((r) => r.category === activeCategory);
-  }, [activeCategory, index.recipes]);
+    return allRecipes.filter((r) => {
+      if (sourceFilter !== "ALL" && r.source !== sourceFilter) return false;
+      if (activeCategory !== "ALL" && r.category !== activeCategory) {
+        return false;
+      }
+      return true;
+    });
+  }, [activeCategory, allRecipes, sourceFilter]);
 
-  const activeRecipe: ContentRecipeItem | null =
+  const activeRecipe: UnifiedRecipeListItem | null =
     visibleRecipes.find(
       (r) =>
         selectedRecipeId &&
@@ -122,14 +222,22 @@ export function RecipesPage({
     };
   }, [assetBaseUrl, index.recipes]);
 
-  const activeJson = activeRecipe
-    ? (loadedPresets[activeRecipe.preset_id] ?? null)
-    : null;
+  const getRecipeJson = (
+    recipe: UnifiedRecipeListItem,
+  ): Record<string, unknown> | null => {
+    if (recipe.source === "local" && recipe.localPreset) {
+      return recipe.localPreset;
+    }
+    return loadedPresets[recipe.preset_id] ?? null;
+  };
+
+  const activeJson = activeRecipe ? getRecipeJson(activeRecipe) : null;
   const activeMetrics = activeJson
     ? extractRecipeMetrics(activeJson, locale)
     : null;
 
   const handleSelectRecipeCard = (recipeId: string) => {
+    setConfirmDeleteId(null);
     onSelectRecipe(recipeId);
     if (!isEmbedded && typeof window !== "undefined" && window.innerWidth <= 767) {
       onInspectModal(recipeId);
@@ -153,8 +261,8 @@ export function RecipesPage({
     }
   };
 
-  const handleApply = (recipe: ContentRecipeItem) => {
-    const data = loadedPresets[recipe.preset_id];
+  const handleApply = (recipe: UnifiedRecipeListItem) => {
+    const data = getRecipeJson(recipe);
     if (data) {
       onApplyPreset(data);
       setAppliedId(recipe.preset_id);
@@ -164,8 +272,65 @@ export function RecipesPage({
     }
   };
 
+  const handleImportJsonText = (rawText: string, filename?: string) => {
+    const res = importCustomRecipeJson(rawText, filename);
+    if (res.ok) {
+      setLocalRecipes(res.records);
+      setSourceFilter("ALL");
+      setActiveCategory("ALL");
+      onSelectRecipe(res.record.id);
+      setImportNotice({
+        tone: "info",
+        text: t(locale, "recipes.import.success", { name: res.record.name }),
+      });
+      setPasteOpen(false);
+      setPasteText("");
+    } else {
+      setImportNotice({
+        tone: "danger",
+        text:
+          res.error === "storage_unavailable"
+            ? t(locale, "sd.error.storage")
+            : t(locale, "recipes.import.failed", { reason: res.error }),
+      });
+    }
+  };
+
+  const handleDeleteLocal = (id: string) => {
+    const res = deleteCustomRecipe(id);
+    setLocalRecipes(res.records);
+    setConfirmDeleteId(null);
+    if (res.ok) {
+      setImportNotice({
+        tone: "info",
+        text: t(locale, "recipes.delete.success", { id }),
+      });
+    } else {
+      setImportNotice({
+        tone: "danger",
+        text: t(locale, "sd.error.storage"),
+      });
+    }
+  };
+
   return (
     <div className="vk-container py-6 md:py-8">
+      <input
+        ref={importFileInputRef}
+        type="file"
+        accept=".json,application/json"
+        className="sr-only"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) {
+            void file
+              .text()
+              .then((text) => handleImportJsonText(text, file.name));
+          }
+          e.target.value = "";
+        }}
+      />
+
       {/* Header Band */}
       <section
         className="border-b pb-6"
@@ -180,63 +345,159 @@ export function RecipesPage({
         >
           <div>
             <p className="vk-eyebrow">STANDARDIZED RECIPES · 03</p>
-            <h1
-              className={
-                isEmbedded ? "vk-title-md mt-1.5" : "sr-only"
-              }
-            >
+            <h1 className={isEmbedded ? "vk-title-md mt-1.5" : "sr-only"}>
               {isEn ? "Standardized Color Recipes" : "标准调色配方库"}
             </h1>
           </div>
-          <p className="vk-deck max-w-md">
-            {isEn ? (
-              <>
-                Structured JSON presets from{" "}
-                <code className="vk-inline-code">
-                  content/03-parameters-recipes/recipes/
-                </code>{" "}
-                inspected on 18% neutral gray proofing swatches.
-              </>
-            ) : (
-              <>
-                来自{" "}
-                <code className="vk-inline-code">
-                  content/03-parameters-recipes/recipes/
-                </code>{" "}
-                的结构化 JSON 预设，全部色阶预览均衬于 18% 中性灰防偏色画布。
-              </>
-            )}
-          </p>
-        </div>
 
-        {/* Sharp 0px Category Filter Rules (Single-Line Scroll to Prevent EN/ZH Wrap Jump) */}
-        {categories.length > 0 && (
-          <div
-            role="group"
-            aria-label={isEn ? "Filter recipes by category" : "配方分类筛选"}
-            className="vk-nav-scroll mt-5 flex flex-nowrap items-center gap-2 overflow-x-auto"
-          >
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={() => setActiveCategory("ALL")}
-              data-active={activeCategory === "ALL" ? "true" : "false"}
-              className="vk-tag-rule shrink-0 whitespace-nowrap"
+              onClick={() => importFileInputRef.current?.click()}
+              className="vk-action-btn"
             >
-              {isEn ? "ALL RECIPES" : "全部配方"}
+              <Upload size={13} strokeWidth={1.6} aria-hidden="true" />
+              <span>{t(locale, "recipes.import.button")}</span>
             </button>
-            {categories.map((category) => (
+            <button
+              type="button"
+              onClick={() => setPasteOpen((v) => !v)}
+              data-active={pasteOpen ? "true" : "false"}
+              className="vk-tag-rule"
+            >
+              <Code2 size={13} strokeWidth={1.6} aria-hidden="true" />
+              <span>{t(locale, "recipes.import.paste")}</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Inline Paste JSON Drawer */}
+        {pasteOpen && (
+          <div
+            className="mt-4 flex flex-col gap-2 border p-3"
+            style={{
+              backgroundColor: "var(--vk-bg-featured)",
+              borderColor: "var(--vk-border-strong)",
+            }}
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="vk-ui-label">
+                {t(locale, "recipes.import.pasteTitle")}
+              </span>
               <button
-                key={category}
                 type="button"
-                onClick={() => setActiveCategory(category)}
-                data-active={activeCategory === category ? "true" : "false"}
-                className="vk-tag-rule shrink-0 whitespace-nowrap"
+                className="vk-action-link"
+                onClick={() => setPasteOpen(false)}
               >
-                {category}
+                {t(locale, "sd.paste.close")}
               </button>
-            ))}
+            </div>
+            <textarea
+              rows={5}
+              className="w-full border p-2 font-mono text-[12px]"
+              style={{
+                backgroundColor: "var(--vk-bg-base)",
+                borderColor: "var(--vk-border-default)",
+                color: "var(--vk-text-primary)",
+                borderRadius: "var(--vk-radius-none)",
+              }}
+              placeholder={t(locale, "recipes.import.pastePlaceholder")}
+              value={pasteText}
+              onChange={(e) => setPasteText(e.target.value)}
+            />
+            <div className="flex justify-end">
+              <button
+                type="button"
+                className="vk-action-btn"
+                onClick={() => {
+                  if (pasteText.trim()) handleImportJsonText(pasteText);
+                }}
+              >
+                {t(locale, "recipes.import.apply")}
+              </button>
+            </div>
           </div>
         )}
+
+        {/* Import / Delete Status Notice */}
+        {importNotice && (
+          <div
+            role={importNotice.tone === "danger" ? "alert" : "status"}
+            className="mt-3 flex items-center gap-2 border px-3 py-2 font-sans text-[12px]"
+            style={{
+              backgroundColor: "var(--vk-bg-surface)",
+              borderColor: "var(--vk-border-default)",
+              borderLeftWidth: "2px",
+              borderLeftColor:
+                importNotice.tone === "danger"
+                  ? "var(--vk-status-danger)"
+                  : "var(--vk-status-success)",
+              color:
+                importNotice.tone === "danger"
+                  ? "var(--vk-status-danger)"
+                  : "var(--vk-text-primary)",
+            }}
+          >
+            {importNotice.tone === "danger" ? (
+              <AlertTriangle size={13} strokeWidth={1.6} aria-hidden="true" />
+            ) : (
+              <Check size={13} strokeWidth={1.6} aria-hidden="true" />
+            )}
+            <span>{importNotice.text}</span>
+          </div>
+        )}
+
+        {/* Sharp 0px Source & Category Filter Rules (Single-Line Scroll) */}
+        <div
+          role="group"
+          aria-label={t(locale, "recipes.filter.ariaLabel")}
+          className="vk-nav-scroll mt-5 flex flex-nowrap items-center gap-2 overflow-x-auto"
+        >
+          {(
+            [
+              ["ALL", t(locale, "recipes.filter.all")],
+              ["builtin", t(locale, "recipes.filter.builtin")],
+              ["local", t(locale, "recipes.filter.local")],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setSourceFilter(key)}
+              data-active={sourceFilter === key ? "true" : "false"}
+              className="vk-tag-rule shrink-0 whitespace-nowrap"
+            >
+              {label}
+            </button>
+          ))}
+
+          {categories.length > 0 && (
+            <>
+              <span aria-hidden="true" className="vk-pipe-sep shrink-0">
+                |
+              </span>
+              <button
+                type="button"
+                onClick={() => setActiveCategory("ALL")}
+                data-active={activeCategory === "ALL" ? "true" : "false"}
+                className="vk-tag-rule shrink-0 whitespace-nowrap"
+              >
+                {t(locale, "recipes.filter.allCategories")}
+              </button>
+              {categories.map((category) => (
+                <button
+                  key={category}
+                  type="button"
+                  onClick={() => setActiveCategory(category)}
+                  data-active={activeCategory === category ? "true" : "false"}
+                  className="vk-tag-rule shrink-0 whitespace-nowrap"
+                >
+                  {category}
+                </button>
+              ))}
+            </>
+          )}
+        </div>
       </section>
 
       {/* Recipes Broadsheet Grid */}
@@ -245,13 +506,9 @@ export function RecipesPage({
           <div className="py-10">
             <p className="vk-eyebrow">EMPTY ARCHIVE</p>
             <h2 className="vk-title-md mt-2">
-              {isEn ? "No recipes filed yet" : "暂未收录标准配方"}
+              {t(locale, "recipes.empty.title")}
             </h2>
-            <p className="vk-deck mt-2">
-              {isEn
-                ? "Add JSON presets under content/03-parameters-recipes/recipes/ and rebuild the content index."
-                : "在 content/03-parameters-recipes/recipes/ 添加 JSON 配方后重新构建索引即可自动呈现。"}
-            </p>
+            <p className="vk-deck mt-2">{t(locale, "recipes.empty.desc")}</p>
           </div>
         ) : (
           <div
@@ -263,14 +520,13 @@ export function RecipesPage({
           >
             {visibleRecipes.map((recipe) => {
               const isSelected = activeRecipe?.preset_id === recipe.preset_id;
-              const swatches = deriveRecipeSwatches(
-                loadedPresets[recipe.preset_id],
-              );
+              const recipeJson = getRecipeJson(recipe);
+              const swatches = deriveRecipeSwatches(recipeJson ?? undefined);
               const isApplied = appliedId === recipe.preset_id;
 
               return (
                 <article
-                  key={recipe.preset_id}
+                  key={`${recipe.source}:${recipe.preset_id}`}
                   className="flex flex-col border-t pt-4"
                   style={{
                     borderColor: isSelected
@@ -303,10 +559,23 @@ export function RecipesPage({
                     </div>
 
                     <div className="mt-1 flex w-full items-center justify-between gap-2">
-                      <span className="vk-eyebrow font-mono">
-                        {recipe.category || "RECIPE"}
-                      </span>
-                      <span className="vk-meta font-mono">
+                      <div className="flex items-center gap-1.5 min-w-0">
+                        {recipe.source === "local" && (
+                          <span
+                            className="border px-1.5 py-0.5 font-mono text-[10px] uppercase shrink-0"
+                            style={{
+                              borderColor: "var(--vk-border-strong)",
+                              color: "var(--vk-text-primary)",
+                            }}
+                          >
+                            {t(locale, "recipes.badge.local")}
+                          </span>
+                        )}
+                        <span className="vk-eyebrow font-mono truncate">
+                          {recipe.category || "RECIPE"}
+                        </span>
+                      </div>
+                      <span className="vk-meta font-mono shrink-0">
                         {recipe.preset_id}
                       </span>
                     </div>
@@ -373,7 +642,7 @@ export function RecipesPage({
         )}
       </section>
 
-      {/* Active Recipe Inspector Band (Margin White Featured Surface) */}
+      {/* Active Recipe Inspector Band (Featured Surface) */}
       {activeRecipe && (
         <section
           ref={inspectorRef}
@@ -389,20 +658,35 @@ export function RecipesPage({
             style={{ borderColor: "var(--vk-border-default)" }}
           >
             <div>
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
                 <span className="vk-eyebrow">RECIPE INSPECTOR</span>
+                {activeRecipe.source === "local" && (
+                  <span
+                    className="border px-1.5 py-0.5 font-mono text-[10px] uppercase"
+                    style={{
+                      borderColor: "var(--vk-border-strong)",
+                      color: "var(--vk-text-primary)",
+                    }}
+                  >
+                    {t(locale, "recipes.badge.local")}
+                  </span>
+                )}
                 <span aria-hidden="true" className="vk-pipe-sep">
                   |
                 </span>
                 <span className="vk-meta font-mono">
                   {activeRecipe.preset_id}
                 </span>
-                {activeRecipe.category && (
+                {activeRecipe.derived_from && (
                   <>
                     <span aria-hidden="true" className="vk-pipe-sep">
                       |
                     </span>
-                    <span className="vk-meta">{activeRecipe.category}</span>
+                    <span className="vk-meta font-mono">
+                      {t(locale, "recipes.inspector.derivedFrom", {
+                        id: activeRecipe.derived_from,
+                      })}
+                    </span>
                   </>
                 )}
               </div>
@@ -414,31 +698,93 @@ export function RecipesPage({
               )}
             </div>
 
-            <button
-              type="button"
-              onClick={() => handleApply(activeRecipe)}
-              className="vk-action-btn"
-              style={
-                appliedId === activeRecipe.preset_id
-                  ? {
-                      borderColor: "var(--vk-status-success)",
-                      color: "var(--vk-status-success)",
-                    }
-                  : undefined
-              }
-            >
-              {appliedId === activeRecipe.preset_id ? (
-                <>
-                  <Check size={14} strokeWidth={1.6} aria-hidden="true" />
-                  <span>{isEn ? "DISPATCHED" : "已回传宿主"}</span>
-                </>
-              ) : (
-                <>
-                  <span>{isEn ? "APPLY PRESET" : "应用此预设"}</span>
-                  <ArrowRight size={14} strokeWidth={1.6} aria-hidden="true" />
-                </>
+            {/* Inspector Action Controls */}
+            <div className="flex flex-wrap items-center gap-2">
+              {onRemixInDesigner && activeJson && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onRemixInDesigner(activeJson, activeRecipe.preset_id)
+                  }
+                  className="vk-action-btn"
+                >
+                  <SlidersHorizontal
+                    size={13}
+                    strokeWidth={1.6}
+                    aria-hidden="true"
+                  />
+                  <span>{t(locale, "recipes.action.remix")}</span>
+                </button>
               )}
-            </button>
+
+              {activeJson && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    downloadRecipeJson(
+                      activeJson,
+                      activeRecipe.name || activeRecipe.preset_id,
+                    )
+                  }
+                  className="vk-tag-rule"
+                >
+                  <Download size={13} strokeWidth={1.6} aria-hidden="true" />
+                  <span>{t(locale, "recipes.action.downloadJson")}</span>
+                </button>
+              )}
+
+              {activeRecipe.source === "local" && (
+                confirmDeleteId === activeRecipe.preset_id ? (
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteLocal(activeRecipe.preset_id)}
+                    className="vk-tag-rule"
+                    style={{
+                      borderColor: "var(--vk-status-danger)",
+                      color: "var(--vk-status-danger)",
+                    }}
+                  >
+                    <Trash2 size={13} strokeWidth={1.6} aria-hidden="true" />
+                    <span>{t(locale, "recipes.action.confirmDelete")}</span>
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDeleteId(activeRecipe.preset_id)}
+                    className="vk-tag-rule"
+                  >
+                    <Trash2 size={13} strokeWidth={1.6} aria-hidden="true" />
+                    <span>{t(locale, "recipes.action.delete")}</span>
+                  </button>
+                )
+              )}
+
+              <button
+                type="button"
+                onClick={() => handleApply(activeRecipe)}
+                className="vk-action-btn"
+                style={
+                  appliedId === activeRecipe.preset_id
+                    ? {
+                        borderColor: "var(--vk-status-success)",
+                        color: "var(--vk-status-success)",
+                      }
+                    : undefined
+                }
+              >
+                {appliedId === activeRecipe.preset_id ? (
+                  <>
+                    <Check size={14} strokeWidth={1.6} aria-hidden="true" />
+                    <span>{isEn ? "DISPATCHED" : "已回传宿主"}</span>
+                  </>
+                ) : (
+                  <>
+                    <span>{isEn ? "APPLY PRESET" : "应用此预设"}</span>
+                    <ArrowRight size={14} strokeWidth={1.6} aria-hidden="true" />
+                  </>
+                )}
+              </button>
+            </div>
           </div>
 
           {activeMetrics && (

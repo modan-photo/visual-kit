@@ -1,5 +1,13 @@
 import { useState } from "react";
-import { ArrowRight, Check, Copy, X } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  Copy,
+  Download,
+  SlidersHorizontal,
+  Trash2,
+  X,
+} from "lucide-react";
 import { DialogShell } from "./DialogShell";
 import type { Locale } from "../config/modules";
 import { t } from "../i18n";
@@ -9,10 +17,13 @@ import type { VisualKitMode } from "../types/contract";
 interface RecipeModalProps {
   preset: Record<string, unknown> | null;
   presetLabel?: string;
+  isLocal?: boolean;
   locale?: Locale;
   mode?: VisualKitMode;
   onClose: () => void;
   onApplyPreset?: (preset: Record<string, unknown>) => void;
+  onRemixInDesigner?: (preset: Record<string, unknown>) => void;
+  onDeleteLocal?: () => void;
 }
 
 interface MetricItem {
@@ -163,13 +174,17 @@ export function extractRecipeMetrics(
 export function RecipeModal({
   preset,
   presetLabel,
+  isLocal = false,
   locale = "zh",
   mode = "standalone",
   onClose,
   onApplyPreset,
+  onRemixInDesigner,
+  onDeleteLocal,
 }: RecipeModalProps) {
   const [copied, setCopied] = useState(false);
   const [applied, setApplied] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const isEn = locale === "en";
 
   if (!preset) return null;
@@ -190,6 +205,24 @@ export function RecipeModal({
       setCopied(true);
       setTimeout(() => setCopied(false), 1800);
     }
+  };
+
+  const handleDownloadJson = () => {
+    const slug = (name || id)
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, "-")
+      .replace(/^-+|-+$/g, "");
+    const blob = new Blob([`${rawJson}\n`], {
+      type: "application/json;charset=utf-8",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `${slug || "recipe"}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   };
 
   const handleApply = () => {
@@ -222,6 +255,17 @@ export function RecipeModal({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
               <span className="vk-eyebrow">RECIPE</span>
+              {isLocal && (
+                <span
+                  className="border px-1.5 py-0.5 font-mono text-[10px] uppercase"
+                  style={{
+                    borderColor: "var(--vk-border-strong)",
+                    color: "var(--vk-text-primary)",
+                  }}
+                >
+                  {t(locale, "recipes.badge.local")}
+                </span>
+              )}
               <span className="vk-meta font-mono">{id}</span>
               {typeof preset.schema_version === "string" && (
                 <span className="vk-meta font-mono">
@@ -359,11 +403,35 @@ export function RecipeModal({
                 ? "Pass standardized JSON preset to host grading engine."
                 : "将标准参数对象传递给宿主调色引擎。"}
           </span>
-          <div className="flex w-full items-center justify-between gap-2 md:w-auto md:justify-end md:gap-3">
+          <div className="flex w-full flex-wrap items-center justify-between gap-2 md:w-auto md:justify-end md:gap-2.5">
+            {onRemixInDesigner && (
+              <button
+                type="button"
+                onClick={() => onRemixInDesigner(preset)}
+                className="vk-action-btn"
+              >
+                <SlidersHorizontal
+                  size={13}
+                  strokeWidth={1.6}
+                  aria-hidden="true"
+                />
+                <span>{t(locale, "recipes.action.remix")}</span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              onClick={handleDownloadJson}
+              className="vk-tag-rule"
+            >
+              <Download size={13} strokeWidth={1.6} aria-hidden="true" />
+              <span>{t(locale, "recipes.action.downloadJson")}</span>
+            </button>
+
             <button
               type="button"
               onClick={handleCopy}
-              className="vk-action-btn flex-1 md:flex-none"
+              className="vk-tag-rule"
               style={
                 copied
                   ? {
@@ -375,20 +443,50 @@ export function RecipeModal({
             >
               {copied ? (
                 <>
-                  <Check size={14} strokeWidth={1.6} aria-hidden="true" />
+                  <Check size={13} strokeWidth={1.6} aria-hidden="true" />
                   <span>{isEn ? "COPIED" : "已复制"}</span>
                 </>
               ) : (
                 <>
-                  <Copy size={14} strokeWidth={1.6} aria-hidden="true" />
+                  <Copy size={13} strokeWidth={1.6} aria-hidden="true" />
                   <span>{isEn ? "COPY JSON" : "复制 JSON"}</span>
                 </>
               )}
             </button>
+
+            {isLocal && onDeleteLocal && (
+              confirmDelete ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmDelete(false);
+                    onDeleteLocal();
+                  }}
+                  className="vk-tag-rule"
+                  style={{
+                    borderColor: "var(--vk-status-danger)",
+                    color: "var(--vk-status-danger)",
+                  }}
+                >
+                  <Trash2 size={13} strokeWidth={1.6} aria-hidden="true" />
+                  <span>{t(locale, "recipes.action.confirmDelete")}</span>
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(true)}
+                  className="vk-tag-rule"
+                >
+                  <Trash2 size={13} strokeWidth={1.6} aria-hidden="true" />
+                  <span>{t(locale, "recipes.action.delete")}</span>
+                </button>
+              )
+            )}
+
             <button
               type="button"
               onClick={handleApply}
-              className="vk-action-btn flex-1 md:flex-none"
+              className="vk-action-btn"
               style={
                 applied
                   ? {
