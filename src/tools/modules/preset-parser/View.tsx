@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AlertTriangle, Check, RotateCcw } from "lucide-react";
+import { AlertTriangle, Check, RotateCcw, Save } from "lucide-react";
 import { useToolEnvironment } from "@/core/tool-environment";
 import { t } from "@/i18n";
 import { copyPlainText } from "@/lib/clipboard";
@@ -17,9 +17,7 @@ import {
 import {
   BUILTIN_SEED_ENTRIES,
   buildPresetLibraryEntries,
-  getCustomRecipeById,
   groupLibraryBySeries,
-  subscribeCustomRecipes,
   type PresetLibraryEntry,
 } from "@tools/shared/preset-library";
 import type { ImageSource } from "@tools/shared/renderer/grading-renderer";
@@ -29,14 +27,9 @@ import {
 } from "@tools/shared/renderer/image-loader";
 import { createDefaultSampleImage } from "@tools/shared/renderer/sample-image";
 import type { ToolViewProps } from "@tools/types";
-import {
-  deleteStyleDraft,
-  listStyleDrafts,
-  saveStyleDraft,
-  type StyleDraft,
-} from "./drafts";
 import { ParameterPanel } from "./ParameterPanel";
 import { ProofingCanvas, type PreviewImageMeta } from "./ProofingCanvas";
+import { SaveRecipeModal } from "./SaveRecipeModal";
 
 function triggerDownload(
   content: string,
@@ -67,7 +60,6 @@ export default function StyleDesignerView({
   mode,
   context,
   onNavigateDoc,
-  onNavigateRecipes,
 }: ToolViewProps) {
   const { index, locale, assetBaseUrl } = useToolEnvironment();
   const recipes = useMemo(() => index?.recipes ?? [], [index]);
@@ -83,21 +75,12 @@ export default function StyleDesignerView({
 
   const [activeEntryId, setActiveEntryId] = useState<string | null>(null);
   const [derivedFromId, setDerivedFromId] = useState<string | null>(null);
-  const [lastSavedRecipeId, setLastSavedRecipeId] = useState<string | null>(
-    null,
-  );
+  const [saveModalOpen, setSaveModalOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
-  const [drafts, setDrafts] = useState<StyleDraft[]>(() => listStyleDrafts());
-
-  useEffect(() => {
-    return subscribeCustomRecipes(() => {
-      setDrafts(listStyleDrafts());
-    });
-  }, []);
 
   const libraryEntries = useMemo(
-    () => buildPresetLibraryEntries(BUILTIN_SEED_ENTRIES, recipes, drafts),
-    [drafts, recipes],
+    () => buildPresetLibraryEntries(BUILTIN_SEED_ENTRIES, recipes, []),
+    [recipes],
   );
   const libraryGroups = useMemo(
     () => groupLibraryBySeries(libraryEntries),
@@ -128,19 +111,6 @@ export default function StyleDesignerView({
   const loadKbRecipe = useCallback(
     async (recipeId: string) => {
       if (!recipeId) return;
-      // Check unified local custom recipes store first
-      const localMatch = getCustomRecipeById(recipeId);
-      if (localMatch) {
-        setPreset(clonePreset(localMatch.preset));
-        setParseInfo(null);
-        setActiveEntryId(localMatch.id);
-        setDerivedFromId(localMatch.id);
-        notify(
-          t(locale, "sd.status.loadedRecipe", { name: localMatch.name }),
-        );
-        return;
-      }
-
       const lower = recipeId.trim().toLowerCase();
       const matched = recipes.find(
         (r) =>
@@ -188,7 +158,6 @@ export default function StyleDesignerView({
         setParseInfo(null);
         setActiveEntryId(result.preset.meta.id);
         setDerivedFromId(result.preset.meta.id);
-        setLastSavedRecipeId(null);
         notify(
           t(locale, "sd.status.loadedRecipe", {
             name: result.preset.meta.name,
@@ -351,35 +320,6 @@ export default function StyleDesignerView({
     notify(t(locale, "sd.status.paramsReset"));
   }, [locale, notify]);
 
-  const handleSaveDraft = useCallback(
-    (
-      name: string,
-      options?: { seriesId?: string; tags?: string[] },
-    ) => {
-      const fallbackRemix =
-        derivedFromId && !preset.meta.name.endsWith("(Remix)")
-          ? `${preset.meta.name} (Remix)`
-          : preset.meta.name;
-      const res = saveStyleDraft(name.trim() || fallbackRemix, preset, {
-        seriesId: options?.seriesId,
-        tags: options?.tags,
-        derivedFrom: derivedFromId ?? undefined,
-      });
-      if (res.ok) {
-        setDrafts(res.records);
-        setPreset(clonePreset(res.record.preset));
-        setActiveEntryId(res.record.id);
-        setLastSavedRecipeId(res.record.id);
-        notify(
-          t(locale, "sd.status.savedToRecipes", { name: res.record.name }),
-        );
-      } else {
-        setErrorMsg(t(locale, "sd.error.storage"));
-      }
-    },
-    [derivedFromId, locale, notify, preset],
-  );
-
   const handleSelectLibraryEntry = useCallback(
     (entry: PresetLibraryEntry) => {
       if (entry.preset) {
@@ -387,7 +327,6 @@ export default function StyleDesignerView({
         setParseInfo(null);
         setActiveEntryId(entry.id);
         setDerivedFromId(entry.id);
-        setLastSavedRecipeId(null);
         notify(t(locale, "sd.status.loadedRecipe", { name: entry.name }));
         return;
       }
@@ -449,19 +388,16 @@ export default function StyleDesignerView({
     [activeEntryId, activeSeriesGroup, handleSelectLibraryEntry],
   );
 
-  const handleLoadDraft = useCallback(
-    (draft: StyleDraft) => {
-      setPreset(clonePreset(draft.preset));
-      setParseInfo(null);
-      setActiveEntryId(draft.id);
-      notify(t(locale, "sd.status.draftLoaded", { name: draft.name }));
+  const handleSavedRecipeJson = useCallback(
+    (info: { presetId: string; filename: string }) => {
+      notify(
+        t(locale, "sd.status.downloadedForRepo", {
+          path: `content/03-parameters-recipes/recipes/${info.filename}`,
+        }),
+      );
     },
     [locale, notify],
   );
-
-  const handleDeleteDraft = useCallback((id: string) => {
-    setDrafts(deleteStyleDraft(id));
-  }, []);
 
   return (
     <div className="vk-sd" data-sd-mode={mode}>
@@ -516,18 +452,18 @@ export default function StyleDesignerView({
           {statusMsg && !errorMsg && (
             <div className="vk-sd-inline-status" data-tone="info" role="status">
               <Check size={13} strokeWidth={1.6} aria-hidden="true" />
-              <span>{statusMsg}</span>
-              {lastSavedRecipeId && onNavigateRecipes && (
-                <button
-                  type="button"
-                  className="vk-action-link shrink-0"
-                  onClick={() => onNavigateRecipes(lastSavedRecipeId)}
-                >
-                  {t(locale, "sd.actions.viewInRecipes")}
-                </button>
-              )}
+              <span title={statusMsg}>{statusMsg}</span>
             </div>
           )}
+
+          <button
+            type="button"
+            className="vk-action-btn vk-sd-touch-btn"
+            onClick={() => setSaveModalOpen(true)}
+          >
+            <Save size={13} strokeWidth={1.6} aria-hidden="true" />
+            <span>{t(locale, "sd.actions.saveJson")}</span>
+          </button>
 
           <button
             type="button"
@@ -560,7 +496,6 @@ export default function StyleDesignerView({
         <ParameterPanel
           locale={locale}
           preset={preset}
-          drafts={drafts}
           libraryEntries={libraryEntries}
           activeEntryId={activeEntryId}
           activeSeriesId={activeSeriesId}
@@ -570,6 +505,7 @@ export default function StyleDesignerView({
           parseInfo={parseInfo}
           diagnosticsOpen={diagnosticsOpen}
           copiedJson={copiedJson}
+          derivedFromId={derivedFromId}
           onToggleLibrary={() => setLibraryOpen((v) => !v)}
           onSelectLibraryEntry={handleSelectLibraryEntry}
           onStepSeries={handleStepSeries}
@@ -581,14 +517,20 @@ export default function StyleDesignerView({
           onExportPreset={handleExport}
           onCopyJson={() => void handleCopyJson()}
           onChangePreset={setPreset}
-          onSaveDraft={handleSaveDraft}
-          derivedFromId={derivedFromId}
-          lastSavedRecipeId={lastSavedRecipeId}
-          onNavigateRecipes={onNavigateRecipes}
-          onLoadDraft={handleLoadDraft}
-          onDeleteDraft={handleDeleteDraft}
+          onOpenSaveModal={() => setSaveModalOpen(true)}
         />
       </div>
+
+      {/* Save Recipe JSON Modal (Zero-Backend Repo Drop-In Generator) */}
+      <SaveRecipeModal
+        open={saveModalOpen}
+        locale={locale}
+        embedded={mode === "embed"}
+        preset={preset}
+        derivedFromId={derivedFromId}
+        onClose={() => setSaveModalOpen(false)}
+        onDownloaded={handleSavedRecipeJson}
+      />
     </div>
   );
 }

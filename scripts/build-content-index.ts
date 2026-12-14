@@ -30,6 +30,7 @@ interface ContentRecipeItem {
   series_id?: string;
   series_name?: string;
   series_order?: number;
+  derived_from?: string;
 }
 
 type AssetSourceType = "original" | "collected" | "adapted";
@@ -538,6 +539,7 @@ function buildRecipesIndex(): ContentRecipeItem[] {
           series_id?: string;
           series_name?: string;
           series_order?: number;
+          derived_from?: string;
         };
       };
 
@@ -568,6 +570,9 @@ function buildRecipesIndex(): ContentRecipeItem[] {
         Number.isFinite(meta.series_order)
       ) {
         recipeEntry.series_order = meta.series_order;
+      }
+      if (typeof meta.derived_from === "string" && meta.derived_from.trim()) {
+        recipeEntry.derived_from = meta.derived_from.trim();
       }
 
       recipes.push(recipeEntry);

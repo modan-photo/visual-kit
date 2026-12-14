@@ -1023,3 +1023,9 @@
 .vk-root .vk-sd[data-sd-mode="embed"] .vk-sd-proof-stage {
   padding: 10px;
 }
+
+.vk-root .vk-sd-modal-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}

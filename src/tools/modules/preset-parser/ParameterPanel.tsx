@@ -1,7 +1,6 @@
 import { useState } from "react";
 import {
   AlertTriangle,
-  Bookmark,
   Check,
   ChevronDown,
   ChevronLeft,
@@ -10,7 +9,7 @@ import {
   Copy,
   Download,
   Library,
-  Trash2,
+  Save,
   Upload,
 } from "lucide-react";
 import type { Locale } from "@/config/modules";
@@ -29,13 +28,11 @@ import {
   StyleLibraryPanel,
   type PresetLibraryEntry,
 } from "@tools/shared/preset-library";
-import type { StyleDraft } from "./drafts";
 import { ToneCurveEditor, type CurveChannel } from "./ToneCurveEditor";
 
 interface ParameterPanelProps {
   locale: Locale;
   preset: UnifiedPreset;
-  drafts: StyleDraft[];
   libraryEntries: readonly PresetLibraryEntry[];
   activeEntryId: string | null;
   activeSeriesId: string;
@@ -45,6 +42,7 @@ interface ParameterPanelProps {
   parseInfo: PresetParseResult | null;
   diagnosticsOpen: boolean;
   copiedJson: boolean;
+  derivedFromId?: string | null;
   onToggleLibrary: () => void;
   onSelectLibraryEntry: (entry: PresetLibraryEntry) => void;
   onStepSeries: (delta: -1 | 1) => void;
@@ -54,15 +52,7 @@ interface ParameterPanelProps {
   onExportPreset: (format: PresetSourceFormat) => void;
   onCopyJson: () => void;
   onChangePreset: (updater: (prev: UnifiedPreset) => UnifiedPreset) => void;
-  onSaveDraft: (
-    name: string,
-    options?: { seriesId?: string; tags?: string[] },
-  ) => void;
-  derivedFromId?: string | null;
-  lastSavedRecipeId?: string | null;
-  onNavigateRecipes?: (recipeId?: string) => void;
-  onLoadDraft: (draft: StyleDraft) => void;
-  onDeleteDraft: (id: string) => void;
+  onOpenSaveModal: () => void;
 }
 
 type GroupKey = "light" | "curve" | "hsl" | "grading" | "effects";
@@ -167,7 +157,6 @@ function writeIoOpen(open: boolean): void {
 export function ParameterPanel({
   locale,
   preset,
-  drafts,
   libraryEntries,
   activeEntryId,
   activeSeriesId,
@@ -177,6 +166,7 @@ export function ParameterPanel({
   parseInfo,
   diagnosticsOpen,
   copiedJson,
+  derivedFromId,
   onToggleLibrary,
   onSelectLibraryEntry,
   onStepSeries,
@@ -186,12 +176,7 @@ export function ParameterPanel({
   onExportPreset,
   onCopyJson,
   onChangePreset,
-  onSaveDraft,
-  derivedFromId,
-  lastSavedRecipeId,
-  onNavigateRecipes,
-  onLoadDraft,
-  onDeleteDraft,
+  onOpenSaveModal,
 }: ParameterPanelProps) {
   const [openGroups, setOpenGroups] = useState<Record<GroupKey, boolean>>({
     light: true,
@@ -203,9 +188,6 @@ export function ParameterPanel({
   const [ioOpen, setIoOpen] = useState<boolean>(() => readIoOpen());
   const [activeHsl, setActiveHsl] = useState<HslColorKey>("orange");
   const [activeZone, setActiveZone] = useState<GradingZone>("shadows");
-  const [draftName, setDraftName] = useState("");
-  const [draftSeries, setDraftSeries] = useState("");
-  const [draftTags, setDraftTags] = useState("");
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState("");
 
@@ -336,7 +318,6 @@ export function ParameterPanel({
             entries={libraryEntries}
             activeEntryId={activeEntryId}
             onSelectEntry={onSelectLibraryEntry}
-            onDeleteDraft={onDeleteDraft}
           />
         </div>
       ) : (
@@ -1174,125 +1155,25 @@ export function ParameterPanel({
         )}
       </section>
 
-      {/* Save to Recipes / Local Custom Presets Section */}
+      {/* Save Recipe JSON (Zero-Backend Repo Drop-In) */}
       <section className="vk-sd-drafts">
         <div className="vk-sd-drafts-head">
-          <span className="vk-eyebrow">{t(locale, "sd.saveRecipes.title")}</span>
-          <span className="vk-meta font-mono">{drafts.length}</span>
+          <span className="vk-eyebrow">{t(locale, "sd.saveModal.eyebrow")}</span>
+          {derivedFromId && (
+            <span className="vk-meta font-mono">
+              {t(locale, "sd.saveRecipes.derivedHint", { id: derivedFromId })}
+            </span>
+          )}
         </div>
-
-        {derivedFromId && (
-          <p className="vk-meta font-mono">
-            {t(locale, "sd.saveRecipes.derivedHint", { id: derivedFromId })}
-          </p>
-        )}
-
-        <div className="vk-sd-draft-form">
-          <input
-            type="text"
-            className="vk-sd-text-input"
-            placeholder={
-              derivedFromId && !preset.meta.name.endsWith("(Remix)")
-                ? `${preset.meta.name} (Remix)`
-                : t(locale, "sd.drafts.placeholder")
-            }
-            value={draftName}
-            onChange={(e) => setDraftName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === "Enter") {
-                const parsedTags = draftTags
-                  .split(/[,，]+/)
-                  .map((s) => s.trim())
-                  .filter(Boolean);
-                onSaveDraft(draftName, {
-                  seriesId: draftSeries || undefined,
-                  tags: parsedTags.length > 0 ? parsedTags : undefined,
-                });
-                setDraftName("");
-                setDraftTags("");
-              }
-            }}
-          />
-          <button
-            type="button"
-            className="vk-sd-mini-btn"
-            onClick={() => {
-              const parsedTags = draftTags
-                .split(/[,，]+/)
-                .map((s) => s.trim())
-                .filter(Boolean);
-              onSaveDraft(draftName, {
-                seriesId: draftSeries || undefined,
-                tags: parsedTags.length > 0 ? parsedTags : undefined,
-              });
-              setDraftName("");
-              setDraftTags("");
-            }}
-          >
-            <Bookmark size={12} strokeWidth={1.6} aria-hidden="true" />
-            <span>{t(locale, "sd.saveRecipes.button")}</span>
-          </button>
-        </div>
-
-        <div className="vk-sd-draft-form">
-          <select
-            aria-label={t(locale, "sd.saveRecipes.seriesLabel")}
-            className="vk-sd-select"
-            value={draftSeries}
-            onChange={(e) => setDraftSeries(e.target.value)}
-          >
-            <option value="">{t(locale, "sd.saveRecipes.seriesDefault")}</option>
-            <option value="fujifilm-sim">{t(locale, "pl.series.fujifilm-sim")}</option>
-            <option value="sony-creative-look">{t(locale, "pl.series.sony-creative-look")}</option>
-            <option value="cinema-look">{t(locale, "pl.series.cinema-look")}</option>
-            <option value="classic-film">{t(locale, "pl.series.classic-film")}</option>
-          </select>
-          <input
-            type="text"
-            className="vk-sd-text-input"
-            placeholder={t(locale, "sd.saveRecipes.tagsPlaceholder")}
-            value={draftTags}
-            onChange={(e) => setDraftTags(e.target.value)}
-          />
-        </div>
-
-        {lastSavedRecipeId && onNavigateRecipes && (
-          <button
-            type="button"
-            className="vk-action-link"
-            onClick={() => onNavigateRecipes(lastSavedRecipeId)}
-          >
-            <span>{t(locale, "sd.actions.viewInRecipes")}</span>
-          </button>
-        )}
-
-        {drafts.length === 0 ? (
-          <p className="vk-meta">{t(locale, "sd.drafts.empty")}</p>
-        ) : (
-          <ul className="vk-sd-draft-list">
-            {drafts.map((draft) => (
-              <li key={draft.id} className="vk-sd-draft-item">
-                <button
-                  type="button"
-                  className="vk-sd-draft-load"
-                  onClick={() => onLoadDraft(draft)}
-                >
-                  <span className="truncate">{draft.name}</span>
-                </button>
-                <button
-                  type="button"
-                  className="vk-sd-draft-del"
-                  aria-label={t(locale, "sd.drafts.delete", {
-                    name: draft.name,
-                  })}
-                  onClick={() => onDeleteDraft(draft.id)}
-                >
-                  <Trash2 size={12} strokeWidth={1.6} aria-hidden="true" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <p className="vk-meta">{t(locale, "sd.saveModal.panelDesc")}</p>
+        <button
+          type="button"
+          className="vk-action-btn vk-sd-touch-btn w-full"
+          onClick={onOpenSaveModal}
+        >
+          <Save size={13} strokeWidth={1.6} aria-hidden="true" />
+          <span>{t(locale, "sd.actions.saveJson")}</span>
+        </button>
       </section>
         </div>
       )}

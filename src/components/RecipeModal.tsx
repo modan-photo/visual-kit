@@ -5,7 +5,6 @@ import {
   Copy,
   Download,
   SlidersHorizontal,
-  Trash2,
   X,
 } from "lucide-react";
 import { DialogShell } from "./DialogShell";
@@ -17,13 +16,11 @@ import type { VisualKitMode } from "../types/contract";
 interface RecipeModalProps {
   preset: Record<string, unknown> | null;
   presetLabel?: string;
-  isLocal?: boolean;
   locale?: Locale;
   mode?: VisualKitMode;
   onClose: () => void;
   onApplyPreset?: (preset: Record<string, unknown>) => void;
   onRemixInDesigner?: (preset: Record<string, unknown>) => void;
-  onDeleteLocal?: () => void;
 }
 
 interface MetricItem {
@@ -174,17 +171,14 @@ export function extractRecipeMetrics(
 export function RecipeModal({
   preset,
   presetLabel,
-  isLocal = false,
   locale = "zh",
   mode = "standalone",
   onClose,
   onApplyPreset,
   onRemixInDesigner,
-  onDeleteLocal,
 }: RecipeModalProps) {
   const [copied, setCopied] = useState(false);
   const [applied, setApplied] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const isEn = locale === "en";
 
   if (!preset) return null;
@@ -196,6 +190,8 @@ export function RecipeModal({
     (typeof meta?.name === "string" && meta.name) || presetLabel || id;
   const description =
     typeof meta?.description === "string" ? meta.description : "";
+  const derivedFrom =
+    typeof meta?.derived_from === "string" ? meta.derived_from : "";
   const metrics = extractRecipeMetrics(preset, locale);
   const swatches = deriveModalSwatches(preset);
   const rawJson = JSON.stringify(preset, null, 2);
@@ -255,18 +251,14 @@ export function RecipeModal({
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
               <span className="vk-eyebrow">RECIPE</span>
-              {isLocal && (
-                <span
-                  className="border px-1.5 py-0.5 font-mono text-[10px] uppercase"
-                  style={{
-                    borderColor: "var(--vk-border-strong)",
-                    color: "var(--vk-text-primary)",
-                  }}
-                >
-                  {t(locale, "recipes.badge.local")}
+              <span className="vk-meta font-mono">{id}</span>
+              {derivedFrom && (
+                <span className="vk-meta font-mono">
+                  {t(locale, "recipes.inspector.derivedFrom", {
+                    id: derivedFrom,
+                  })}
                 </span>
               )}
-              <span className="vk-meta font-mono">{id}</span>
               {typeof preset.schema_version === "string" && (
                 <span className="vk-meta font-mono">
                   v{preset.schema_version}
@@ -453,35 +445,6 @@ export function RecipeModal({
                 </>
               )}
             </button>
-
-            {isLocal && onDeleteLocal && (
-              confirmDelete ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setConfirmDelete(false);
-                    onDeleteLocal();
-                  }}
-                  className="vk-tag-rule"
-                  style={{
-                    borderColor: "var(--vk-status-danger)",
-                    color: "var(--vk-status-danger)",
-                  }}
-                >
-                  <Trash2 size={13} strokeWidth={1.6} aria-hidden="true" />
-                  <span>{t(locale, "recipes.action.confirmDelete")}</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => setConfirmDelete(true)}
-                  className="vk-tag-rule"
-                >
-                  <Trash2 size={13} strokeWidth={1.6} aria-hidden="true" />
-                  <span>{t(locale, "recipes.action.delete")}</span>
-                </button>
-              )
-            )}
 
             <button
               type="button"

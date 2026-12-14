@@ -12,10 +12,6 @@ import { OverviewPage } from "./pages/OverviewPage";
 import { RecipesPage } from "./pages/RecipesPage";
 import { ToolsPage } from "./pages/ToolsPage";
 import { getToolById } from "./tools/registry";
-import {
-  deleteCustomRecipe,
-  getCustomRecipeById,
-} from "./tools/shared/preset-library";
 import type { ContentDocItem, ContentIndex } from "./types/content";
 import type { VisualKitProps, VisualKitTheme } from "./types/contract";
 
@@ -86,7 +82,6 @@ export function App({
   const [modalPresetLabel, setModalPresetLabel] = useState<string | undefined>(
     undefined,
   );
-  const [modalIsLocal, setModalIsLocal] = useState(false);
   const [pendingToolPreset, setPendingToolPreset] = useState<Record<
     string,
     unknown
@@ -252,20 +247,6 @@ export function App({
 
   const handleOpenRecipe = useCallback(
     async (recipeRef: string, autoApply = false) => {
-      // Check unified local custom recipes store first
-      const localMatch = getCustomRecipeById(recipeRef);
-      if (localMatch) {
-        const localObj = localMatch.preset as unknown as Record<string, unknown>;
-        if (autoApply && onApplyPreset) {
-          handleApplyPreset(localObj);
-          return;
-        }
-        setModalPreset(localObj);
-        setModalPresetLabel(localMatch.id);
-        setModalIsLocal(true);
-        return;
-      }
-
       if (!index) return;
       const lowerRef = recipeRef.toLowerCase();
       const matched = index.recipes.find(
@@ -311,7 +292,6 @@ export function App({
 
       setModalPreset(preset);
       setModalPresetLabel(matched?.preset_id ?? recipeRef);
-      setModalIsLocal(false);
     },
     [assetBaseUrl, handleApplyPreset, index, locale, onApplyPreset, showToast],
   );
@@ -632,22 +612,11 @@ export function App({
       <RecipeModal
         preset={modalPreset}
         presetLabel={modalPresetLabel}
-        isLocal={modalIsLocal}
         locale={locale}
         mode={mode}
         onClose={() => setModalPreset(null)}
         onApplyPreset={handleApplyPreset}
-        onRemixInDesigner={(p) =>
-          handleRemixInDesigner(p, modalPresetLabel)
-        }
-        onDeleteLocal={
-          modalIsLocal && modalPresetLabel
-            ? () => {
-                deleteCustomRecipe(modalPresetLabel);
-                setModalPreset(null);
-              }
-            : undefined
-        }
+        onRemixInDesigner={(p) => handleRemixInDesigner(p, modalPresetLabel)}
       />
 
       {/* Sharp Zero-Shadow Status Notice */}
