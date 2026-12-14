@@ -25,15 +25,6 @@ interface ToolsPageProps {
 
 const TOOL_SLOTS = [
   {
-    id: "webgl-previewer",
-    titleKey: "tools.slot.webgl-previewer.title" as const,
-    descKey: "tools.slot.webgl-previewer.desc" as const,
-    topicKey: "tools.slot.webgl-previewer.topic" as const,
-    type: "shader-algo" as const,
-    status: "planned" as const,
-    relatedTopicId: "DNA-CLR-001",
-  },
-  {
     id: "wb-simulator",
     titleKey: "tools.slot.wb-simulator.title" as const,
     descKey: "tools.slot.wb-simulator.desc" as const,
@@ -149,6 +140,32 @@ export function ToolsPage({
 
   if (selectedToolId) {
     const ToolComponent = activeTool?.component;
+
+    if (activeTool?.fullViewport && ToolComponent) {
+      return (
+        <Suspense
+          fallback={
+            <div
+              className="flex min-h-[60vh] items-center justify-center p-6"
+              aria-busy="true"
+            >
+              <span className="vk-eyebrow">{t(locale, "tools.loading")}</span>
+            </div>
+          }
+        >
+          <ToolComponent
+            mode={isEmbedded ? "embed" : "full"}
+            context={launchContext}
+            onNavigateDoc={(docId) => onNavigate({ tab: "kb", topicId: docId })}
+            onNavigateRecipes={(targetRecipeId) =>
+              onNavigate({ tab: "recipes", recipeId: targetRecipeId })
+            }
+            onBackToStudio={() => onNavigate({ tab: "tools" })}
+          />
+        </Suspense>
+      );
+    }
+
     return (
       <div className="vk-container pt-3 pb-6">
         <div

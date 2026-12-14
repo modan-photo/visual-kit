@@ -98,6 +98,9 @@ export function App({
   // whenever inside a concrete tool sub-item (e.g. prompt-studio, skill-studio),
   // covering both its catalog directory and inner workbench views.
   const hideGlobalHeader = route.tab === "tools" && Boolean(route.toolId);
+  const isFullViewportTool =
+    hideGlobalHeader &&
+    Boolean(route.toolId && getToolById(route.toolId)?.fullViewport);
 
   // Reset scroll to top when switching top-level section/module/tool without touching host window in embedded mode
   useEffect(() => {
@@ -569,8 +572,8 @@ export function App({
         )}
       </main>
 
-      {/* Broadsheet Colophon Footer (Standalone Mode) */}
-      {mode === "standalone" && (
+      {/* Broadsheet Colophon Footer (Standalone Mode; hidden in full-viewport darkroom workbenches) */}
+      {mode === "standalone" && !isFullViewportTool && (
         <footer
           className="border-t py-6"
           style={{

@@ -10,13 +10,57 @@ import { buildCombinedCurveLutRgba } from "./curve-lut";
 
 export type RendererBackend = "webgl2" | "canvas2d";
 
+export type GradingViewMode =
+  | "color"
+  | "false-color"
+  | "squint-test"
+  | "bw-luma"
+  | "bw-mixer"
+  | "channel-r"
+  | "channel-g"
+  | "channel-b";
+
+export interface BwMixerWeights {
+  red: number;
+  green: number;
+  blue: number;
+}
+
 export interface RenderOptions {
   /** 0..1 split position (left = original, right = graded). 0 = full graded, 1 = full original. */
   splitRatio: number;
   /** When true, bypasses grading and displays original image across full canvas. */
   compareOriginal: boolean;
-  /** When true, displays Rec.709 luminance of the graded result for tonal inspection. */
-  monochromeLuminance: boolean;
+  /** Legacy shorthand: when true and viewMode is omitted, displays Rec.709 luminance. */
+  monochromeLuminance?: boolean;
+  /** Proofing / diagnostic inspection view mode. Defaults to "color" (or "bw-luma" if monochromeLuminance is true). */
+  viewMode?: GradingViewMode;
+  /** Channel weights used when viewMode === "bw-mixer". */
+  bwWeights?: BwMixerWeights;
+  /** When true, highlights > 0.99 are marked red and shadows < 0.01 are marked blue. */
+  showClipping?: boolean;
+  /** Optional diagnostic EV offset (-2.0 .. +2.0) added on top of preset.light.exposure. */
+  testExposure?: number;
+  /** Gaussian blur radius in pixels (0..24) when viewMode === "squint-test". */
+  squintRadius?: number;
+  /** When true in squint-test mode, overlays Rec.709 monochrome desaturation. */
+  squintMonochrome?: boolean;
+}
+
+const VIEW_MODE_INDEX: Record<GradingViewMode, number> = {
+  color: 0,
+  "bw-luma": 1,
+  "bw-mixer": 2,
+  "channel-r": 3,
+  "channel-g": 4,
+  "channel-b": 5,
+  "false-color": 6,
+  "squint-test": 7,
+};
+
+function resolveViewMode(options: RenderOptions): GradingViewMode {
+  if (options.viewMode) return options.viewMode;
+  return options.monochromeLuminance ? "bw-luma" : "color";
 }
 
 export type ImageSource = HTMLImageElement | HTMLCanvasElement | ImageBitmap;
@@ -43,7 +87,11 @@ uniform sampler2D u_curveLut;
 
 uniform float u_splitRatio;
 uniform float u_compareOriginal;
-uniform float u_monochrome;
+uniform int u_viewMode;
+uniform vec3 u_bwWeights;
+uniform float u_showClipping;
+uniform float u_squintRadius;
+uniform float u_squintMono;
 
 // Light
 uniform float u_exposure;
@@ -257,17 +305,93 @@ vec3 gradeColor(vec3 orig, vec2 uv) {
   return c;
 }
 
+vec3 mapFalseColor(float luma) {
+  // Cinema-standard IRE / Zone System false-color scale
+  if (luma < 0.02) return vec3(0.36, 0.07, 0.56);       // <2% Crushed black (Deep Purple)
+  if (luma < 0.10) return vec3(0.08, 0.24, 0.78);       // 2-10% Deep shadow (Blue)
+  if (luma < 0.20) return vec3(0.10, 0.62, 0.86);       // 10-20% Shadow detail (Cyan)
+  if (luma < 0.42) return vec3(0.32, 0.32, 0.32);       // 20-42% Lower midtones (Dark Gray)
+  if (luma < 0.48) return vec3(0.14, 0.78, 0.28);       // 42-48% ISO 2720 18% Middle Gray (Green Anchor)
+  if (luma < 0.52) return vec3(0.52, 0.52, 0.52);       // 48-52% Midtone bridge (Mid Gray)
+  if (luma < 0.58) return vec3(0.72, 0.72, 0.72);       // 52-58% Skin shadow / light mid (Light Gray)
+  if (luma < 0.68) return vec3(0.95, 0.64, 0.72);       // 58-68% Portrait skin highlight (Soft Pink)
+  if (luma < 0.85) return vec3(0.84, 0.84, 0.84);       // 68-85% Upper midtones (Bright Gray)
+  if (luma < 0.94) return vec3(0.98, 0.86, 0.14);       // 85-94% Highlight warning (Yellow)
+  if (luma < 0.98) return vec3(0.98, 0.48, 0.10);       // 94-98% Near-clip highlight (Orange)
+  return vec3(0.96, 0.10, 0.10);                        // >98% Clipped white (Red)
+}
+
+vec3 sampleSquintBlur(vec2 uv, float radiusPx) {
+  if (radiusPx <= 0.25) {
+    return texture(u_image, uv).rgb;
+  }
+  vec2 texelStep = (radiusPx / 3.0) / max(u_resolution, vec2(1.0));
+  vec3 acc = vec3(0.0);
+  float wSum = 0.0;
+  for (int dy = -3; dy <= 3; dy++) {
+    for (int dx = -3; dx <= 3; dx++) {
+      float d2 = float(dx * dx + dy * dy);
+      float w = exp(-d2 / 4.5);
+      vec2 sampleUv = clamp(uv + vec2(float(dx), float(dy)) * texelStep, vec2(0.001), vec2(0.999));
+      acc += texture(u_image, sampleUv).rgb * w;
+      wSum += w;
+    }
+  }
+  return acc / max(wSum, 1e-4);
+}
+
 void main() {
   vec4 texel = texture(u_image, v_uv);
   bool showOriginal = u_compareOriginal > 0.5 || v_uv.x < u_splitRatio;
-  vec3 finalRgb = showOriginal ? texel.rgb : gradeColor(texel.rgb, v_uv);
+  vec3 baseRgb = (!showOriginal && u_viewMode == 7)
+    ? sampleSquintBlur(v_uv, u_squintRadius)
+    : texel.rgb;
+  vec3 finalRgb = showOriginal ? texel.rgb : gradeColor(baseRgb, v_uv);
 
-  if (u_monochrome > 0.5) {
+  if (!showOriginal) {
+    if (u_viewMode == 1) {
+      float lum = dot(finalRgb, LUMA_COEFF);
+      finalRgb = vec3(lum);
+    } else if (u_viewMode == 2) {
+      float mixed = clamp(dot(finalRgb, u_bwWeights), 0.0, 1.0);
+      finalRgb = vec3(mixed);
+    } else if (u_viewMode == 3) {
+      finalRgb = vec3(finalRgb.r);
+    } else if (u_viewMode == 4) {
+      finalRgb = vec3(finalRgb.g);
+    } else if (u_viewMode == 5) {
+      finalRgb = vec3(finalRgb.b);
+    } else if (u_viewMode == 6) {
+      float lum = dot(finalRgb, LUMA_COEFF);
+      finalRgb = mapFalseColor(lum);
+    } else if (u_viewMode == 7 && u_squintMono > 0.5) {
+      float lum = dot(finalRgb, LUMA_COEFF);
+      finalRgb = vec3(lum);
+    }
+  } else if (u_viewMode == 1) {
     float lum = dot(finalRgb, LUMA_COEFF);
     finalRgb = vec3(lum);
+  } else if (u_viewMode == 3) {
+    finalRgb = vec3(finalRgb.r);
+  } else if (u_viewMode == 4) {
+    finalRgb = vec3(finalRgb.g);
+  } else if (u_viewMode == 5) {
+    finalRgb = vec3(finalRgb.b);
   }
 
-  outColor = vec4(clamp(finalRgb, 0.0, 1.0), texel.a);
+  finalRgb = clamp(finalRgb, 0.0, 1.0);
+
+  if (u_showClipping > 0.5 && u_viewMode != 6) {
+    float hiMax = max(finalRgb.r, max(finalRgb.g, finalRgb.b));
+    float loMin = min(finalRgb.r, min(finalRgb.g, finalRgb.b));
+    if (hiMax > 0.99) {
+      finalRgb = vec3(1.0, 0.12, 0.12);
+    } else if (loMin < 0.01) {
+      finalRgb = vec3(0.0, 0.38, 1.0);
+    }
+  }
+
+  outColor = vec4(finalRgb, texel.a);
 }
 `;
 
@@ -474,7 +598,11 @@ export class GradingRenderer {
       "u_curveLut",
       "u_splitRatio",
       "u_compareOriginal",
-      "u_monochrome",
+      "u_viewMode",
+      "u_bwWeights",
+      "u_showClipping",
+      "u_squintRadius",
+      "u_squintMono",
       "u_exposure",
       "u_contrast",
       "u_highlights",
@@ -506,7 +634,10 @@ export class GradingRenderer {
     gl.uniform1i(this.uniforms.get("u_curveLut") ?? null, 1);
   }
 
-  public setImage(source: ImageSource): { width: number; height: number } | null {
+  public setImage(
+    source: ImageSource,
+    maxEdgeOverride?: number,
+  ): { width: number; height: number } | null {
     if (this.disposed) return null;
 
     const rawW =
@@ -520,8 +651,12 @@ export class GradingRenderer {
     if (rawW <= 0 || rawH <= 0) return null;
 
     // Cap working texture resolution to <= 2048px (WebGL2) or 1024px (Canvas 2D)
-    const maxEdge =
+    const defaultMaxEdge =
       this.backend === "webgl2" ? Math.min(2048, this.maxTextureSize) : 1024;
+    const maxEdge =
+      maxEdgeOverride && maxEdgeOverride > 0
+        ? Math.min(defaultMaxEdge, maxEdgeOverride)
+        : defaultMaxEdge;
     const scale = Math.min(1, maxEdge / Math.max(rawW, rawH));
     this.imgWidth = Math.max(1, Math.round(rawW * scale));
     this.imgHeight = Math.max(1, Math.round(rawH * scale));
@@ -629,11 +764,19 @@ export class GradingRenderer {
 
     const u = (name: string) => this.uniforms.get(name) ?? null;
 
+    const viewMode = resolveViewMode(options);
+    const bw = options.bwWeights ?? { red: 0.2126, green: 0.7152, blue: 0.0722 };
+    const testEv = options.testExposure ?? 0;
+
     gl.uniform1f(u("u_splitRatio"), clamp(options.splitRatio, 0, 1));
     gl.uniform1f(u("u_compareOriginal"), options.compareOriginal ? 1.0 : 0.0);
-    gl.uniform1f(u("u_monochrome"), options.monochromeLuminance ? 1.0 : 0.0);
+    gl.uniform1i(u("u_viewMode"), VIEW_MODE_INDEX[viewMode]);
+    gl.uniform3f(u("u_bwWeights"), bw.red, bw.green, bw.blue);
+    gl.uniform1f(u("u_showClipping"), options.showClipping ? 1.0 : 0.0);
+    gl.uniform1f(u("u_squintRadius"), clamp(options.squintRadius ?? 12, 0, 24));
+    gl.uniform1f(u("u_squintMono"), options.squintMonochrome ? 1.0 : 0.0);
 
-    gl.uniform1f(u("u_exposure"), preset.light.exposure);
+    gl.uniform1f(u("u_exposure"), preset.light.exposure + testEv);
     gl.uniform1f(u("u_contrast"), preset.light.contrast / 100);
     gl.uniform1f(u("u_highlights"), preset.light.highlights / 100);
     gl.uniform1f(u("u_shadows"), preset.light.shadows / 100);
@@ -713,7 +856,13 @@ export class GradingRenderer {
     const dst = outImg.data;
 
     const splitX = Math.round(clamp(options.splitRatio, 0, 1) * w);
-    const expMul = 2 ** preset.light.exposure;
+    const viewMode = resolveViewMode(options);
+    const viewModeIdx = VIEW_MODE_INDEX[viewMode];
+    const bw = options.bwWeights ?? { red: 0.2126, green: 0.7152, blue: 0.0722 };
+    const showClipping = Boolean(options.showClipping);
+    const squintMono = Boolean(options.squintMonochrome);
+    const squintRad = Math.round(clamp(options.squintRadius ?? 12, 0, 24));
+    const expMul = 2 ** (preset.light.exposure + (options.testExposure ?? 0));
     const contrastF =
       1 +
       (preset.light.contrast / 100) * 0.65 +
@@ -885,11 +1034,76 @@ export class GradingRenderer {
           }
         }
 
-        if (options.monochromeLuminance) {
+        const isOriginal = options.compareOriginal || x < splitX;
+
+        if (!isOriginal) {
+          if (viewModeIdx === 1) {
+            const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            r = lum;
+            g = lum;
+            b = lum;
+          } else if (viewModeIdx === 2) {
+            const mixed = clamp(r * bw.red + g * bw.green + b * bw.blue, 0, 1);
+            r = mixed;
+            g = mixed;
+            b = mixed;
+          } else if (viewModeIdx === 3) {
+            g = r;
+            b = r;
+          } else if (viewModeIdx === 4) {
+            r = g;
+            b = g;
+          } else if (viewModeIdx === 5) {
+            r = b;
+            g = b;
+          } else if (viewModeIdx === 6) {
+            const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            if (lum < 0.02) [r, g, b] = [0.36, 0.07, 0.56];
+            else if (lum < 0.1) [r, g, b] = [0.08, 0.24, 0.78];
+            else if (lum < 0.2) [r, g, b] = [0.1, 0.62, 0.86];
+            else if (lum < 0.42) [r, g, b] = [0.32, 0.32, 0.32];
+            else if (lum < 0.48) [r, g, b] = [0.14, 0.78, 0.28];
+            else if (lum < 0.52) [r, g, b] = [0.52, 0.52, 0.52];
+            else if (lum < 0.58) [r, g, b] = [0.72, 0.72, 0.72];
+            else if (lum < 0.68) [r, g, b] = [0.95, 0.64, 0.72];
+            else if (lum < 0.85) [r, g, b] = [0.84, 0.84, 0.84];
+            else if (lum < 0.94) [r, g, b] = [0.98, 0.86, 0.14];
+            else if (lum < 0.98) [r, g, b] = [0.98, 0.48, 0.1];
+            else [r, g, b] = [0.96, 0.1, 0.1];
+          } else if (viewModeIdx === 7 && squintMono) {
+            const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+            r = lum;
+            g = lum;
+            b = lum;
+          }
+        } else if (viewModeIdx === 1) {
           const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
           r = lum;
           g = lum;
           b = lum;
+        } else if (viewModeIdx === 3) {
+          g = r;
+          b = r;
+        } else if (viewModeIdx === 4) {
+          r = g;
+          b = g;
+        } else if (viewModeIdx === 5) {
+          r = b;
+          g = b;
+        }
+
+        if (showClipping && viewModeIdx !== 6) {
+          const hiMax = Math.max(r, g, b);
+          const loMin = Math.min(r, g, b);
+          if (hiMax > 0.99) {
+            r = 1.0;
+            g = 0.12;
+            b = 0.12;
+          } else if (loMin < 0.01) {
+            r = 0.0;
+            g = 0.38;
+            b = 1.0;
+          }
         }
 
         dst[i] = Math.round(r * 255);
@@ -900,6 +1114,17 @@ export class GradingRenderer {
     }
 
     ctx.putImageData(outImg, 0, 0);
+
+    // Canvas 2D fallback Gaussian blur for Squint Test
+    if (viewModeIdx === 7 && squintRad > 0 && !options.compareOriginal) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(splitX, 0, w - splitX, h);
+      ctx.clip();
+      ctx.filter = `blur(${squintRad}px)`;
+      ctx.drawImage(this.canvas, 0, 0);
+      ctx.restore();
+    }
   }
 
   private cleanupWebGL2(): void {

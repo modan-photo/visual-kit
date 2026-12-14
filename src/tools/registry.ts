@@ -13,6 +13,23 @@ import type { ToolCategory, ToolManifest } from "./types";
 
 export const TOOL_REGISTRY: ToolManifest[] = [
   {
+    id: "webgl-previewer",
+    category: "shader-algo",
+    titleKey: "tools.webgl-previewer.title",
+    summaryKey: "tools.webgl-previewer.summary",
+    status: "beta",
+    supportsEmbed: true,
+    fullViewport: true,
+    relatedDocIds: [
+      "TH-LGT-001",
+      "TH-PSY-001",
+      "TH-COL-004",
+      "ENG-002",
+      "DNA-CLR-001",
+    ],
+    component: lazy(() => import("./modules/webgl-previewer/View")),
+  },
+  {
     id: "preset-parser",
     category: "preset-data",
     titleKey: "tools.preset-parser.title",

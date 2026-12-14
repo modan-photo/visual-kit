@@ -29,6 +29,7 @@ export interface ToolViewProps {
   context?: ToolLaunchContext;
   onNavigateDoc?: (docId: string) => void;
   onNavigateRecipes?: (recipeId?: string) => void;
+  onBackToStudio?: () => void;
 }
 
 /** Declarative manifest registered in `src/tools/registry.ts`. */
@@ -39,6 +40,8 @@ export interface ToolManifest {
   summaryKey: string;
   status: ToolStatus;
   supportsEmbed?: boolean;
+  /** When true, mounts edge-to-edge without outer page padding/footer so the workbench owns its 100dvh frame & top bar. */
+  fullViewport?: boolean;
   relatedDocIds?: string[];
   component: LazyExoticComponent<ComponentType<ToolViewProps>>;
 }
