@@ -126,6 +126,26 @@ function SliderRow({
   );
 }
 
+const IO_OPEN_STORAGE_KEY = "visual-kit:style-designer:io-open";
+
+function readIoOpen(): boolean {
+  if (typeof window === "undefined") return false;
+  try {
+    return window.localStorage.getItem(IO_OPEN_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function writeIoOpen(open: boolean): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(IO_OPEN_STORAGE_KEY, open ? "1" : "0");
+  } catch {
+    // Ignore storage errors in sandboxed/private hosts
+  }
+}
+
 export function ParameterPanel({
   locale,
   preset,
@@ -153,16 +173,29 @@ export function ParameterPanel({
     grading: false,
     effects: false,
   });
+  const [ioOpen, setIoOpen] = useState<boolean>(() => readIoOpen());
   const [activeHsl, setActiveHsl] = useState<HslColorKey>("orange");
   const [activeZone, setActiveZone] = useState<GradingZone>("shadows");
   const [draftName, setDraftName] = useState("");
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pasteText, setPasteText] = useState("");
+  const [selectedDraftId, setSelectedDraftId] = useState("");
+
+  const toggleIoOpen = () => {
+    setIoOpen((prev) => {
+      const next = !prev;
+      writeIoOpen(next);
+      return next;
+    });
+  };
 
   const hasDiagnostics = Boolean(
     parseInfo &&
       (parseInfo.warnings.length > 0 || parseInfo.unmappedFields.length > 0),
   );
+  const diagnosticCount = parseInfo
+    ? parseInfo.warnings.length + parseInfo.unmappedFields.length
+    : 0;
 
   const toggleGroup = (key: GroupKey) => {
     setOpenGroups((prev) => ({ ...prev, [key]: !prev[key] }));
@@ -182,202 +215,279 @@ export function ParameterPanel({
   const activeHslValues = preset.color.hsl[activeHsl];
   const activeZoneValues = preset.color.color_grading[activeZone];
 
+  const existingSelectValue = selectedRecipeId
+    ? `recipe:${selectedRecipeId}`
+    : selectedDraftId
+      ? `draft:${selectedDraftId}`
+      : "";
+
   return (
     <aside className="vk-sd-panel" aria-label={t(locale, "sd.panel.ariaLabel")}>
-      {/* Top Pinned Preset I/O Bar (Import / Recipe / Paste / Export) */}
+      {/* A. Always-Visible Section: Load Existing Presets (KB Recipes & Saved Drafts) */}
       <div
-        className="vk-sd-preset-io"
+        className="vk-sd-existing-presets"
         role="region"
+        aria-label={t(locale, "sd.existing.ariaLabel")}
+      >
+        <label htmlFor="vk-sd-existing-select" className="vk-sd-existing-label">
+          <span className="vk-eyebrow">{t(locale, "sd.existing.title")}</span>
+        </label>
+        <select
+          id="vk-sd-existing-select"
+          aria-label={t(locale, "sd.existing.ariaLabel")}
+          className="vk-sd-select vk-sd-select-full"
+          value={existingSelectValue}
+          onChange={(e) => {
+            const val = e.target.value;
+            if (val.startsWith("recipe:")) {
+              setSelectedDraftId("");
+              onLoadKbRecipe(val.slice(7));
+            } else if (val.startsWith("draft:")) {
+              const draftId = val.slice(6);
+              const matched = drafts.find((d) => d.id === draftId);
+              if (matched) {
+                setSelectedDraftId(draftId);
+                onLoadDraft(matched);
+              }
+            }
+          }}
+        >
+          <option value="">{t(locale, "sd.existing.placeholder")}</option>
+          {recipes.length > 0 && (
+            <optgroup label={t(locale, "sd.existing.groupRecipes")}>
+              {recipes.map((r) => (
+                <option key={r.preset_id} value={`recipe:${r.preset_id}`}>
+                  {r.preset_id} · {r.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          {drafts.length > 0 && (
+            <optgroup label={t(locale, "sd.existing.groupDrafts")}>
+              {drafts.map((d) => (
+                <option key={d.id} value={`draft:${d.id}`}>
+                  {d.name}
+                </option>
+              ))}
+            </optgroup>
+          )}
+        </select>
+      </div>
+
+      {/* B. Collapsible Section: Preset Import & Export */}
+      <section
+        className="vk-sd-io-section"
         aria-label={t(locale, "sd.presetIo.ariaLabel")}
       >
-        <div className="vk-sd-preset-io-head">
+        <button
+          type="button"
+          className="vk-sd-io-toggle vk-sd-touch-btn"
+          aria-expanded={ioOpen}
+          aria-controls="vk-sd-io-body"
+          aria-label={
+            ioOpen
+              ? t(locale, "sd.presetIo.collapseLabel")
+              : t(locale, "sd.presetIo.expandLabel")
+          }
+          onClick={toggleIoOpen}
+        >
           <span className="vk-eyebrow">{t(locale, "sd.presetIo.title")}</span>
-          <span className="vk-meta font-mono uppercase">
-            {parseInfo ? parseInfo.sourceFormat : "JSON"}
-          </span>
-        </div>
-
-        {/* Row 1: Import (.xmp / .costyle / .json) + Paste JSON */}
-        <div className="vk-sd-io-row">
-          <button
-            type="button"
-            className="vk-action-btn vk-sd-touch-btn vk-sd-io-primary"
-            onClick={onImportPresetClick}
-          >
-            <Upload size={13} strokeWidth={1.6} aria-hidden="true" />
-            <span>{t(locale, "sd.io.importPreset")}</span>
-          </button>
-
-          <button
-            type="button"
-            className="vk-tag-rule vk-sd-touch-btn"
-            data-active={pasteOpen ? "true" : "false"}
-            onClick={() => setPasteOpen((v) => !v)}
-          >
-            <Code2 size={13} strokeWidth={1.6} aria-hidden="true" />
-            <span>{t(locale, "sd.io.pasteJson")}</span>
-          </button>
-        </div>
-
-        {/* Archive Recipe Selector */}
-        {recipes.length > 0 && (
-          <select
-            aria-label={t(locale, "sd.io.loadRecipe")}
-            className="vk-sd-select vk-sd-select-full"
-            value={selectedRecipeId}
-            onChange={(e) => {
-              if (e.target.value) onLoadKbRecipe(e.target.value);
-            }}
-          >
-            <option value="">{t(locale, "sd.io.loadRecipe")}</option>
-            {recipes.map((r) => (
-              <option key={r.preset_id} value={r.preset_id}>
-                {r.preset_id} · {r.name}
-              </option>
-            ))}
-          </select>
-        )}
-
-        {/* Inline Paste JSON / XML Box */}
-        {pasteOpen && (
-          <div className="vk-sd-paste-box">
-            <div className="vk-sd-paste-head">
-              <span className="vk-ui-label">{t(locale, "sd.paste.title")}</span>
-              <button
-                type="button"
-                className="vk-action-link"
-                onClick={() => setPasteOpen(false)}
-              >
-                {t(locale, "sd.paste.close")}
-              </button>
-            </div>
-            <textarea
-              className="vk-sd-textarea font-mono"
-              rows={5}
-              placeholder={t(locale, "sd.paste.placeholder")}
-              value={pasteText}
-              onChange={(e) => setPasteText(e.target.value)}
-            />
-            <div className="vk-sd-paste-actions">
-              <button
-                type="button"
-                className="vk-action-btn vk-sd-touch-btn"
-                onClick={() => {
-                  if (!pasteText.trim()) return;
-                  onImportPastedText(pasteText);
-                  setPasteOpen(false);
-                  setPasteText("");
-                }}
-              >
-                {t(locale, "sd.paste.apply")}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* Row 2: Export (.XMP / .COSTYLE / .JSON / Copy JSON) */}
-        <div className="vk-sd-export-grid">
-          <button
-            type="button"
-            className="vk-tag-rule vk-sd-touch-btn"
-            onClick={() => onExportPreset("xmp")}
-          >
-            <Download size={12} strokeWidth={1.6} aria-hidden="true" />
-            <span>.XMP</span>
-          </button>
-
-          <button
-            type="button"
-            className="vk-tag-rule vk-sd-touch-btn"
-            onClick={() => onExportPreset("costyle")}
-          >
-            <Download size={12} strokeWidth={1.6} aria-hidden="true" />
-            <span>.COSTYLE</span>
-          </button>
-
-          <button
-            type="button"
-            className="vk-tag-rule vk-sd-touch-btn"
-            onClick={() => onExportPreset("json")}
-          >
-            <Download size={12} strokeWidth={1.6} aria-hidden="true" />
-            <span>.JSON</span>
-          </button>
-
-          <button
-            type="button"
-            className="vk-tag-rule vk-sd-touch-btn"
-            onClick={onCopyJson}
-          >
-            {copiedJson ? (
-              <Check size={12} strokeWidth={1.7} aria-hidden="true" />
-            ) : (
-              <Copy size={12} strokeWidth={1.6} aria-hidden="true" />
-            )}
-            <span>
-              {copiedJson
-                ? t(locale, "sd.io.copied")
-                : t(locale, "sd.io.copyJson")}
-            </span>
-          </button>
-        </div>
-
-        {/* Collapsible Parser Diagnostics (Directly Coupled Below Preset I/O) */}
-        {hasDiagnostics && parseInfo && (
-          <div className="vk-sd-diag">
-            <button
-              type="button"
-              className="vk-sd-diag-toggle"
-              aria-expanded={diagnosticsOpen}
-              onClick={onToggleDiagnostics}
-            >
-              <span className="vk-sd-diag-title">
-                <AlertTriangle
-                  size={13}
-                  strokeWidth={1.6}
-                  aria-hidden="true"
-                />
-                <span>
-                  {t(locale, "sd.diag.heading", {
-                    warnings: parseInfo.warnings.length,
-                    unmapped: parseInfo.unmappedFields.length,
-                  })}
-                </span>
+          <span className="vk-sd-io-toggle-right">
+            {hasDiagnostics && (
+              <span className="vk-sd-io-warn-badge font-mono">
+                <AlertTriangle size={11} strokeWidth={1.7} aria-hidden="true" />
+                <span>{diagnosticCount}</span>
               </span>
-              {diagnosticsOpen ? (
-                <ChevronDown size={13} strokeWidth={1.6} aria-hidden="true" />
-              ) : (
-                <ChevronRight size={13} strokeWidth={1.6} aria-hidden="true" />
-              )}
-            </button>
+            )}
+            {parseInfo && !hasDiagnostics && (
+              <span className="vk-meta font-mono uppercase">
+                {parseInfo.sourceFormat}
+              </span>
+            )}
+            {ioOpen ? (
+              <ChevronDown size={14} strokeWidth={1.6} aria-hidden="true" />
+            ) : (
+              <ChevronRight size={14} strokeWidth={1.6} aria-hidden="true" />
+            )}
+          </span>
+        </button>
 
-            {diagnosticsOpen && (
-              <div className="vk-sd-diag-body">
-                {parseInfo.warnings.length > 0 && (
-                  <ul className="vk-sd-diag-list">
-                    {parseInfo.warnings.map((code) => (
-                      <li key={code}>
-                        <code className="vk-inline-code">{code}</code>:{" "}
-                        {tDynamic(locale, `sd.warn.${code}`, code)}
-                      </li>
-                    ))}
-                  </ul>
+        {ioOpen && (
+          <div id="vk-sd-io-body" className="vk-sd-preset-io">
+            {/* Row 1: Import (.xmp / .costyle / .json) + Paste JSON */}
+            <div className="vk-sd-io-row">
+              <button
+                type="button"
+                className="vk-action-btn vk-sd-touch-btn vk-sd-io-primary"
+                onClick={onImportPresetClick}
+              >
+                <Upload size={13} strokeWidth={1.6} aria-hidden="true" />
+                <span>{t(locale, "sd.io.importPreset")}</span>
+              </button>
+
+              <button
+                type="button"
+                className="vk-tag-rule vk-sd-touch-btn"
+                data-active={pasteOpen ? "true" : "false"}
+                onClick={() => setPasteOpen((v) => !v)}
+              >
+                <Code2 size={13} strokeWidth={1.6} aria-hidden="true" />
+                <span>{t(locale, "sd.io.pasteJson")}</span>
+              </button>
+            </div>
+
+            {/* Inline Paste JSON / XML Box */}
+            {pasteOpen && (
+              <div className="vk-sd-paste-box">
+                <div className="vk-sd-paste-head">
+                  <span className="vk-ui-label">
+                    {t(locale, "sd.paste.title")}
+                  </span>
+                  <button
+                    type="button"
+                    className="vk-action-link"
+                    onClick={() => setPasteOpen(false)}
+                  >
+                    {t(locale, "sd.paste.close")}
+                  </button>
+                </div>
+                <textarea
+                  className="vk-sd-textarea font-mono"
+                  rows={5}
+                  placeholder={t(locale, "sd.paste.placeholder")}
+                  value={pasteText}
+                  onChange={(e) => setPasteText(e.target.value)}
+                />
+                <div className="vk-sd-paste-actions">
+                  <button
+                    type="button"
+                    className="vk-action-btn vk-sd-touch-btn"
+                    onClick={() => {
+                      if (!pasteText.trim()) return;
+                      onImportPastedText(pasteText);
+                      setPasteOpen(false);
+                      setPasteText("");
+                    }}
+                  >
+                    {t(locale, "sd.paste.apply")}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {/* Row 2: Export (.XMP / .COSTYLE / .JSON / Copy JSON) */}
+            <div className="vk-sd-export-grid">
+              <button
+                type="button"
+                className="vk-tag-rule vk-sd-touch-btn"
+                onClick={() => onExportPreset("xmp")}
+              >
+                <Download size={12} strokeWidth={1.6} aria-hidden="true" />
+                <span>.XMP</span>
+              </button>
+
+              <button
+                type="button"
+                className="vk-tag-rule vk-sd-touch-btn"
+                onClick={() => onExportPreset("costyle")}
+              >
+                <Download size={12} strokeWidth={1.6} aria-hidden="true" />
+                <span>.COSTYLE</span>
+              </button>
+
+              <button
+                type="button"
+                className="vk-tag-rule vk-sd-touch-btn"
+                onClick={() => onExportPreset("json")}
+              >
+                <Download size={12} strokeWidth={1.6} aria-hidden="true" />
+                <span>.JSON</span>
+              </button>
+
+              <button
+                type="button"
+                className="vk-tag-rule vk-sd-touch-btn"
+                onClick={onCopyJson}
+              >
+                {copiedJson ? (
+                  <Check size={12} strokeWidth={1.7} aria-hidden="true" />
+                ) : (
+                  <Copy size={12} strokeWidth={1.6} aria-hidden="true" />
                 )}
-                {parseInfo.unmappedFields.length > 0 && (
-                  <div className="vk-sd-unmapped">
-                    <span className="vk-meta">
-                      {t(locale, "sd.diag.unmappedLabel")}:
+                <span>
+                  {copiedJson
+                    ? t(locale, "sd.io.copied")
+                    : t(locale, "sd.io.copyJson")}
+                </span>
+              </button>
+            </div>
+
+            {/* Collapsible Parser Diagnostics (Directly Coupled Inside Import/Export) */}
+            {hasDiagnostics && parseInfo && (
+              <div className="vk-sd-diag">
+                <button
+                  type="button"
+                  className="vk-sd-diag-toggle"
+                  aria-expanded={diagnosticsOpen}
+                  onClick={onToggleDiagnostics}
+                >
+                  <span className="vk-sd-diag-title">
+                    <AlertTriangle
+                      size={13}
+                      strokeWidth={1.6}
+                      aria-hidden="true"
+                    />
+                    <span>
+                      {t(locale, "sd.diag.heading", {
+                        warnings: parseInfo.warnings.length,
+                        unmapped: parseInfo.unmappedFields.length,
+                      })}
                     </span>
-                    <code className="vk-inline-code">
-                      {parseInfo.unmappedFields.join(", ")}
-                    </code>
+                  </span>
+                  {diagnosticsOpen ? (
+                    <ChevronDown
+                      size={13}
+                      strokeWidth={1.6}
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <ChevronRight
+                      size={13}
+                      strokeWidth={1.6}
+                      aria-hidden="true"
+                    />
+                  )}
+                </button>
+
+                {diagnosticsOpen && (
+                  <div className="vk-sd-diag-body">
+                    {parseInfo.warnings.length > 0 && (
+                      <ul className="vk-sd-diag-list">
+                        {parseInfo.warnings.map((code) => (
+                          <li key={code}>
+                            <code className="vk-inline-code">{code}</code>:{" "}
+                            {tDynamic(locale, `sd.warn.${code}`, code)}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {parseInfo.unmappedFields.length > 0 && (
+                      <div className="vk-sd-unmapped">
+                        <span className="vk-meta">
+                          {t(locale, "sd.diag.unmappedLabel")}:
+                        </span>
+                        <code className="vk-inline-code">
+                          {parseInfo.unmappedFields.join(", ")}
+                        </code>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
             )}
           </div>
         )}
-      </div>
+      </section>
 
       {/* Parameter Section Sub-Header */}
       <div className="vk-sd-panel-head">
