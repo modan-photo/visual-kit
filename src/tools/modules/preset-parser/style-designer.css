@@ -51,13 +51,24 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  max-width: 100%;
-  padding: 4px 8px;
+  max-width: 280px;
+  height: 28px;
+  padding: 0 8px;
   background-color: var(--vk-bg-surface);
   border: 1px solid var(--vk-border-default);
   font-family: var(--vk-font-sans);
   font-size: 12px;
+  line-height: 1;
   color: var(--vk-text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vk-root .vk-sd-inline-status > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .vk-root .vk-sd-inline-status[data-tone="danger"] {
@@ -75,6 +86,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+  flex-shrink: 0;
   padding: 10px 12px;
   background-color: var(--vk-bg-featured);
   border-bottom: 1px solid var(--vk-border-default);
@@ -85,20 +97,24 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  height: 36px;
   min-width: 0;
 }
 
 .vk-root .vk-sd-look-meta {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  justify-content: center;
+  gap: 1px;
   min-width: 0;
   flex: 1;
 }
 
 .vk-root .vk-sd-series-tag {
+  height: 15px;
   font-family: var(--vk-font-sans);
   font-size: 11px;
+  line-height: 15px;
   color: var(--vk-text-secondary);
   text-transform: uppercase;
   letter-spacing: 0.04em;
@@ -108,10 +124,11 @@
 }
 
 .vk-root .vk-sd-look-name {
+  height: 20px;
   font-family: var(--vk-font-serif);
   font-size: 16px;
   font-weight: 700;
-  line-height: 1.2;
+  line-height: 20px;
   color: var(--vk-text-primary);
   white-space: nowrap;
   overflow: hidden;
@@ -153,7 +170,18 @@
 
 .vk-root .vk-sd-library-trigger {
   width: 100%;
+  height: 34px;
   justify-content: space-between;
+}
+
+.vk-root .vk-sd-library-trigger[data-active="true"] {
+  background-color: var(--vk-bg-inverse);
+  color: var(--vk-text-inverse);
+}
+
+.vk-root .vk-sd-library-trigger[data-active="true"] .vk-sd-library-count {
+  background-color: var(--vk-bg-base);
+  color: var(--vk-text-primary);
 }
 
 .vk-root .vk-sd-library-trigger-left {
@@ -399,12 +427,29 @@
 @container vk-sd (min-width: 820px) {
   .vk-root .vk-sd-header {
     flex-direction: row;
+    flex-wrap: nowrap;
     align-items: center;
     justify-content: space-between;
+    min-height: 54px;
+  }
+
+  .vk-root .vk-sd-header-actions {
+    flex-wrap: nowrap;
+    flex-shrink: 0;
   }
 
   .vk-root .vk-sd-workspace {
-    grid-template-columns: minmax(0, 1.45fr) 356px;
+    grid-template-columns: minmax(0, 1fr) 360px;
+  }
+
+  .vk-root .vk-sd-panel {
+    height: clamp(560px, 72vh, 760px);
+    overflow: hidden;
+  }
+
+  .vk-root .vk-sd-panel-body-library {
+    height: auto;
+    min-height: 0;
   }
 }
 
@@ -664,6 +709,19 @@
   flex-direction: column;
   background-color: var(--vk-bg-surface);
   border: 1px solid var(--vk-border-default);
+  min-width: 0;
+}
+
+.vk-root .vk-sd-panel-body {
+  display: flex;
+  flex-direction: column;
+  flex: 1 1 0;
+  min-height: 0;
+}
+
+.vk-root .vk-sd-panel-body-library {
+  overflow: hidden;
+  height: 460px;
 }
 
 .vk-root .vk-sd-panel-head {

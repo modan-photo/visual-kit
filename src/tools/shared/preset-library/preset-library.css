@@ -10,9 +10,11 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
+  height: 100%;
   padding: var(--vk-space-3);
   background-color: var(--vk-bg-surface);
   min-width: 0;
+  min-height: 0;
 }
 
 .vk-root .vk-pl-head {
@@ -72,13 +74,16 @@
   cursor: pointer;
 }
 
-/* Series Filter Pills (9999px full capsule per spec) */
+/* Series Filter Pills (Single-Line Fixed Height, 9999px Capsules, 0px Shift) */
 .vk-root .vk-pl-pills {
   display: flex;
   flex-wrap: nowrap;
+  align-items: center;
   gap: 6px;
+  height: 32px;
+  flex-shrink: 0;
   overflow-x: auto;
-  padding-bottom: 2px;
+  overflow-y: hidden;
 }
 
 .vk-root .vk-pl-pill {
@@ -123,14 +128,13 @@
   opacity: 0.78;
 }
 
-/* Grouped Series Body */
+/* Grouped Series Body (Fills Fixed Panel Height with Hidden Scrollbar) */
 .vk-root .vk-pl-body {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  max-height: 58vh;
-  overflow-y: auto;
-  padding-right: 2px;
+  flex: 1 1 0;
+  min-height: 0;
 }
 
 .vk-root .vk-pl-empty {
@@ -167,7 +171,7 @@
   }
 }
 
-/* 0px Sharp Hairline Filter Card */
+/* 0px Sharp Hairline Filter Card (Active Indicator Uses ::before — 0px Box Shift) */
 .vk-root .vk-pl-card {
   position: relative;
   display: flex;
@@ -175,7 +179,20 @@
   background-color: var(--vk-bg-base);
   border: 1px solid var(--vk-border-default);
   border-radius: var(--vk-radius-none);
-  transition: border-color 120ms ease;
+  transition:
+    border-color 120ms ease,
+    background-color 120ms ease;
+}
+
+.vk-root .vk-pl-card::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 3px;
+  background-color: transparent;
+  pointer-events: none;
 }
 
 .vk-root .vk-pl-card:hover {
@@ -184,8 +201,11 @@
 
 .vk-root .vk-pl-card[data-active="true"] {
   border-color: var(--vk-text-primary);
-  border-left: 3px solid var(--vk-text-primary);
   background-color: var(--vk-bg-featured);
+}
+
+.vk-root .vk-pl-card[data-active="true"]::before {
+  background-color: var(--vk-text-primary);
 }
 
 .vk-root .vk-pl-card-btn {

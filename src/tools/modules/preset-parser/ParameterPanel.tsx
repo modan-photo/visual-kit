@@ -239,24 +239,14 @@ export function ParameterPanel({
   );
   const canStepSeries = (activeSeriesPosition?.total ?? 0) > 1;
 
-  if (libraryOpen) {
-    return (
-      <aside className="vk-sd-panel" aria-label={t(locale, "pl.ariaLabel")}>
-        <StyleLibraryPanel
-          locale={locale}
-          entries={libraryEntries}
-          activeEntryId={activeEntryId}
-          onSelectEntry={onSelectLibraryEntry}
-          onDeleteDraft={onDeleteDraft}
-          onClose={onToggleLibrary}
-        />
-      </aside>
-    );
-  }
-
   return (
-    <aside className="vk-sd-panel" aria-label={t(locale, "sd.panel.ariaLabel")}>
-      {/* A. Always-Visible Compact Active Look Bar (Series + Filter + < / > Stepper + Style Library) */}
+    <aside
+      className="vk-sd-panel"
+      aria-label={
+        libraryOpen ? t(locale, "pl.ariaLabel") : t(locale, "sd.panel.ariaLabel")
+      }
+    >
+      {/* A. Always-Visible, Fixed-Height Active Look Bar (Never Unmounts Across Library <-> Sliders) */}
       <div
         className="vk-sd-existing-presets"
         role="region"
@@ -278,7 +268,11 @@ export function ParameterPanel({
             </strong>
           </div>
 
-          <div className="vk-sd-stepper" role="group" aria-label={t(locale, "sd.stepper.groupLabel")}>
+          <div
+            className="vk-sd-stepper"
+            role="group"
+            aria-label={t(locale, "sd.stepper.groupLabel")}
+          >
             <button
               type="button"
               className="vk-sd-step-btn vk-sd-touch-btn"
@@ -305,17 +299,37 @@ export function ParameterPanel({
         <button
           type="button"
           className="vk-action-btn vk-sd-library-trigger vk-sd-touch-btn"
+          aria-pressed={libraryOpen}
+          data-active={libraryOpen ? "true" : "false"}
           onClick={onToggleLibrary}
         >
           <span className="vk-sd-library-trigger-left">
             <Library size={13} strokeWidth={1.6} aria-hidden="true" />
-            <span>{t(locale, "sd.library.open")}</span>
+            <span>
+              {libraryOpen
+                ? t(locale, "pl.backToSliders")
+                : t(locale, "sd.library.open")}
+            </span>
           </span>
           <span className="vk-sd-library-count font-mono">
             {libraryEntries.length}
           </span>
         </button>
       </div>
+
+      {/* Panel Body: Fixed-Height Independent Scroll Area (Swaps Library vs Sliders with 0px Outer Shift) */}
+      {libraryOpen ? (
+        <div className="vk-sd-panel-body vk-sd-panel-body-library">
+          <StyleLibraryPanel
+            locale={locale}
+            entries={libraryEntries}
+            activeEntryId={activeEntryId}
+            onSelectEntry={onSelectLibraryEntry}
+            onDeleteDraft={onDeleteDraft}
+          />
+        </div>
+      ) : (
+        <div className="vk-sd-panel-body vk-scrollbar-hidden">
 
       {/* B. Collapsible Section: Preset Import & Export */}
       <section
@@ -1209,6 +1223,8 @@ export function ParameterPanel({
           </ul>
         )}
       </section>
+        </div>
+      )}
     </aside>
   );
 }

@@ -157,8 +157,8 @@ export function StyleLibraryPanel({
         ))}
       </div>
 
-      {/* Grouped Preset Cards */}
-      <div className="vk-pl-body">
+      {/* Grouped Preset Cards (Hidden Scrollbar for 0px Horizontal Shift) */}
+      <div className="vk-pl-body vk-scrollbar-hidden">
         {filteredGroups.length === 0 ? (
           <div className="vk-pl-empty">
             <p className="vk-meta">{t(locale, "pl.empty")}</p>
