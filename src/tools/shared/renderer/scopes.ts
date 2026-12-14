@@ -27,15 +27,40 @@ export interface ImageTelemetry {
   clipLowPct: number;
 }
 
+export interface PixelProbeResult {
+  r: number;
+  g: number;
+  b: number;
+  ire: number;
+  zone: string;
+}
+
 export interface UnifiedScopesSample {
   histogram: HistogramData;
   vectorscope: VectorscopeData;
   telemetry: ImageTelemetry;
 }
 
+function lumaToZoneLabel(ire: number): string {
+  if (ire < 2) return "Zone 0";
+  if (ire < 10) return "Zone I";
+  if (ire < 20) return "Zone II";
+  if (ire < 30) return "Zone III";
+  if (ire < 42) return "Zone IV";
+  if (ire < 52) return "Zone V";
+  if (ire < 64) return "Zone VI";
+  if (ire < 76) return "Zone VII";
+  if (ire < 87) return "Zone VIII";
+  if (ire < 98) return "Zone IX";
+  return "Zone X";
+}
+
 export class UnifiedScopesSampler {
   private scratchCanvas: HTMLCanvasElement | null = null;
   private scratchCtx: CanvasRenderingContext2D | null = null;
+  private cachedPixels: Uint8ClampedArray | null = null;
+  private cachedW = 0;
+  private cachedH = 0;
 
   public sample(
     sourceCanvas: HTMLCanvasElement,
@@ -66,6 +91,9 @@ export class UnifiedScopesSampler {
 
     this.scratchCtx.drawImage(sourceCanvas, 0, 0, w, h);
     const pixels = this.scratchCtx.getImageData(0, 0, w, h).data;
+    this.cachedPixels = pixels;
+    this.cachedW = w;
+    this.cachedH = h;
 
     // Histogram accumulators
     const rBins = new Uint32Array(histBins);
@@ -208,8 +236,40 @@ export class UnifiedScopesSampler {
     };
   }
 
+  /**
+   * Zero-readback pure-signal pixel probe from the latest offscreen buffer.
+   * Normalized coordinates u, v in [0, 1].
+   */
+  public probeNormalized(u: number, v: number): PixelProbeResult | null {
+    const pixels = this.cachedPixels;
+    if (!pixels || this.cachedW <= 0 || this.cachedH <= 0) return null;
+    const x = Math.min(
+      this.cachedW - 1,
+      Math.max(0, Math.round(u * (this.cachedW - 1))),
+    );
+    const y = Math.min(
+      this.cachedH - 1,
+      Math.max(0, Math.round(v * (this.cachedH - 1))),
+    );
+    const idx = (y * this.cachedW + x) * 4;
+    const r = pixels[idx];
+    const g = pixels[idx + 1];
+    const b = pixels[idx + 2];
+    const ire = Math.round(((0.2126 * r + 0.7152 * g + 0.0722 * b) / 255) * 100);
+    return {
+      r,
+      g,
+      b,
+      ire,
+      zone: lumaToZoneLabel(ire),
+    };
+  }
+
   public dispose(): void {
     this.scratchCanvas = null;
     this.scratchCtx = null;
+    this.cachedPixels = null;
+    this.cachedW = 0;
+    this.cachedH = 0;
   }
 }

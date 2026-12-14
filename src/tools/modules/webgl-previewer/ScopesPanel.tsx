@@ -40,9 +40,9 @@ export const ScopesPanel = memo(function ScopesPanel({
   const showHist = scopeTab === "dual" || scopeTab === "histogram";
   const showVec = scopeTab === "dual" || scopeTab === "vectorscope";
 
-  const histCssW = scopeTab === "dual" ? 180 : 320;
-  const histCssH = scopeTab === "dual" ? 104 : 96;
-  const vecCssSize = scopeTab === "dual" ? 130 : 188;
+  const histCssW = scopeTab === "dual" ? 174 : 316;
+  const histCssH = scopeTab === "dual" ? 104 : 112;
+  const vecCssSize = scopeTab === "dual" ? 124 : 124;
 
   // Observe .vk-root theme changes cleanly in state
   useEffect(() => {
@@ -206,19 +206,18 @@ export const ScopesPanel = memo(function ScopesPanel({
               <span className="vk-wp-skin-tag">I-123°</span>
             </div>
 
-            <div className="vk-wp-vec-wrap">
+            <div className="vk-wp-vec-wrap" data-layout={scopeTab}>
               <canvas
                 ref={vecCanvasRef}
                 className="vk-wp-vec-canvas"
                 style={{ width: `${vecCssSize}px`, height: `${vecCssSize}px` }}
               />
+              {scopeTab === "vectorscope" && (
+                <p className="vk-wp-vec-hint font-mono">
+                  {t(locale, "wp.vec.skinHint")}
+                </p>
+              )}
             </div>
-
-            {scopeTab === "vectorscope" && (
-              <p className="vk-wp-vec-hint font-mono">
-                {t(locale, "wp.vec.skinHint")}
-              </p>
-            )}
           </div>
         )}
       </div>

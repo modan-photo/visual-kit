@@ -683,6 +683,18 @@ const en = {
   "wp.fc.midGray": "18% Middle Gray",
   "wp.fc.shadows": "Shadow Detail",
   "wp.fc.clipBlack": "Crushed Black",
+  "wp.fc.tipClipWhite":
+    "Zone X (>98% IRE): Pure specular clipping with zero recoverable texture.",
+  "wp.fc.tipHiWarn":
+    "Zone IX (85–98% IRE): Bright highlights approaching sensor ceiling; check highlight roll-off.",
+  "wp.fc.tipSkin":
+    "Zone VI–VII (52–68% IRE): Optimal exposure band for well-lit human skin tones.",
+  "wp.fc.tipMidGray":
+    "Zone V (42–48% IRE): ISO 2720 18% middle gray anchor; benchmark for balanced exposure.",
+  "wp.fc.tipShadows":
+    "Zone I–III (2–20% IRE): Deep shadow texture; watch for blue-channel noise.",
+  "wp.fc.tipClipBlack":
+    "Zone 0 (<2% IRE): Crushed pure black with no detail separation.",
   "wp.squint.title": "SQUINT TEST · MASSING",
   "wp.squint.radius": "Gaussian Blur Radius",
   "wp.squint.monoToggle": "B&W Squint",
@@ -699,6 +711,14 @@ const en = {
   "wp.metrics.dynamicRange": "Dynamic Range (P1–P99)",
   "wp.metrics.clipHigh": "Highlight Clip (>99%)",
   "wp.metrics.clipLow": "Shadow Clip (<1%)",
+  "wp.metrics.clipToggleHint": "Click to toggle clipping overlay on canvas",
+  "wp.keys.title": "SHORTCUTS",
+  "wp.keys.modes": "Switch diagnostic mode",
+  "wp.keys.hold": "Hold to compare original",
+  "wp.keys.split": "Toggle Before/After split",
+  "wp.keys.clip": "Toggle clipping warning",
+  "wp.keys.reset": "Reset Test EV & params",
+  "wp.keys.help": "Toggle shortcuts panel",
   "wp.telemetry.title": "RECIPE TELEMETRY (READ-ONLY)",
   "wp.inspect.split": "Before / After Split",
   "wp.inspect.splitShort": "Split",
@@ -1410,6 +1430,18 @@ const zh: Record<MessageKey, string> = {
   "wp.fc.midGray": "18% 中性灰锚点",
   "wp.fc.shadows": "暗部阴影",
   "wp.fc.clipBlack": "死黑截断",
+  "wp.fc.tipClipWhite":
+    "Zone X（>98% IRE）：高光完全溢出截断，无可用纹理细节。",
+  "wp.fc.tipHiWarn":
+    "Zone IX（85–98% IRE）：高光临界预警区，注意保留亮部过渡与织物层次。",
+  "wp.fc.tipSkin":
+    "Zone VI–VII（52–68% IRE）：标准人像受光肤色安全区间，质感通透自然。",
+  "wp.fc.tipMidGray":
+    "Zone V（42–48% IRE）：ISO 2720 18% 中性灰曝光锚点，衡量整体曝光基准。",
+  "wp.fc.tipShadows":
+    "Zone I–III（2–20% IRE）：暗部纹理过渡区，需警惕蓝通道噪点抬升。",
+  "wp.fc.tipClipBlack":
+    "Zone 0（<2% IRE）：暗部死黑截断，阴影层次完全丢失。",
   "wp.squint.title": "眯眼测试 · 块面检视",
   "wp.squint.radius": "高斯模糊半径",
   "wp.squint.monoToggle": "黑白眯眼",
@@ -1426,6 +1458,14 @@ const zh: Record<MessageKey, string> = {
   "wp.metrics.dynamicRange": "有效动态范围 (P1–P99)",
   "wp.metrics.clipHigh": "高光裁切 (>99%)",
   "wp.metrics.clipLow": "暗部裁切 (<1%)",
+  "wp.metrics.clipToggleHint": "点击快捷开关画布溢出预警叠层",
+  "wp.keys.title": "快捷键",
+  "wp.keys.modes": "一键切换诊断视图",
+  "wp.keys.hold": "按住对比原图",
+  "wp.keys.split": "开关分屏卷帘对比",
+  "wp.keys.clip": "开关溢出预警",
+  "wp.keys.reset": "重置测试曝光与参数",
+  "wp.keys.help": "开关快捷键速查",
   "wp.telemetry.title": "当前配方参数（只读）",
   "wp.inspect.split": "原图/成片分屏对比",
   "wp.inspect.splitShort": "分屏",

@@ -4,6 +4,7 @@ import {
   ArrowLeft,
   Columns2,
   Eye,
+  HelpCircle,
   ImagePlus,
   RotateCcw,
 } from "lucide-react";
@@ -78,6 +79,7 @@ const FALSE_COLOR_ZONES: readonly {
   zone: string;
   swatch: string;
   labelKey: MessageKey;
+  tipKey: MessageKey;
   highlight?: boolean;
 }[] = [
   {
@@ -85,18 +87,21 @@ const FALSE_COLOR_ZONES: readonly {
     zone: "X",
     swatch: "#f51a1a",
     labelKey: "wp.fc.clipWhite",
+    tipKey: "wp.fc.tipClipWhite",
   },
   {
     ire: "85–98%",
     zone: "IX",
     swatch: "#fa9b1a",
     labelKey: "wp.fc.hiWarn",
+    tipKey: "wp.fc.tipHiWarn",
   },
   {
     ire: "52–68%",
     zone: "VI–VII",
     swatch: "#f2a3b8",
     labelKey: "wp.fc.skin",
+    tipKey: "wp.fc.tipSkin",
     highlight: true,
   },
   {
@@ -104,6 +109,7 @@ const FALSE_COLOR_ZONES: readonly {
     zone: "V",
     swatch: "#24c747",
     labelKey: "wp.fc.midGray",
+    tipKey: "wp.fc.tipMidGray",
     highlight: true,
   },
   {
@@ -111,12 +117,14 @@ const FALSE_COLOR_ZONES: readonly {
     zone: "I–III",
     swatch: "#1a9edb",
     labelKey: "wp.fc.shadows",
+    tipKey: "wp.fc.tipShadows",
   },
   {
     ire: "<2%",
     zone: "0",
     swatch: "#5c128f",
     labelKey: "wp.fc.clipBlack",
+    tipKey: "wp.fc.tipClipBlack",
   },
 ];
 
@@ -260,11 +268,15 @@ export default function WebglPreviewerView({
   const [telemetry, setTelemetry] = useState<ImageTelemetry | null>(null);
   const [isDraggingSplit, setIsDraggingSplit] = useState(false);
   const [isDragOver, setIsDragOver] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const [selectedFcZone, setSelectedFcZone] = useState<string>("42–48%");
 
   // Refs
   const shellRef = useRef<HTMLDivElement | null>(null);
   const topbarRef = useRef<HTMLElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const probeSpanRef = useRef<HTMLSpanElement | null>(null);
+  const metaSpanRef = useRef<HTMLSpanElement | null>(null);
   const rendererRef = useRef<GradingRenderer | null>(null);
   const scopeCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const scopeRendererRef = useRef<GradingRenderer | null>(null);
@@ -664,6 +676,85 @@ export default function WebglPreviewerView({
     setBwMixer(DEFAULT_BW_MIXER);
   }, []);
 
+  // Darkroom keyboard shortcuts (1-8 modes, Hold Space/\, S Split, C Clip, R Reset, ? Help)
+  useEffect(() => {
+    const isEditableTarget = (target: EventTarget | null): boolean => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      return (
+        tag === "INPUT" ||
+        tag === "TEXTAREA" ||
+        tag === "SELECT" ||
+        target.isContentEditable
+      );
+    };
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (isEditableTarget(e.target)) return;
+
+      if (e.key === "Escape") {
+        setShortcutsOpen(false);
+        return;
+      }
+
+      if (e.key === "?") {
+        e.preventDefault();
+        setShortcutsOpen((v) => !v);
+        return;
+      }
+
+      if (e.key >= "1" && e.key <= "8") {
+        const idx = Number(e.key) - 1;
+        const nextMode = VIEW_MODES[idx];
+        if (nextMode) {
+          e.preventDefault();
+          setViewMode(nextMode.id);
+        }
+        return;
+      }
+
+      if (e.code === "Space" || e.key === "\\") {
+        e.preventDefault();
+        if (!e.repeat) setCompareOriginal(true);
+        return;
+      }
+
+      const lower = e.key.toLowerCase();
+      if (lower === "s" && !e.repeat) {
+        e.preventDefault();
+        setSplitEnabled((v) => !v);
+      } else if (lower === "c" && !e.repeat) {
+        e.preventDefault();
+        if (latestRef.current.viewMode !== "false-color") {
+          setShowClipping((v) => !v);
+        }
+      } else if (lower === "r" && !e.repeat) {
+        e.preventDefault();
+        handleResetAll();
+      }
+    };
+
+    const onKeyUp = (e: KeyboardEvent) => {
+      if (e.code === "Space" || e.key === "\\") {
+        setCompareOriginal(false);
+      }
+    };
+
+    const onBlur = () => {
+      setCompareOriginal(false);
+    };
+
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", onBlur);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", onBlur);
+    };
+  }, [handleResetAll]);
+
   const applyBwPreset = useCallback((p: BwFilterPreset) => {
     setBwMixer((prev) => ({
       ...prev,
@@ -692,13 +783,43 @@ export default function WebglPreviewerView({
     [splitEnabled, updateSplitFromClientX],
   );
 
-  const handleSplitPointerMove = useCallback(
+  // Zero-re-render live pixel / IRE / Zone probe on canvas pointer hover
+  const handleCanvasPointerMove = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
-      if (!isDraggingSplit) return;
-      updateSplitFromClientX(e.clientX);
+      if (isDraggingSplit) {
+        updateSplitFromClientX(e.clientX);
+      }
+      const canvas = canvasRef.current;
+      const sampler = scopesSamplerRef.current;
+      const probeEl = probeSpanRef.current;
+      const metaEl = metaSpanRef.current;
+      if (!canvas || !sampler || !probeEl || !metaEl) return;
+
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+
+      const u = (e.clientX - rect.left) / rect.width;
+      const v = (e.clientY - rect.top) / rect.height;
+      if (u < 0 || u > 1 || v < 0 || v > 1) return;
+
+      const sample = sampler.probeNormalized(u, v);
+      if (!sample) return;
+
+      const rStr = String(sample.r).padStart(3, " ");
+      const gStr = String(sample.g).padStart(3, " ");
+      const bStr = String(sample.b).padStart(3, " ");
+      const ireStr = String(sample.ire).padStart(2, " ");
+      probeEl.textContent = `R ${rStr} G ${gStr} B ${bStr} · ${ireStr}% IRE · ${sample.zone}`;
+      probeEl.hidden = false;
+      metaEl.hidden = true;
     },
     [isDraggingSplit, updateSplitFromClientX],
   );
+
+  const handleCanvasPointerLeave = useCallback(() => {
+    if (probeSpanRef.current) probeSpanRef.current.hidden = true;
+    if (metaSpanRef.current) metaSpanRef.current.hidden = false;
+  }, []);
 
   const handleSplitPointerUp = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
@@ -909,6 +1030,59 @@ export default function WebglPreviewerView({
                 <RotateCcw size={13} strokeWidth={1.6} aria-hidden="true" />
               </button>
             )}
+
+            <div className="vk-wp-shortcut-anchor">
+              <button
+                type="button"
+                className="vk-wp-tool-btn vk-wp-icon-only vk-wp-touch-btn"
+                data-active={shortcutsOpen ? "true" : "false"}
+                onClick={() => setShortcutsOpen((v) => !v)}
+                title={t(locale, "wp.keys.title")}
+                aria-label={t(locale, "wp.keys.title")}
+                aria-expanded={shortcutsOpen}
+              >
+                <HelpCircle size={13} strokeWidth={1.6} aria-hidden="true" />
+              </button>
+
+              {shortcutsOpen && (
+                <div
+                  className="vk-wp-shortcut-popover font-mono"
+                  role="dialog"
+                  aria-label={t(locale, "wp.keys.title")}
+                >
+                  <div className="vk-wp-shortcut-head">
+                    <span>{t(locale, "wp.keys.title")}</span>
+                    <span className="vk-wp-shortcut-esc">ESC</span>
+                  </div>
+                  <div className="vk-wp-shortcut-list">
+                    <div className="vk-wp-shortcut-row">
+                      <kbd>1–8</kbd>
+                      <span>{t(locale, "wp.keys.modes")}</span>
+                    </div>
+                    <div className="vk-wp-shortcut-row">
+                      <kbd>Space / \</kbd>
+                      <span>{t(locale, "wp.keys.hold")}</span>
+                    </div>
+                    <div className="vk-wp-shortcut-row">
+                      <kbd>S</kbd>
+                      <span>{t(locale, "wp.keys.split")}</span>
+                    </div>
+                    <div className="vk-wp-shortcut-row">
+                      <kbd>C</kbd>
+                      <span>{t(locale, "wp.keys.clip")}</span>
+                    </div>
+                    <div className="vk-wp-shortcut-row">
+                      <kbd>R</kbd>
+                      <span>{t(locale, "wp.keys.reset")}</span>
+                    </div>
+                    <div className="vk-wp-shortcut-row">
+                      <kbd>?</kbd>
+                      <span>{t(locale, "wp.keys.help")}</span>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 
@@ -956,9 +1130,10 @@ export default function WebglPreviewerView({
                 className="vk-wp-canvas-frame"
                 data-split-active={splitEnabled ? "true" : "false"}
                 onPointerDown={handleSplitPointerDown}
-                onPointerMove={handleSplitPointerMove}
+                onPointerMove={handleCanvasPointerMove}
                 onPointerUp={handleSplitPointerUp}
                 onPointerCancel={handleSplitPointerUp}
+                onPointerLeave={handleCanvasPointerLeave}
               >
                 <canvas ref={canvasRef} className="vk-wp-canvas" />
 
@@ -1044,18 +1219,21 @@ export default function WebglPreviewerView({
               </div>
 
               <div className="vk-wp-corner-meta">
-                {splitEnabled && !compareOriginal && (
-                  <span>SPLIT {Math.round(splitRatio * 100)}% · </span>
-                )}
-                {Math.abs(testExposure) > 1e-4 && (
+                <span ref={probeSpanRef} className="vk-wp-probe-readout" hidden />
+                <span ref={metaSpanRef}>
+                  {splitEnabled && !compareOriginal && (
+                    <span>SPLIT {Math.round(splitRatio * 100)}% · </span>
+                  )}
+                  {Math.abs(testExposure) > 1e-4 && (
+                    <span>
+                      EV {testExposure > 0 ? "+" : ""}
+                      {testExposure.toFixed(2)} ·{" "}
+                    </span>
+                  )}
                   <span>
-                    EV {testExposure > 0 ? "+" : ""}
-                    {testExposure.toFixed(2)} ·{" "}
+                    {imageMeta.name} · {imageMeta.width}×{imageMeta.height} ·{" "}
+                    {backend === "webgl2" ? "GL2" : "2D"}
                   </span>
-                )}
-                <span>
-                  {imageMeta.name} · {imageMeta.width}×{imageMeta.height} ·{" "}
-                  {backend === "webgl2" ? "GL2" : "2D"}
                 </span>
               </div>
             </div>
@@ -1144,10 +1322,16 @@ export default function WebglPreviewerView({
                   </div>
                   <div className="vk-wp-fc-table">
                     {FALSE_COLOR_ZONES.map((row) => (
-                      <div
+                      <button
                         key={row.ire}
+                        type="button"
                         className="vk-wp-fc-row"
                         data-highlight={row.highlight ? "true" : "false"}
+                        data-selected={
+                          selectedFcZone === row.ire ? "true" : "false"
+                        }
+                        onMouseEnter={() => setSelectedFcZone(row.ire)}
+                        onClick={() => setSelectedFcZone(row.ire)}
                       >
                         <span
                           className="vk-wp-fc-swatch"
@@ -1163,9 +1347,19 @@ export default function WebglPreviewerView({
                         <span className="vk-wp-fc-label">
                           {t(locale, row.labelKey)}
                         </span>
-                      </div>
+                      </button>
                     ))}
                   </div>
+                  <p className="vk-wp-fc-tip">
+                    {t(
+                      locale,
+                      (
+                        FALSE_COLOR_ZONES.find(
+                          (z) => z.ire === selectedFcZone,
+                        ) ?? FALSE_COLOR_ZONES[3]
+                      ).tipKey,
+                    )}
+                  </p>
                 </section>
               )}
 
@@ -1365,11 +1559,20 @@ export default function WebglPreviewerView({
                     </span>
                     <span className="vk-wp-tele-v">
                       {telemetry
-                        ? `${telemetry.dynamicRangePct.toFixed(0)}% (${telemetry.p1Ire.toFixed(0)}–${telemetry.p99Ire.toFixed(0)})`
+                        ? `${telemetry.dynamicRangePct.toFixed(0)}% · ${telemetry.p1Ire.toFixed(0)}–${telemetry.p99Ire.toFixed(0)}`
                         : "—"}
                     </span>
                   </div>
-                  <div className="vk-wp-tele-cell">
+                  <button
+                    type="button"
+                    className="vk-wp-tele-cell vk-wp-tele-interactive"
+                    disabled={isClipDisabled}
+                    data-active={
+                      showClipping && !isClipDisabled ? "true" : "false"
+                    }
+                    title={t(locale, "wp.metrics.clipToggleHint")}
+                    onClick={() => setShowClipping((v) => !v)}
+                  >
                     <span className="vk-wp-tele-k">
                       {t(locale, "wp.metrics.clipHigh")}
                     </span>
@@ -1383,8 +1586,17 @@ export default function WebglPreviewerView({
                     >
                       {telemetry ? `${telemetry.clipHighPct.toFixed(2)}%` : "—"}
                     </span>
-                  </div>
-                  <div className="vk-wp-tele-cell">
+                  </button>
+                  <button
+                    type="button"
+                    className="vk-wp-tele-cell vk-wp-tele-interactive"
+                    disabled={isClipDisabled}
+                    data-active={
+                      showClipping && !isClipDisabled ? "true" : "false"
+                    }
+                    title={t(locale, "wp.metrics.clipToggleHint")}
+                    onClick={() => setShowClipping((v) => !v)}
+                  >
                     <span className="vk-wp-tele-k">
                       {t(locale, "wp.metrics.clipLow")}
                     </span>
@@ -1398,7 +1610,7 @@ export default function WebglPreviewerView({
                     >
                       {telemetry ? `${telemetry.clipLowPct.toFixed(2)}%` : "—"}
                     </span>
-                  </div>
+                  </button>
                 </div>
               </section>
 
