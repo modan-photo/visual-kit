@@ -131,10 +131,11 @@ export function RecipesPage({
 
   const handleSelectRecipeCard = (recipeId: string) => {
     onSelectRecipe(recipeId);
-    if (
-      isEmbedded ||
-      (typeof window !== "undefined" && window.innerWidth <= 767)
-    ) {
+    if (!isEmbedded && typeof window !== "undefined" && window.innerWidth <= 767) {
+      onInspectModal(recipeId);
+      return;
+    }
+    if (isEmbedded) {
       window.requestAnimationFrame(() => {
         inspectorRef.current?.scrollIntoView({
           behavior: "smooth",
@@ -181,9 +182,7 @@ export function RecipesPage({
             <p className="vk-eyebrow">STANDARDIZED RECIPES · 03</p>
             <h1
               className={
-                isEmbedded
-                  ? "vk-title-md mt-1.5"
-                  : "vk-title-xl mt-2 md:hidden"
+                isEmbedded ? "vk-title-md mt-1.5" : "sr-only"
               }
             >
               {isEn ? "Standardized Color Recipes" : "标准调色配方库"}

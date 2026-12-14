@@ -550,6 +550,7 @@ export function App({
           style={{
             borderColor: "var(--vk-border-default)",
             backgroundColor: "var(--vk-bg-surface)",
+            paddingBottom: "calc(24px + var(--vk-safe-bottom))",
           }}
         >
           <div className="vk-container flex flex-wrap items-center justify-between gap-3">
@@ -596,7 +597,7 @@ export function App({
         <div
           role="status"
           aria-live="polite"
-          className="fixed right-4 bottom-4 z-50 flex items-center gap-2.5 border px-4 py-3"
+          className="vk-toast fixed right-4 bottom-4 z-50 flex items-center gap-2.5 border px-4 py-3"
           style={{
             backgroundColor: "var(--vk-bg-surface)",
             borderColor: "var(--vk-border-strong)",

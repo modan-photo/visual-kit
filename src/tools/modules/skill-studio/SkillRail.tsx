@@ -161,6 +161,7 @@ export function SkillRail({
           />
           <input
             type="search"
+            enterKeyHint="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t(locale, "ss.rail.searchPlaceholder")}

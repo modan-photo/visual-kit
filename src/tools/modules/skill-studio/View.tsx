@@ -2,8 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowLeft,
   Bookmark,
+  Check,
   ChevronLeft,
   ChevronRight,
+  Copy,
+  Download,
   FilePlus2,
   PanelLeft,
   PanelLeftClose,
@@ -16,13 +19,18 @@ import { DialogShell } from "@/components/DialogShell";
 import { getSkillList, loadContentText } from "@/core/content-loader";
 import { useToolEnvironment } from "@/core/tool-environment";
 import { t, tDynamic } from "@/i18n";
+import { copyPlainText } from "@/lib/clipboard";
 import { VariableForm } from "@tools/modules/prompt-studio/VariableForm";
 import {
   sliceKnowledgeMarkdown,
   toReferenceFileName,
 } from "@tools/shared/ai-compiler/kb-slicer";
 import { lintSkillBuild } from "@tools/shared/ai-compiler/linter-token";
-import type { SkillPackageFile } from "@tools/shared/ai-compiler/skill-packager";
+import {
+  buildSkillZip,
+  exportAsSystemPrompt,
+  type SkillPackageFile,
+} from "@tools/shared/ai-compiler/skill-packager";
 import {
   compileTemplate,
   getDefaultValues,
@@ -346,6 +354,9 @@ export default function SkillStudioView({
   const [retryTick, setRetryTick] = useState(0);
 
   const [ingestOpen, setIngestOpen] = useState(false);
+  const [mobileTab, setMobileTab] = useState<"params" | "preview">("params");
+  const [mobilePackaging, setMobilePackaging] = useState(false);
+  const [mobileCopiedSystem, setMobileCopiedSystem] = useState(false);
   const [flashedKey, setFlashedKey] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
     tone: "ok" | "error";
@@ -354,11 +365,14 @@ export default function SkillStudioView({
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const fieldRefs = useRef<Map<string, HTMLElement>>(new Map());
+  const inFlightAssetsRef = useRef<Set<string>>(new Set());
+  const mountedRef = useRef(true);
   const formPaneRef = useRef<HTMLElement | null>(null);
   const workbenchMainRef = useRef<HTMLDivElement | null>(null);
   const flashTimerRef = useRef<number | null>(null);
   const feedbackTimerRef = useRef<number | null>(null);
   const confirmTimerRef = useRef<number | null>(null);
+  const mobileCopyTimerRef = useRef<number | null>(null);
 
   const showFeedback = useCallback(
     (text: string, tone: "ok" | "error" = "ok") => {
@@ -375,7 +389,9 @@ export default function SkillStudioView({
   );
 
   useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
       if (flashTimerRef.current !== null)
         window.clearTimeout(flashTimerRef.current);
       if (feedbackTimerRef.current !== null) {
@@ -383,6 +399,9 @@ export default function SkillStudioView({
       }
       if (confirmTimerRef.current !== null) {
         window.clearTimeout(confirmTimerRef.current);
+      }
+      if (mobileCopyTimerRef.current !== null) {
+        window.clearTimeout(mobileCopyTimerRef.current);
       }
     };
   }, []);
@@ -399,6 +418,7 @@ export default function SkillStudioView({
     (targetId: string) => {
       setSelectedId(targetId);
       setRailDrawerOpen(false);
+      setMobileTab("params");
       setFeedback(null);
       setConfirmDeleteId(null);
 
@@ -464,14 +484,18 @@ export default function SkillStudioView({
 
   // Fetch any missing required text assets via assetBaseUrl
   useEffect(() => {
-    const missing = requiredPaths.filter(
-      (p) => !(assetCacheKey(p, assetBaseUrl) in assetEntries),
-    );
+    const missing = requiredPaths.filter((p) => {
+      const key = assetCacheKey(p, assetBaseUrl);
+      return !(key in assetEntries) && !inFlightAssetsRef.current.has(key);
+    });
     if (missing.length === 0) {
       return;
     }
 
-    let cancelled = false;
+    for (const relPath of missing) {
+      inFlightAssetsRef.current.add(assetCacheKey(relPath, assetBaseUrl));
+    }
+
     setAssetEntries((prev) => {
       const next = { ...prev };
       for (const relPath of missing) {
@@ -492,20 +516,18 @@ export default function SkillStudioView({
         } catch (err: unknown) {
           const message = err instanceof Error ? err.message : String(err);
           return [key, { status: "error", message } as AssetEntry] as const;
+        } finally {
+          inFlightAssetsRef.current.delete(key);
         }
       }),
     ).then((entries) => {
-      if (cancelled) return;
+      if (!mountedRef.current) return;
       setAssetEntries((prev) => {
         const next = { ...prev };
         for (const [k, v] of entries) next[k] = v;
         return next;
       });
     });
-
-    return () => {
-      cancelled = true;
-    };
   }, [assetBaseUrl, assetEntries, requiredPaths, retryTick]);
 
   const getLoadedText = useCallback(
@@ -884,21 +906,71 @@ export default function SkillStudioView({
   );
 
   const handleFocusField = useCallback((key: string) => {
-    const container = fieldRefs.current.get(key);
-    if (!container) return;
-    container.scrollIntoView({ behavior: "smooth", block: "center" });
-    const focusable = container.querySelector<HTMLElement>(
-      "input, textarea, select, button[role='radio']",
-    );
-    focusable?.focus({ preventScroll: true });
-    setFlashedKey(key);
-    if (flashTimerRef.current !== null)
-      window.clearTimeout(flashTimerRef.current);
-    flashTimerRef.current = window.setTimeout(() => {
-      setFlashedKey(null);
-      flashTimerRef.current = null;
-    }, 900);
+    setMobileTab("params");
+    window.requestAnimationFrame(() => {
+      const container = fieldRefs.current.get(key);
+      if (!container) return;
+      container.scrollIntoView({ behavior: "smooth", block: "center" });
+      const focusable = container.querySelector<HTMLElement>(
+        "input, textarea, select, button[role='radio']",
+      );
+      focusable?.focus({ preventScroll: true });
+      setFlashedKey(key);
+      if (flashTimerRef.current !== null)
+        window.clearTimeout(flashTimerRef.current);
+      flashTimerRef.current = window.setTimeout(() => {
+        setFlashedKey(null);
+        flashTimerRef.current = null;
+      }, 900);
+    });
   }, []);
+
+  const mobileExportBlocked =
+    hasPendingAssets || failedAssets.length > 0 || packageFiles.length === 0;
+  const totalLintIssues = lintResult.errors.length + lintResult.warnings.length;
+
+  const handleMobileDownloadZip = useCallback(async () => {
+    if (mobileExportBlocked || mobilePackaging) return;
+    setMobilePackaging(true);
+    try {
+      const filename = `${skillName || "custom-skill"}.zip`;
+      const blob = await buildSkillZip(skillName, packageFiles);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      showFeedback(t(locale, "ss.zipDownloaded", { filename }), "ok");
+    } catch (err: unknown) {
+      const message = err instanceof Error ? err.message : String(err);
+      showFeedback(t(locale, "ss.zipFailed", { message }), "error");
+    } finally {
+      setMobilePackaging(false);
+    }
+  }, [locale, mobileExportBlocked, mobilePackaging, packageFiles, showFeedback, skillName]);
+
+  const handleMobileCopySystemPrompt = useCallback(async () => {
+    if (mobileExportBlocked || !compiledSkillMd) return;
+    const mountedRefs = packageFiles.filter((f) =>
+      f.path.startsWith("references/"),
+    );
+    const output = exportAsSystemPrompt(compiledSkillMd, mountedRefs);
+    if (await copyPlainText(output)) {
+      setMobileCopiedSystem(true);
+      if (mobileCopyTimerRef.current !== null) {
+        window.clearTimeout(mobileCopyTimerRef.current);
+      }
+      mobileCopyTimerRef.current = window.setTimeout(() => {
+        setMobileCopiedSystem(false);
+        mobileCopyTimerRef.current = null;
+      }, 2200);
+    } else {
+      showFeedback(t(locale, "ps.copyFailed"), "error");
+    }
+  }, [compiledSkillMd, locale, mobileExportBlocked, packageFiles, showFeedback]);
 
   const activeStatusLabel = activeSkill
     ? tDynamic(
@@ -1023,9 +1095,12 @@ export default function SkillStudioView({
                   className="vk-action-btn vk-ps-rail-toggle-drawer shrink-0"
                   aria-haspopup="dialog"
                   aria-expanded={railDrawerOpen}
+                  aria-label={t(locale, "ss.rail.switchButton", {
+                    count: skills.length,
+                  })}
                 >
-                  <PanelLeft size={13} strokeWidth={1.6} aria-hidden="true" />
-                  <span>
+                  <PanelLeft size={14} strokeWidth={1.6} aria-hidden="true" />
+                  <span className="vk-ps-wb-btn-label-desktop">
                     {t(locale, "ss.rail.switchButton", {
                       count: skills.length,
                     })}
@@ -1037,16 +1112,32 @@ export default function SkillStudioView({
                   type="button"
                   onClick={handleBackToCatalog}
                   className="vk-action-btn shrink-0"
+                  aria-label={t(locale, "ss.workbench.backToCatalog")}
                 >
-                  <ArrowLeft size={13} strokeWidth={1.6} aria-hidden="true" />
-                  <span>{t(locale, "ss.workbench.backToCatalog")}</span>
+                  <ArrowLeft size={14} strokeWidth={1.6} aria-hidden="true" />
+                  <span className="vk-ps-wb-btn-label-desktop">
+                    {t(locale, "ss.workbench.backToCatalog")}
+                  </span>
                 </button>
 
-                <span aria-hidden="true" className="vk-nav-divider" />
+                {/* Mobile Single-Line Truncated Title */}
+                <span
+                  className="vk-ps-wb-mobile-title"
+                  title={isCustomMode ? t(locale, "ss.customTitle") : activeSkill?.title}
+                >
+                  {isCustomMode
+                    ? t(locale, "ss.customTitle")
+                    : (activeSkill?.title ?? skillName)}
+                </span>
+
+                <span
+                  aria-hidden="true"
+                  className="vk-nav-divider vk-ps-wb-bar-divider"
+                />
 
                 {/* Active Skill Identity & Compact Meta Badges */}
                 {isCustomMode ? (
-                  <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                  <div className="vk-ps-wb-bar-meta flex min-w-0 flex-wrap items-center gap-1.5">
                     <span className="vk-ps-badge-strong">
                       {t(locale, "ss.customComposer")}
                     </span>
@@ -1056,7 +1147,7 @@ export default function SkillStudioView({
                   </div>
                 ) : (
                   activeSkill && (
-                    <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                    <div className="vk-ps-wb-bar-meta flex min-w-0 flex-wrap items-center gap-1.5">
                       <span className="vk-ps-key font-bold">
                         {activeSkill.id}
                       </span>
@@ -1145,12 +1236,42 @@ export default function SkillStudioView({
               )
             )}
 
+            {/* Mobile / Narrow Segmented Configure / Package Switcher */}
+            <div
+              role="tablist"
+              aria-label={t(locale, "ss.tab.configure")}
+              className="vk-ps-mobile-tabs"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mobileTab === "params"}
+                onClick={() => setMobileTab("params")}
+                className="vk-ps-mobile-tab"
+              >
+                <span>{t(locale, "ss.tab.configure")}</span>
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mobileTab === "preview"}
+                onClick={() => setMobileTab("preview")}
+                className="vk-ps-mobile-tab"
+              >
+                <span>{t(locale, "ss.tab.package")}</span>
+                <span className="vk-ps-mobile-tab-badge">
+                  {lintResult.totalFiles}
+                  {totalLintIssues > 0 ? ` · !${totalLintIssues}` : " · ✓"}
+                </span>
+              </button>
+            </div>
+
             {/* Two-Column Workbench Grid */}
-            <div className="vk-ps-grid">
+            <div className="vk-ps-grid" data-mobile-tab={mobileTab}>
               {/* LEFT PANE: Variables / Custom Editor, Knowledge Mounting, Scripts, Configs */}
               <section
                 ref={formPaneRef}
-                className="vk-ps-pane flex flex-col gap-3"
+                className="vk-ps-pane vk-ps-pane-form flex flex-col gap-3"
               >
                 <div className="vk-ps-pane-head">
                   <div className="flex items-baseline gap-2.5">
@@ -1437,7 +1558,7 @@ export default function SkillStudioView({
               </section>
 
               {/* RIGHT PANE: Virtual Directory Tree, Linter, Preview & 3 Export Targets */}
-              <section className="vk-ps-pane">
+              <section className="vk-ps-pane vk-ps-pane-preview">
                 <PackageInspector
                   skillKey={activeTargetId}
                   skillName={skillName}
@@ -1454,6 +1575,41 @@ export default function SkillStudioView({
                   onFocusField={handleFocusField}
                 />
               </section>
+            </div>
+
+            {/* Mobile Sticky Bottom Primary Action Bar (Safe-Area Aware) */}
+            <div className="vk-ps-mobile-action-bar">
+              <button
+                type="button"
+                onClick={handleMobileDownloadZip}
+                disabled={mobileExportBlocked || mobilePackaging}
+                className="vk-ps-primary flex-1"
+              >
+                <Download size={14} strokeWidth={1.75} aria-hidden="true" />
+                <span>
+                  {mobilePackaging
+                    ? t(locale, "ss.downloading")
+                    : t(locale, "ss.action.zipShort")}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleMobileCopySystemPrompt}
+                disabled={mobileExportBlocked || !compiledSkillMd}
+                className="vk-action-btn shrink-0"
+              >
+                {mobileCopiedSystem ? (
+                  <Check size={14} strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <Copy size={14} strokeWidth={1.6} aria-hidden="true" />
+                )}
+                <span>
+                  {mobileCopiedSystem
+                    ? t(locale, "ps.copied")
+                    : t(locale, "ss.action.systemShort")}
+                </span>
+              </button>
             </div>
           </div>
 

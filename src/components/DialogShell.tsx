@@ -13,7 +13,7 @@ export interface DialogShellProps {
   open: boolean;
   ariaLabel: string;
   variant?: "modal" | "drawer" | "lightbox";
-  side?: "left" | "right";
+  side?: "left" | "right" | "bottom";
   embedded?: boolean;
   onClose: () => void;
   children: ReactNode;
@@ -129,7 +129,9 @@ export function DialogShell({
     variant === "drawer"
       ? side === "left"
         ? "flex justify-start"
-        : "flex justify-end"
+        : side === "bottom"
+          ? "flex items-end justify-center"
+          : "flex justify-end"
       : "flex items-center justify-center p-4";
   const backdropColor =
     variant === "lightbox" ? "var(--vk-canvas-proof)" : "var(--vk-scrim)";
@@ -141,7 +143,10 @@ export function DialogShell({
       aria-modal="true"
       aria-label={ariaLabel}
       tabIndex={-1}
-      className={`${positionClass} z-60 ${layoutClass}`}
+      data-vk-dialog-variant={variant}
+      data-vk-dialog-side={side}
+      data-vk-dialog-embedded={embedded ? "true" : "false"}
+      className={`vk-dialog-backdrop ${positionClass} z-60 ${layoutClass}`}
       style={{ backgroundColor: backdropColor }}
       onClick={(e) => {
         if (e.target === e.currentTarget) onClose();

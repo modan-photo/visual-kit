@@ -53,6 +53,7 @@
 .vk-root {
   position: relative;
   min-height: 100%;
+  overflow-x: clip;
   background-color: var(--vk-bg-base);
   color: var(--vk-text-primary);
   font-family: var(--vk-font-serif);
@@ -62,6 +63,23 @@
 
 .vk-root[data-vk-mode="standalone"] {
   min-height: 100vh;
+  min-height: 100dvh;
+}
+
+.vk-root main,
+.vk-root section,
+.vk-root article,
+.vk-root aside {
+  min-width: 0;
+}
+
+.vk-root button,
+.vk-root a,
+.vk-root input,
+.vk-root select,
+.vk-root textarea,
+.vk-root label {
+  touch-action: manipulation;
 }
 
 /* Collapse sticky top-bar offset when global Header is hidden inside sub-item workbenches */
@@ -113,7 +131,6 @@
   position: sticky;
   top: 0;
   z-index: 40;
-  height: var(--vk-utility-bar-h);
   min-height: var(--vk-utility-bar-h);
   background-color: var(--vk-bg-surface);
   border-bottom: 1px solid var(--vk-border-default);
@@ -122,6 +139,14 @@
   font-weight: 700;
   line-height: 1;
   letter-spacing: var(--vk-tracking-body);
+}
+
+.vk-root[data-vk-mode="standalone"] .vk-utility-bar {
+  padding-top: var(--vk-safe-top);
+}
+
+.vk-root .vk-utility-bar-inner {
+  height: var(--vk-utility-bar-h);
 }
 
 .vk-root .vk-utility-link {
@@ -325,12 +350,48 @@
 }
 
 .vk-root .vk-section-nav {
+  position: relative;
   display: flex;
   align-items: center;
   height: 40px;
   background-color: var(--vk-bg-base);
   border-top: 1px solid var(--vk-border-default);
   border-bottom: 1px solid var(--vk-text-primary);
+}
+
+.vk-root .vk-section-nav-scroll-wrap {
+  position: relative;
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+
+.vk-root .vk-section-nav-cue {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  pointer-events: none;
+  background-color: var(--vk-bg-base);
+  color: var(--vk-text-secondary);
+  font-family: var(--vk-font-sans);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.vk-root .vk-section-nav-cue-left {
+  left: 0;
+  border-right: 1px solid var(--vk-border-default);
+}
+
+.vk-root .vk-section-nav-cue-right {
+  right: 0;
+  border-left: 1px solid var(--vk-border-default);
 }
 
 .vk-root .vk-section-nav-link {
@@ -736,12 +797,73 @@
   min-width: 0;
 }
 
+/* Mobile / Tablet Sticky Contents Trigger Bar & Slide-Over Drawer (KB) */
+.vk-root .vk-kb-sidebar {
+  display: none;
+}
+
 @media (min-width: 1024px) {
   .vk-root .vk-kb-sidebar {
+    display: flex;
     position: sticky;
-    top: calc(var(--vk-utility-bar-h) + 20px);
+    top: calc(var(--vk-utility-bar-h) + var(--vk-safe-top) + 20px);
     max-height: calc(100vh - var(--vk-utility-bar-h) - 36px);
+    max-height: calc(100dvh - var(--vk-utility-bar-h) - var(--vk-safe-top) - 36px);
   }
+}
+
+.vk-root .vk-kb-mobile-bar {
+  position: sticky;
+  top: calc(var(--vk-utility-bar-h) + var(--vk-safe-top));
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vk-space-3);
+  min-height: 44px;
+  padding: 6px var(--vk-container-px);
+  background-color: var(--vk-bg-surface);
+  border-bottom: 1px solid var(--vk-border-default);
+}
+
+@media (min-width: 1024px) {
+  .vk-root .vk-kb-mobile-bar {
+    display: none;
+  }
+}
+
+.vk-root .vk-kb-drawer-panel {
+  display: flex;
+  flex-direction: column;
+  width: min(340px, 90vw);
+  height: 100vh;
+  height: 100dvh;
+  max-height: 100vh;
+  max-height: 100dvh;
+  background-color: var(--vk-bg-base);
+  border-right: 1px solid var(--vk-border-strong);
+  padding-top: var(--vk-safe-top);
+  padding-bottom: var(--vk-safe-bottom);
+  overflow: hidden;
+}
+
+.vk-root .vk-kb-drawer-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vk-space-2);
+  padding: var(--vk-space-3) var(--vk-space-4);
+  background-color: var(--vk-bg-surface);
+  border-bottom: 1px solid var(--vk-border-default);
+  flex-shrink: 0;
+}
+
+.vk-root .vk-kb-drawer-body {
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  flex-direction: column;
+  padding: var(--vk-space-4);
 }
 
 .vk-root .vk-kb-sidebar-head {
@@ -963,8 +1085,106 @@
   padding: 2px 8px 4px;
 }
 
-/* Mobile Touch Target Guarantee (>= 44px) */
+/* ==========================================================================
+   4.6 Accessible DialogShell Containers (Standalone Mobile Edge-to-Edge)
+   ========================================================================== */
+
+.vk-root .vk-dialog-backdrop[data-vk-dialog-embedded="false"] {
+  height: 100vh;
+  height: 100dvh;
+}
+
+.vk-root .vk-dialog-panel {
+  max-height: 86vh;
+  max-height: 86dvh;
+}
+
+/* Mobile Touch Target, Typography, Safe-Area & Input Zoom Prevention */
 @media (max-width: 767px) {
+  .vk-root input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
+  .vk-root textarea,
+  .vk-root select,
+  .vk-root .vk-ps-input,
+  .vk-root .vk-input-rule,
+  .vk-root .vk-kb-search-input,
+  .vk-root .vk-ps-rail-input {
+    font-size: 16px;
+  }
+
+  /* Compact single-line standalone Utility Bar (fits cleanly down to 360px) */
+  .vk-root[data-vk-mode="standalone"] .vk-utility-bar .vk-container {
+    padding-inline: 10px;
+  }
+
+  .vk-root[data-vk-mode="standalone"] .vk-utility-bar-inner {
+    gap: 4px;
+  }
+
+  .vk-root[data-vk-mode="standalone"] .vk-brand-mark {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 2px;
+    gap: 4px;
+    font-size: 14px;
+  }
+
+  .vk-root[data-vk-mode="standalone"] .vk-utility-link {
+    min-height: 44px;
+    padding: 0 2px;
+    font-size: 12px;
+  }
+
+  .vk-root[data-vk-mode="standalone"] .vk-utility-icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0 2px;
+  }
+
+  .vk-root[data-vk-mode="standalone"] .vk-utility-locale-btn {
+    min-width: 44px;
+    font-size: 12px;
+  }
+
+  .vk-root[data-vk-mode="standalone"] .vk-signal-btn {
+    min-width: 58px;
+    height: 36px;
+    min-height: 36px;
+    padding: 0 8px;
+    font-size: 12px;
+  }
+
+  /* Compact fixed-height mobile masthead (zero EN/ZH vertical jump) */
+  .vk-root .vk-masthead {
+    height: 68px;
+  }
+
+  .vk-root .vk-masthead-grid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+
+  .vk-root .vk-masthead-side {
+    display: none;
+  }
+
+  .vk-root .vk-masthead-center {
+    height: 52px;
+    gap: 2px;
+  }
+
+  .vk-root .vk-masthead-wordmark {
+    height: 34px;
+    line-height: 34px;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .vk-root .vk-masthead-sub {
+    height: 16px;
+    line-height: 16px;
+    font-size: 11px;
+  }
 
   .vk-root .vk-section-nav {
     height: 44px;
@@ -974,6 +1194,7 @@
   .vk-root .vk-section-nav-link,
   .vk-root .vk-tag-rule,
   .vk-root .vk-action-link,
+  .vk-root .vk-action-btn,
   .vk-root .vk-kb-mod-btn,
   .vk-root .vk-kb-doc-btn,
   .vk-root .vk-kb-drawer-toggle {
@@ -984,6 +1205,61 @@
     min-width: 44px;
     min-height: 44px;
   }
+
+  /* DialogShell mobile edge-to-edge bottom-sheet modal & full-height drawer */
+  .vk-root .vk-dialog-backdrop[data-vk-dialog-embedded="false"][data-vk-dialog-variant="modal"] {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .vk-root .vk-dialog-backdrop[data-vk-dialog-embedded="false"][data-vk-dialog-variant="modal"] > .vk-dialog-panel {
+    width: 100%;
+    max-width: 100%;
+    max-height: 92vh;
+    max-height: 92dvh;
+    border-left: none;
+    border-right: none;
+    border-bottom: none;
+    padding-bottom: var(--vk-safe-bottom);
+  }
+
+  .vk-root .vk-dialog-backdrop[data-vk-dialog-embedded="false"][data-vk-dialog-variant="lightbox"] {
+    padding: calc(12px + var(--vk-safe-top)) 12px calc(12px + var(--vk-safe-bottom));
+  }
+
+  .vk-root .vk-kb-drawer-panel {
+    width: min(360px, 100vw);
+  }
+
+  /* Toast safe-area clearance on mobile */
+  .vk-root .vk-toast {
+    left: 16px;
+    right: 16px;
+    bottom: calc(16px + var(--vk-safe-bottom));
+  }
+}
+
+/* Flat tactile :active feedback on touch devices (zero shadow) */
+@media (hover: none) {
+  .vk-root .vk-utility-link:active,
+  .vk-root .vk-utility-icon-btn:active,
+  .vk-root .vk-section-nav-link:active,
+  .vk-root .vk-action-link:active,
+  .vk-root .vk-kb-mod-btn:active,
+  .vk-root .vk-kb-doc-btn:active,
+  .vk-root .vk-editorial-card:active {
+    background-color: var(--vk-bg-featured);
+  }
+
+  .vk-root .vk-action-btn:active:not(:disabled),
+  .vk-root .vk-tag-rule:active {
+    background-color: var(--vk-bg-inverse);
+    color: var(--vk-text-inverse);
+  }
+
+  .vk-root .vk-signal-btn:active {
+    background-color: var(--vk-accent-signal-hover);
+  }
 }
 
 /* ==========================================================================
@@ -992,12 +1268,14 @@
    ========================================================================== */
 
 .vk-root .vk-prose {
+  min-width: 0;
   color: var(--vk-text-primary);
   font-family: var(--vk-font-serif);
   font-size: var(--vk-text-body);
   font-weight: 400;
   line-height: var(--vk-leading-prose);
   letter-spacing: var(--vk-tracking-body);
+  overflow-wrap: break-word;
 }
 
 .vk-root .vk-prose> :first-child {
@@ -1122,12 +1400,15 @@
   border-radius: var(--vk-radius-none);
   padding: 2px 5px;
   color: var(--vk-text-primary);
+  overflow-wrap: anywhere;
 }
 
 .vk-root .vk-prose pre {
   margin: var(--vk-space-5) 0;
   padding: var(--vk-space-4);
+  max-width: 100%;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   background-color: var(--vk-bg-surface);
   border: 1px solid var(--vk-border-default);
   border-radius: var(--vk-radius-none);
@@ -1141,6 +1422,22 @@
   background: transparent;
   padding: 0;
   font-size: inherit;
+  overflow-wrap: normal;
+}
+
+.vk-root .vk-prose-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: var(--vk-space-5) 0;
+  border-top: 1px solid var(--vk-border-default);
+}
+
+.vk-root .vk-prose-table-wrap table {
+  margin: 0;
+  display: table;
+  min-width: 100%;
 }
 
 .vk-root .vk-prose table {
@@ -1151,6 +1448,7 @@
   line-height: var(--vk-leading-body);
   display: block;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
 }
 
 .vk-root .vk-prose th,

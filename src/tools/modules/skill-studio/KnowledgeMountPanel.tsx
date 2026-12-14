@@ -97,6 +97,7 @@ export function KnowledgeMountPanel({
                 />
                 <input
                   type="search"
+                  enterKeyHint="search"
                   value={queryBySlot[slot.key] ?? ""}
                   onChange={(e) =>
                     setQueryBySlot((prev) => ({

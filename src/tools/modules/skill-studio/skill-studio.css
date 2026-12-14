@@ -212,6 +212,7 @@
 .vk-root .vk-ss-skill-preview {
   margin: 0;
   max-height: calc(100vh - var(--vk-utility-bar-h) - 180px);
+  max-height: calc(100dvh - var(--vk-utility-bar-h) - 180px);
   overflow: auto;
   padding: var(--vk-card-padding);
   background-color: var(--vk-bg-base);
@@ -235,8 +236,19 @@
 @media (max-width: 767px) {
   .vk-root .vk-ss-tree-item,
   .vk-root .vk-ss-check-row,
+  .vk-root .vk-ss-check-label,
   .vk-root .vk-ps-rail-item {
     min-height: 44px;
+  }
+
+  .vk-root .vk-ss-check-label {
+    align-items: center;
+  }
+
+  .vk-root .vk-ss-check-label input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    margin-top: 0;
   }
 
   .vk-root .vk-ps-rail-icon-btn,
@@ -248,5 +260,11 @@
   .vk-root .vk-ss-check-row .vk-utility-icon-btn {
     min-width: 44px;
     min-height: 44px;
+  }
+}
+
+@media (hover: none) {
+  .vk-root .vk-ss-tree-item:active {
+    background-color: var(--vk-bg-featured);
   }
 }

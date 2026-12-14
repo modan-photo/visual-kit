@@ -195,6 +195,7 @@ function NumberField({
         <input
           id={inputId}
           type="number"
+          inputMode="decimal"
           min={variable.min}
           max={variable.max}
           value={draft}

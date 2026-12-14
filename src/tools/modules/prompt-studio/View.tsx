@@ -3,16 +3,21 @@ import {
   ArrowLeft,
   BookOpen,
   Bookmark,
+  Check,
   ChevronLeft,
   ChevronRight,
+  Copy,
+  Eye,
   FilePlus2,
   PanelLeft,
   PanelLeftClose,
   PanelLeftOpen,
   RotateCcw,
+  SlidersHorizontal,
   Trash2,
 } from "lucide-react";
 import { DialogShell } from "@/components/DialogShell";
+import { copyPlainText } from "@/lib/clipboard";
 import {
   getCachedPromptMarkdown,
   getPromptList,
@@ -135,6 +140,23 @@ export default function PromptStudioView({
   const [kbOpen, setKbOpen] = useState(false);
   const [kbTargetKey, setKbTargetKey] = useState("");
   const [ingestOpen, setIngestOpen] = useState(false);
+  const [mobileTab, setMobileTab] = useState<"params" | "preview">("params");
+  const [isMobileViewport, setIsMobileViewport] = useState<boolean>(() =>
+    typeof window !== "undefined" ? window.innerWidth <= 767 : false,
+  );
+  const [mobileCopyState, setMobileCopyState] = useState<"idle" | "copied">(
+    "idle",
+  );
+  const mobileCopyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return;
+    const mq = window.matchMedia("(max-width: 767px)");
+    const update = () => setIsMobileViewport(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
 
   const [flashedKey, setFlashedKey] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
@@ -178,6 +200,9 @@ export default function PromptStudioView({
       }
       if (confirmTimerRef.current !== null) {
         window.clearTimeout(confirmTimerRef.current);
+      }
+      if (mobileCopyTimerRef.current !== null) {
+        window.clearTimeout(mobileCopyTimerRef.current);
       }
     };
   }, []);
@@ -252,6 +277,7 @@ export default function PromptStudioView({
       setSelectedPromptId(promptId);
       setRailDrawerOpen(false);
       setKbOpen(false);
+      setMobileTab("params");
       setFeedback(null);
       setConfirmDeleteId(null);
 
@@ -513,21 +539,41 @@ export default function PromptStudioView({
   );
 
   const handleFocusField = useCallback((key: string) => {
-    const container = fieldRefs.current.get(key);
-    if (!container) return;
-    container.scrollIntoView({ behavior: "smooth", block: "center" });
-    const focusable = container.querySelector<HTMLElement>(
-      "input, textarea, select, button[role='radio']",
-    );
-    focusable?.focus({ preventScroll: true });
-    setFlashedKey(key);
-    if (flashTimerRef.current !== null)
-      window.clearTimeout(flashTimerRef.current);
-    flashTimerRef.current = window.setTimeout(() => {
-      setFlashedKey(null);
-      flashTimerRef.current = null;
-    }, 900);
+    setMobileTab("params");
+    window.requestAnimationFrame(() => {
+      const container = fieldRefs.current.get(key);
+      if (!container) return;
+      container.scrollIntoView({ behavior: "smooth", block: "center" });
+      const focusable = container.querySelector<HTMLElement>(
+        "input, textarea, select, button[role='radio']",
+      );
+      focusable?.focus({ preventScroll: true });
+      setFlashedKey(key);
+      if (flashTimerRef.current !== null)
+        window.clearTimeout(flashTimerRef.current);
+      flashTimerRef.current = window.setTimeout(() => {
+        setFlashedKey(null);
+        flashTimerRef.current = null;
+      }, 900);
+    });
   }, []);
+
+  const handleMobileCopyPrompt = useCallback(async () => {
+    if (!compiled || bodyLoading) return;
+    const ok = await copyPlainText(compiled.plainText);
+    if (ok) {
+      setMobileCopyState("copied");
+      if (mobileCopyTimerRef.current !== null) {
+        window.clearTimeout(mobileCopyTimerRef.current);
+      }
+      mobileCopyTimerRef.current = window.setTimeout(() => {
+        setMobileCopyState("idle");
+        mobileCopyTimerRef.current = null;
+      }, 2200);
+    } else {
+      showFeedback(t(locale, "ps.copyFailed"), "error", "top");
+    }
+  }, [bodyLoading, compiled, locale, showFeedback]);
 
   const handleOpenKbForField = useCallback((key: string) => {
     setKbTargetKey(key);
@@ -789,9 +835,12 @@ export default function PromptStudioView({
                   className="vk-action-btn vk-ps-rail-toggle-drawer shrink-0"
                   aria-haspopup="dialog"
                   aria-expanded={railDrawerOpen}
+                  aria-label={t(locale, "ps.rail.switchButton", {
+                    count: prompts.length,
+                  })}
                 >
-                  <PanelLeft size={13} strokeWidth={1.6} aria-hidden="true" />
-                  <span>
+                  <PanelLeft size={14} strokeWidth={1.6} aria-hidden="true" />
+                  <span className="vk-ps-wb-btn-label-desktop">
                     {t(locale, "ps.rail.switchButton", {
                       count: prompts.length,
                     })}
@@ -803,15 +852,26 @@ export default function PromptStudioView({
                   type="button"
                   onClick={handleBackToCatalog}
                   className="vk-action-btn shrink-0"
+                  aria-label={t(locale, "ps.workbench.backToCatalog")}
                 >
-                  <ArrowLeft size={13} strokeWidth={1.6} aria-hidden="true" />
-                  <span>{t(locale, "ps.workbench.backToCatalog")}</span>
+                  <ArrowLeft size={14} strokeWidth={1.6} aria-hidden="true" />
+                  <span className="vk-ps-wb-btn-label-desktop">
+                    {t(locale, "ps.workbench.backToCatalog")}
+                  </span>
                 </button>
 
-                <span aria-hidden="true" className="vk-nav-divider" />
+                {/* Mobile Single-Line Truncated Title */}
+                <span className="vk-ps-wb-mobile-title" title={activePrompt.title}>
+                  {activePrompt.title}
+                </span>
+
+                <span
+                  aria-hidden="true"
+                  className="vk-nav-divider vk-ps-wb-bar-divider"
+                />
 
                 {/* Active Prompt Identity & Compact Meta Badges */}
-                <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                <div className="vk-ps-wb-bar-meta flex min-w-0 flex-wrap items-center gap-1.5">
                   <span className="vk-ps-key font-bold">{activePrompt.id}</span>
                   {activeInputModeLabel && (
                     <span
@@ -886,11 +946,47 @@ export default function PromptStudioView({
 
             <SourceAttribution prompt={activePrompt} locale={locale} />
 
-            <div className="vk-ps-grid">
+            {/* Mobile / Narrow Segmented Edit / Preview Switcher */}
+            <div
+              role="tablist"
+              aria-label={t(locale, "ps.params")}
+              className="vk-ps-mobile-tabs"
+            >
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mobileTab === "params"}
+                onClick={() => setMobileTab("params")}
+                className="vk-ps-mobile-tab"
+              >
+                <span>{t(locale, "ps.tab.params")}</span>
+                {(compiled?.modifiedCount ?? 0) > 0 && (
+                  <span className="vk-ps-mobile-tab-badge">
+                    {compiled?.modifiedCount}
+                  </span>
+                )}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mobileTab === "preview"}
+                onClick={() => setMobileTab("preview")}
+                className="vk-ps-mobile-tab"
+              >
+                <span>{t(locale, "ps.tab.preview")}</span>
+                {compiled && (
+                  <span className="vk-ps-mobile-tab-badge">
+                    ~{compiled.stats.estimatedTokens}t
+                  </span>
+                )}
+              </button>
+            </div>
+
+            <div className="vk-ps-grid" data-mobile-tab={mobileTab}>
               {/* LEFT PANE: Dynamic Parameter Form, KB Binding, Variants */}
               <section
                 ref={formPaneRef}
-                className="vk-ps-pane flex flex-col gap-3"
+                className="vk-ps-pane vk-ps-pane-form flex flex-col gap-3"
               >
                 <div className="vk-ps-pane-head">
                   <div className="flex items-baseline gap-2.5">
@@ -956,7 +1052,7 @@ export default function PromptStudioView({
                   </div>
                 )}
 
-                {kbOpen && (
+                {kbOpen && !(isMobileViewport && hostMode !== "embedded") && (
                   <KnowledgeInjector
                     docs={styleDocs}
                     targetVariables={injectableVariables}
@@ -1091,7 +1187,7 @@ export default function PromptStudioView({
               </section>
 
               {/* RIGHT PANE: Sticky Live Preview + Delivery Actions */}
-              <section className="vk-ps-pane">
+              <section className="vk-ps-pane vk-ps-pane-preview">
                 <LivePreview
                   promptId={activePrompt.id}
                   variables={activePrompt.variables}
@@ -1106,7 +1202,95 @@ export default function PromptStudioView({
                 />
               </section>
             </div>
+
+            {/* Mobile Sticky Bottom Primary Action Bar (Safe-Area Aware) */}
+            <div className="vk-ps-mobile-action-bar">
+              <button
+                type="button"
+                onClick={handleMobileCopyPrompt}
+                disabled={!compiled || bodyLoading}
+                className="vk-ps-primary flex-1"
+              >
+                {mobileCopyState === "copied" ? (
+                  <Check size={14} strokeWidth={1.75} aria-hidden="true" />
+                ) : (
+                  <Copy size={14} strokeWidth={1.75} aria-hidden="true" />
+                )}
+                <span>
+                  {mobileCopyState === "copied"
+                    ? t(locale, "ps.copied")
+                    : t(locale, "ps.copy")}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleResetAll}
+                disabled={!compiled || compiled.modifiedCount === 0}
+                className="vk-action-btn shrink-0"
+                aria-label={t(locale, "ps.reset")}
+              >
+                <RotateCcw size={13} strokeWidth={1.6} aria-hidden="true" />
+                <span>{t(locale, "ps.action.resetShort")}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setMobileTab((prev) =>
+                    prev === "params" ? "preview" : "params",
+                  )
+                }
+                className="vk-action-btn vk-icon-touch shrink-0"
+                aria-label={
+                  mobileTab === "params"
+                    ? t(locale, "ps.tab.preview")
+                    : t(locale, "ps.tab.params")
+                }
+              >
+                {mobileTab === "params" ? (
+                  <Eye size={14} strokeWidth={1.6} aria-hidden="true" />
+                ) : (
+                  <SlidersHorizontal
+                    size={14}
+                    strokeWidth={1.6}
+                    aria-hidden="true"
+                  />
+                )}
+              </button>
+            </div>
           </div>
+
+          {/* Mobile Knowledge Injector Slide-Up Drawer */}
+          {isMobileViewport && hostMode !== "embedded" && (
+            <DialogShell
+              open={kbOpen}
+              ariaLabel={t(locale, "ps.kb.title")}
+              variant="drawer"
+              side="bottom"
+              embedded={false}
+              onClose={() => setKbOpen(false)}
+            >
+              <div className="vk-ps-kb-drawer vk-scrollbar-hidden">
+                <KnowledgeInjector
+                  docs={styleDocs}
+                  targetVariables={injectableVariables}
+                  targetKey={kbTargetKey}
+                  locale={locale}
+                  onTargetKeyChange={setKbTargetKey}
+                  onInjectSummary={(doc, key) => {
+                    handleInjectSummary(doc, key);
+                    setKbOpen(false);
+                  }}
+                  onInjectTags={(doc, key) => {
+                    handleInjectTags(doc, key);
+                    setKbOpen(false);
+                  }}
+                  onClose={() => setKbOpen(false)}
+                />
+              </div>
+            </DialogShell>
+          )}
 
           {/* Narrow / Embedded Slide-Over Switcher Drawer (contained in .vk-root in embedded mode) */}
           <DialogShell

@@ -76,7 +76,7 @@ export function KnowledgeInjector({
         <button
           type="button"
           onClick={onClose}
-          className="vk-utility-icon-btn"
+          className="vk-utility-icon-btn vk-icon-touch shrink-0"
           aria-label={t(locale, "ps.kb.close")}
         >
           <X size={14} strokeWidth={1.6} aria-hidden="true" />
@@ -99,6 +99,7 @@ export function KnowledgeInjector({
               <input
                 ref={searchInputRef}
                 type="search"
+                enterKeyHint="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={t(locale, "ps.kb.search")}

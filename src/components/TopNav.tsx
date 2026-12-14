@@ -1,4 +1,4 @@
-import { Fragment } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Moon, Search, Sun } from "lucide-react";
 import { BrandMark } from "./BrandMark";
 import {
@@ -105,6 +105,44 @@ export function TopNav({
 }: TopNavProps) {
   const isEmbedded = mode === "embedded";
   const isEn = locale === "en";
+  const sectionNavRef = useRef<HTMLDivElement | null>(null);
+  const [navOverflow, setNavOverflow] = useState({ left: false, right: false });
+
+  const updateNavOverflow = useCallback(() => {
+    const el = sectionNavRef.current;
+    if (!el) return;
+    const maxScroll = el.scrollWidth - el.clientWidth;
+    setNavOverflow({
+      left: el.scrollLeft > 4,
+      right: maxScroll > 4 && el.scrollLeft < maxScroll - 4,
+    });
+  }, []);
+
+  useEffect(() => {
+    if (isEmbedded) return;
+    updateNavOverflow();
+    window.addEventListener("resize", updateNavOverflow);
+    return () => window.removeEventListener("resize", updateNavOverflow);
+  }, [isEmbedded, locale, updateNavOverflow]);
+
+  useEffect(() => {
+    if (isEmbedded || !activeModuleKey) return;
+    const container = sectionNavRef.current;
+    if (!container) return;
+    const activeBtn = container.querySelector<HTMLButtonElement>(
+      'button[data-active="true"]',
+    );
+    if (activeBtn && typeof activeBtn.scrollIntoView === "function") {
+      activeBtn.scrollIntoView({
+        inline: "center",
+        block: "nearest",
+        behavior: "smooth",
+      });
+    }
+    const timer = window.setTimeout(updateNavOverflow, 260);
+    return () => window.clearTimeout(timer);
+  }, [activeModuleKey, isEmbedded, updateNavOverflow]);
+
   const masthead = resolveMastheadModel(
     activeTab,
     locale,
@@ -123,7 +161,7 @@ export function TopNav({
   if (isEmbedded) {
     return (
       <header className="vk-utility-bar">
-        <div className="vk-container flex h-full items-center justify-between gap-2">
+        <div className="vk-container vk-utility-bar-inner flex items-center justify-between gap-2">
           <div className="flex min-w-0 items-center gap-2">
             <BrandMark
               mode="embedded"
@@ -221,10 +259,10 @@ export function TopNav({
     <>
       {/* 1. Sticky Utility Bar (UI Chrome: --vk-bg-surface, Sans 13px/700, SOLE Signal Yellow CTA) */}
       <div className="vk-utility-bar">
-        <div className="vk-container flex h-full items-center justify-between gap-3">
+        <div className="vk-container vk-utility-bar-inner flex items-center justify-between gap-2 md:gap-3">
           {/* Left quick utility links */}
-          <div className="flex min-w-0 items-center gap-2.5 md:gap-4">
-            <div className="flex items-center gap-2 md:hidden">
+          <div className="flex min-w-0 items-center gap-1.5 md:gap-4">
+            <div className="flex min-w-0 items-center gap-1.5 md:hidden">
               <BrandMark
                 mode="standalone"
                 compact={true}
@@ -270,7 +308,7 @@ export function TopNav({
           {/* Right controls: Search + EN/中 + Theme + SOLE Signal Yellow Button */}
           <div
             aria-label={t(locale, "nav.utilitiesLabel")}
-            className="flex shrink-0 items-center gap-2 sm:gap-3"
+            className="flex shrink-0 items-center gap-0.5 sm:gap-3"
           >
             <button
               type="button"
@@ -289,7 +327,10 @@ export function TopNav({
               </span>
             </button>
 
-            <span aria-hidden="true" className="vk-nav-divider" />
+            <span
+              aria-hidden="true"
+              className="vk-nav-divider hidden sm:inline-block"
+            />
 
             <button
               type="button"
@@ -307,7 +348,10 @@ export function TopNav({
 
             {showThemeToggle && (
               <>
-                <span aria-hidden="true" className="vk-nav-divider" />
+                <span
+                  aria-hidden="true"
+                  className="vk-nav-divider hidden sm:inline-block"
+                />
                 <button
                   type="button"
                   onClick={onToggleTheme}
@@ -342,7 +386,7 @@ export function TopNav({
               type="button"
               onClick={() => onNavigate(TOOLS_NAV_CONFIG.route)}
               aria-current={activeTab === "tools" ? "page" : undefined}
-              className="vk-signal-btn"
+              className="vk-signal-btn ml-1 sm:ml-0"
             >
               {t(locale, "nav.studio")}
             </button>
@@ -350,11 +394,11 @@ export function TopNav({
         </div>
       </div>
 
-      {/* 2. Body Masthead (Locked 100px Height, Symmetric 1fr-auto-1fr Grid, 2-Level Cap) */}
-      <header className="vk-masthead hidden md:block">
+      {/* 2. Body Masthead (Locked Height on Desktop & Mobile, Zero EN/ZH Vertical Jump) */}
+      <header className="vk-masthead">
         <div className="vk-container vk-masthead-grid">
-          {/* Left issue index metadata */}
-          <div className="vk-masthead-side items-start">
+          {/* Left issue index metadata (desktop only) */}
+          <div className="vk-masthead-side hidden items-start md:flex">
             <span className="vk-eyebrow">
               {t(locale, "nav.mastheadEdition")}
             </span>
@@ -393,8 +437,8 @@ export function TopNav({
             </span>
           </div>
 
-          {/* Right minimal viewfinder mark + tagline */}
-          <div className="vk-masthead-side items-end text-right">
+          {/* Right minimal viewfinder mark + tagline (desktop only) */}
+          <div className="vk-masthead-side hidden items-end text-right md:flex">
             <span className="inline-flex items-center gap-2">
               <svg
                 width={14}
@@ -429,8 +473,20 @@ export function TopNav({
         aria-label={t(locale, "nav.primaryLabel")}
         className="vk-section-nav"
       >
-        <div className="vk-container">
-          <div className="vk-nav-scroll flex items-center justify-start gap-2.5 overflow-x-auto md:justify-center md:gap-3.5">
+        <div className="vk-container vk-section-nav-scroll-wrap">
+          {navOverflow.left && (
+            <span
+              aria-hidden="true"
+              className="vk-section-nav-cue vk-section-nav-cue-left md:hidden"
+            >
+              ‹
+            </span>
+          )}
+          <div
+            ref={sectionNavRef}
+            onScroll={updateNavOverflow}
+            className="vk-nav-scroll flex w-full items-center justify-start gap-2.5 overflow-x-auto md:justify-center md:gap-3.5"
+          >
             {CONTENT_NAV_MODULES.map((item, idx) => {
               const isActive = activeModuleKey === item.key;
               return (
@@ -453,6 +509,14 @@ export function TopNav({
               );
             })}
           </div>
+          {navOverflow.right && (
+            <span
+              aria-hidden="true"
+              className="vk-section-nav-cue vk-section-nav-cue-right md:hidden"
+            >
+              ›
+            </span>
+          )}
         </div>
       </nav>
     </>

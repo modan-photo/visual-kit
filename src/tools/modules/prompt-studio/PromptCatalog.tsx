@@ -145,6 +145,7 @@ export function PromptCatalog({
           />
           <input
             type="search"
+            enterKeyHint="search"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={t(locale, "ps.catalog.searchPlaceholder")}

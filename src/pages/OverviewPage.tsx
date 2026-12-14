@@ -142,7 +142,7 @@ export function OverviewPage({
         className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)_300px] lg:gap-0"
       >
         {/* LEFT COLUMN: Lead Article / Case Card (Frameless on --vk-bg-base) */}
-        <div className="lg:pr-5">
+        <div className="min-w-0 lg:pr-5">
           {leadDoc ? (
             <article className="flex flex-col gap-2">
               <button
@@ -213,7 +213,7 @@ export function OverviewPage({
 
         {/* MIDDLE COLUMN: Secondary Stacked Articles + Creator / Topic Spotlight */}
         <div
-          className="flex flex-col border-t pt-6 md:border-t-0 md:border-l md:pt-0 md:pl-5 lg:px-5"
+          className="flex min-w-0 flex-col border-t pt-6 md:border-t-0 md:border-l md:pt-0 md:pl-5 lg:px-5"
           style={{ borderColor: "var(--vk-border-default)" }}
         >
           {secondaryDocs.map((doc, idx) => (
@@ -310,7 +310,7 @@ export function OverviewPage({
         {/* RIGHT COLUMN: MODAN STUDIO Persistent Workbench Sidebar Card */}
         <aside
           aria-label={isEn ? "Modan Studio workbench sidebar" : "Modan Studio 常驻工具栏"}
-          className="border-t pt-6 md:col-span-2 lg:col-span-1 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5"
+          className="min-w-0 border-t pt-6 md:col-span-2 lg:col-span-1 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5"
           style={{ borderColor: "var(--vk-border-default)" }}
         >
           <div className="flex flex-col">
@@ -519,9 +519,17 @@ export function OverviewPage({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {featureDocs.map((doc) => (
-              <article key={doc.id} className="flex flex-col">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+            {featureDocs.map((doc, idx) => (
+              <article
+                key={doc.id}
+                className={`flex min-w-0 flex-col ${idx > 0 ? "border-t pt-5 sm:border-t-0 sm:pt-0" : ""}`}
+                style={
+                  idx > 0
+                    ? { borderColor: "var(--vk-border-default)" }
+                    : undefined
+                }
+              >
                 <button
                   type="button"
                   onClick={() => openDoc(doc)}

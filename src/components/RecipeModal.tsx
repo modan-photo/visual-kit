@@ -36,6 +36,31 @@ function formatNum(val: unknown, suffix = ""): string {
   return "—";
 }
 
+function deriveModalSwatches(preset: Record<string, unknown>): string[] {
+  const color = asRecord(preset.color);
+  const grading = asRecord(color?.color_grading);
+  const shadows = asRecord(grading?.shadows);
+  const highlights = asRecord(grading?.highlights);
+
+  const sHue = typeof shadows?.hue === "number" ? shadows.hue : null;
+  const sSat = typeof shadows?.saturation === "number" ? shadows.saturation : 0;
+  const hHue = typeof highlights?.hue === "number" ? highlights.hue : null;
+  const hSat =
+    typeof highlights?.saturation === "number" ? highlights.saturation : 0;
+
+  return [
+    sHue !== null && sSat > 0
+      ? `hsl(${sHue} ${Math.min(45, sSat)}% 24%)`
+      : "#242424",
+    "#4f4f4f",
+    "#808080",
+    "#b5b5b5",
+    hHue !== null && hSat > 0
+      ? `hsl(${hHue} ${Math.min(45, hSat)}% 82%)`
+      : "#e0e0e0",
+  ];
+}
+
 export function extractRecipeMetrics(
   preset: Record<string, unknown>,
   locale: Locale = "en",
@@ -157,6 +182,7 @@ export function RecipeModal({
   const description =
     typeof meta?.description === "string" ? meta.description : "";
   const metrics = extractRecipeMetrics(preset, locale);
+  const swatches = deriveModalSwatches(preset);
   const rawJson = JSON.stringify(preset, null, 2);
 
   const handleCopy = async () => {
@@ -181,7 +207,7 @@ export function RecipeModal({
       onClose={onClose}
     >
       <div
-        className="flex max-h-[86vh] w-full max-w-3xl flex-col overflow-hidden border"
+        className="vk-dialog-panel flex w-full max-w-3xl flex-col overflow-hidden border"
         style={{
           backgroundColor: "var(--vk-bg-surface)",
           borderColor: "var(--vk-border-strong)",
@@ -190,11 +216,11 @@ export function RecipeModal({
       >
         {/* Header */}
         <div
-          className="flex items-start justify-between gap-4 border-b p-5"
+          className="flex items-start justify-between gap-3 border-b p-4 md:p-5"
           style={{ borderColor: "var(--vk-border-default)" }}
         >
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2.5">
               <span className="vk-eyebrow">RECIPE</span>
               <span className="vk-meta font-mono">{id}</span>
               {typeof preset.schema_version === "string" && (
@@ -203,8 +229,8 @@ export function RecipeModal({
                 </span>
               )}
             </div>
-            <h2 className="vk-title-md mt-2">{name}</h2>
-            {description && <p className="vk-deck mt-1.5">{description}</p>}
+            <h2 className="vk-title-md mt-1.5">{name}</h2>
+            {description && <p className="vk-deck mt-1">{description}</p>}
           </div>
 
           <button
@@ -218,7 +244,20 @@ export function RecipeModal({
         </div>
 
         {/* Scrollable body */}
-        <div className="flex flex-1 flex-col gap-5 overflow-y-auto p-5">
+        <div className="vk-scrollbar-hidden flex flex-1 flex-col gap-4 overflow-y-auto p-4 md:gap-5 md:p-5">
+          {/* 18% Neutral-Gray Proofing Swatch Strip */}
+          <div className="vk-proof-frame">
+            <div className="grid h-8 w-full grid-cols-5">
+              {swatches.map((tone, idx) => (
+                <span
+                  key={`${id}-swatch-${idx}`}
+                  aria-hidden="true"
+                  style={{ backgroundColor: tone }}
+                />
+              ))}
+            </div>
+          </div>
+
           {/* Parameter summary grids on Margin White featured surface */}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {[
@@ -302,14 +341,14 @@ export function RecipeModal({
 
         {/* Footer actions (Zero Yellow Buttons — Monochrome Sharp Rule Button) */}
         <div
-          className="flex flex-wrap items-center justify-between gap-4 border-t px-5 py-3.5"
+          className="flex flex-wrap items-center justify-between gap-3 border-t px-4 py-3 md:px-5 md:py-3.5"
           style={{
             borderColor: "var(--vk-border-default)",
             backgroundColor: "var(--vk-bg-base)",
           }}
         >
           <span
-            className="vk-meta"
+            className="vk-meta hidden md:inline"
             style={applied ? { color: "var(--vk-status-success)" } : undefined}
           >
             {applied
@@ -320,14 +359,36 @@ export function RecipeModal({
                 ? "Pass standardized JSON preset to host grading engine."
                 : "将标准参数对象传递给宿主调色引擎。"}
           </span>
-          <div className="flex items-center gap-4">
-            <button type="button" onClick={onClose} className="vk-action-link">
-              {isEn ? "CLOSE" : "关闭"}
+          <div className="flex w-full items-center justify-between gap-2 md:w-auto md:justify-end md:gap-3">
+            <button
+              type="button"
+              onClick={handleCopy}
+              className="vk-action-btn flex-1 md:flex-none"
+              style={
+                copied
+                  ? {
+                      borderColor: "var(--vk-status-success)",
+                      color: "var(--vk-status-success)",
+                    }
+                  : undefined
+              }
+            >
+              {copied ? (
+                <>
+                  <Check size={14} strokeWidth={1.6} aria-hidden="true" />
+                  <span>{isEn ? "COPIED" : "已复制"}</span>
+                </>
+              ) : (
+                <>
+                  <Copy size={14} strokeWidth={1.6} aria-hidden="true" />
+                  <span>{isEn ? "COPY JSON" : "复制 JSON"}</span>
+                </>
+              )}
             </button>
             <button
               type="button"
               onClick={handleApply}
-              className="vk-action-btn"
+              className="vk-action-btn flex-1 md:flex-none"
               style={
                 applied
                   ? {

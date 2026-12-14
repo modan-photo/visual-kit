@@ -5,6 +5,7 @@ import {
   ArrowRight,
   ChevronDown,
   ChevronRight,
+  List,
   RotateCcw,
   Search,
   SlidersHorizontal,
@@ -67,6 +68,7 @@ export function KnowledgeBasePage({
   const isEn = locale === "en";
   const [query, setQuery] = useState("");
   const [embeddedDirOpen, setEmbeddedDirOpen] = useState(false);
+  const [mobileDirOpen, setMobileDirOpen] = useState(false);
   const [expandedModuleKey, setExpandedModuleKey] = useState<string | null>(
     null,
   );
@@ -85,10 +87,12 @@ export function KnowledgeBasePage({
     if (searchFocusTick === 0) return;
     if (isEmbedded) {
       setEmbeddedDirOpen(true);
+    } else if (typeof window !== "undefined" && window.innerWidth < 1024) {
+      setMobileDirOpen(true);
     }
     window.setTimeout(() => {
       searchInputRef.current?.focus();
-    }, 30);
+    }, 60);
   }, [isEmbedded, searchFocusTick]);
 
   const docById = useMemo(() => {
@@ -302,6 +306,11 @@ export function KnowledgeBasePage({
     onSelectTopic(doc);
     if (isEmbedded) {
       setEmbeddedDirOpen(false);
+    } else {
+      setMobileDirOpen(false);
+      if (typeof window !== "undefined") {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
     }
   };
 
@@ -351,6 +360,7 @@ export function KnowledgeBasePage({
         <input
           ref={searchInputRef}
           type="text"
+          enterKeyHint="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder={
@@ -432,6 +442,7 @@ export function KnowledgeBasePage({
                       setExpandedModuleKey(null);
                       onSelectModule(mod.key);
                       if (isEmbedded) setEmbeddedDirOpen(false);
+                      else setMobileDirOpen(false);
                     } else {
                       toggleModuleAccordion(mod.key);
                     }
@@ -534,7 +545,42 @@ export function KnowledgeBasePage({
   );
 
   return (
-    <div className="vk-container py-6 md:py-8">
+    <div>
+      {/* Mobile / Tablet Sticky Contents Trigger Bar (Standalone < 1024px) */}
+      {!isEmbedded && (
+        <div className="vk-kb-mobile-bar lg:hidden">
+          <div className="flex min-w-0 items-center gap-2">
+            <span className="vk-eyebrow shrink-0">{activeEyebrow}</span>
+            <span aria-hidden="true" className="vk-pipe-sep shrink-0">
+              |
+            </span>
+            <span
+              className="truncate text-[14px]"
+              style={{
+                fontFamily: "var(--vk-font-serif)",
+                color: "var(--vk-text-primary)",
+              }}
+            >
+              {activeDoc?.title ??
+                activeEmptyModule?.shortTitle ??
+                sidebarContextTitle}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setMobileDirOpen(true)}
+            aria-haspopup="dialog"
+            aria-expanded={mobileDirOpen}
+            aria-label={t(locale, "kb.openContents")}
+            className="vk-action-btn shrink-0"
+          >
+            <List size={14} strokeWidth={1.6} aria-hidden="true" />
+            <span>{t(locale, "kb.contents")}</span>
+          </button>
+        </div>
+      )}
+
+      <div className="vk-container py-5 md:py-8">
       {/* Embedded Mode Collapsible Directory Drawer */}
       {isEmbedded && (
         <div
@@ -570,11 +616,11 @@ export function KnowledgeBasePage({
             : "grid grid-cols-1 items-start gap-8 lg:grid-cols-[264px_minmax(0,1fr)]"
         }
       >
-        {/* Left Hairline Directory Column (Standalone) */}
+        {/* Left Hairline Directory Column (Standalone Desktop >= 1024px) */}
         {!isEmbedded && (
           <aside
             aria-label={isEn ? "Archive navigation" : "知识库目录导航"}
-            className="vk-kb-sidebar border-b pb-6 lg:border-r lg:border-b-0 lg:pr-6 lg:pb-0"
+            className="vk-kb-sidebar hidden lg:flex lg:border-r lg:pr-6"
             style={{
               borderColor: "var(--vk-border-default)",
             }}
@@ -928,6 +974,11 @@ export function KnowledgeBasePage({
                     <Markdown
                       remarkPlugins={[remarkGfm]}
                       components={{
+                        table: ({ children, ...rest }) => (
+                          <div className="vk-prose-table-wrap vk-scrollbar-hidden">
+                            <table {...rest}>{children}</table>
+                          </div>
+                        ),
                         img: ({ src, alt, ...rest }) => {
                           const resolvedSrc = resolveMarkdownImageSrc(
                             src,
@@ -1041,15 +1092,44 @@ export function KnowledgeBasePage({
                 className="mt-10 flex flex-wrap items-center justify-between gap-2 border-t pt-4 font-mono"
                 style={{ borderColor: "var(--vk-border-default)" }}
               >
-                <span className="vk-meta">
+                <span className="vk-meta min-w-0 break-all">
                   source: content/{activeDoc.path}
                 </span>
-                <span className="vk-meta">id: {activeDoc.id}</span>
+                <span className="vk-meta shrink-0">id: {activeDoc.id}</span>
               </footer>
             </article>
           )}
         </section>
       </div>
+      </div>
+
+      {/* Mobile / Tablet Slide-Over Directory Drawer (Standalone < 1024px) */}
+      {!isEmbedded && (
+        <DialogShell
+          open={mobileDirOpen}
+          ariaLabel={t(locale, "kb.openContents")}
+          variant="drawer"
+          side="left"
+          embedded={false}
+          onClose={() => setMobileDirOpen(false)}
+        >
+          <div className="vk-kb-drawer-panel">
+            <div className="vk-kb-drawer-head">
+              <span className="vk-eyebrow">{t(locale, "kb.contents")}</span>
+              <button
+                type="button"
+                onClick={() => setMobileDirOpen(false)}
+                aria-label={t(locale, "kb.closeContents")}
+                className="vk-utility-icon-btn vk-icon-touch shrink-0"
+              >
+                <X size={16} strokeWidth={1.6} aria-hidden="true" />
+              </button>
+            </div>
+            <div className="vk-kb-drawer-body">{sidebarContent}</div>
+          </div>
+        </DialogShell>
+      )}
+
       {/* 18% Neutral-Gray Proofing Image Lightbox */}
       <DialogShell
         open={Boolean(lightboxImage)}
@@ -1059,30 +1139,51 @@ export function KnowledgeBasePage({
         onClose={() => setLightboxImage(null)}
       >
         {lightboxImage && (
-          <div className="flex max-h-[90vh] max-w-[92vw] flex-col items-center gap-3">
-            <div className="flex w-full items-center justify-between gap-4">
-              <span className="font-mono text-[13px] text-white">
-                {lightboxImage.alt}
-              </span>
+          <div
+            className="flex h-full max-h-[92dvh] w-full max-w-[94vw] flex-col items-center justify-between gap-3"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) setLightboxImage(null);
+            }}
+          >
+            <div className="flex w-full items-center justify-end">
               <button
                 type="button"
                 onClick={() => setLightboxImage(null)}
                 aria-label={t(locale, "common.closeLightbox")}
-                className="vk-action-btn shrink-0"
+                className="vk-action-btn vk-icon-touch shrink-0"
                 style={{
                   backgroundColor: "var(--vk-bg-surface)",
                   borderColor: "var(--vk-border-strong)",
                   color: "var(--vk-text-primary)",
                 }}
               >
-                <X size={14} strokeWidth={1.6} aria-hidden="true" />
+                <X size={16} strokeWidth={1.6} aria-hidden="true" />
               </button>
             </div>
-            <img
-              src={lightboxImage.src}
-              alt={lightboxImage.alt}
-              className="max-h-[80vh] max-w-full object-contain"
-            />
+            <div
+              className="flex min-h-0 flex-1 items-center justify-center"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setLightboxImage(null);
+              }}
+            >
+              <img
+                src={lightboxImage.src}
+                alt={lightboxImage.alt}
+                className="max-h-[72dvh] max-w-full object-contain"
+              />
+            </div>
+            {lightboxImage.alt && (
+              <div
+                className="w-full border px-3 py-2 text-center font-mono text-[12px]"
+                style={{
+                  backgroundColor: "var(--vk-bg-surface)",
+                  borderColor: "var(--vk-border-strong)",
+                  color: "var(--vk-text-primary)",
+                }}
+              >
+                {lightboxImage.alt}
+              </div>
+            )}
           </div>
         )}
       </DialogShell>

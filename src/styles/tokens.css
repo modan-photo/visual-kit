@@ -95,6 +95,10 @@
   --vk-grid-gutter: var(--vk-space-4);
   --vk-container-px: var(--vk-space-6);
   --vk-utility-bar-h: 44px;
+  --vk-safe-top: env(safe-area-inset-top, 0px);
+  --vk-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --vk-safe-left: env(safe-area-inset-left, 0px);
+  --vk-safe-right: env(safe-area-inset-right, 0px);
 
   --vk-radius-none: 0px;
   --vk-radius-card: 8px;
@@ -153,6 +157,10 @@
   --vk-grid-gutter: var(--vk-space-4);
   --vk-container-px: var(--vk-space-6);
   --vk-utility-bar-h: 44px;
+  --vk-safe-top: env(safe-area-inset-top, 0px);
+  --vk-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --vk-safe-left: env(safe-area-inset-left, 0px);
+  --vk-safe-right: env(safe-area-inset-right, 0px);
 }
 
 /* Embedded Micro-Frontend Mode Override (Host Sidebars 320px-480px) */
@@ -173,11 +181,15 @@
 /* Mobile Responsive Scale (<= 767px) */
 @media (max-width: 767px) {
   .vk-root {
-    --vk-text-display: 28px;
-    --vk-text-heading-xl: 26px;
+    --vk-text-display: clamp(1.625rem, 7vw, 2.25rem);
+    --vk-text-heading-xl: 24px;
     --vk-text-heading-lg: 22px;
     --vk-text-heading: 20px;
+  }
+
+  .vk-root[data-vk-mode="standalone"] {
     --vk-section-gap: var(--vk-space-10);
     --vk-container-px: var(--vk-space-4);
+    --vk-utility-bar-h: 46px;
   }
 }

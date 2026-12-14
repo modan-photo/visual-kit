@@ -129,14 +129,14 @@ export function ToolsPage({
     return (
       <div className="vk-container pt-3 pb-6">
         <div
-          className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b pb-2.5"
+          className="mb-3 flex items-center justify-between gap-2 border-b pb-2"
           style={{ borderColor: "var(--vk-border-default)" }}
         >
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
             <button
               type="button"
               onClick={() => onNavigate({ tab: "tools" })}
-              className="vk-action-link"
+              className="vk-action-link shrink-0"
             >
               <ArrowLeft size={14} strokeWidth={1.6} aria-hidden="true" />
               <span>{t(locale, "tools.backToStudio")}</span>
@@ -144,7 +144,7 @@ export function ToolsPage({
 
             {sourceDocId && (
               <>
-                <span aria-hidden="true" className="vk-pipe-sep">
+                <span aria-hidden="true" className="vk-pipe-sep shrink-0">
                   |
                 </span>
                 <button
@@ -152,9 +152,9 @@ export function ToolsPage({
                   onClick={() =>
                     onNavigate({ tab: "kb", topicId: sourceDocId })
                   }
-                  className="vk-action-link"
+                  className="vk-action-link min-w-0 truncate"
                 >
-                  <span>
+                  <span className="truncate">
                     {t(locale, "tools.backToNote", { id: sourceDocId })}
                   </span>
                 </button>
@@ -163,7 +163,7 @@ export function ToolsPage({
           </div>
 
           {activeTool && (
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="hidden shrink-0 items-center gap-2 sm:flex">
               <span className="vk-eyebrow font-mono">
                 {tDynamic(
                   locale,
@@ -263,9 +263,7 @@ export function ToolsPage({
             <p className="vk-eyebrow">{t(locale, "tools.eyebrow")}</p>
             <h1
               className={
-                isEmbedded
-                  ? "vk-title-md mt-1.5"
-                  : "vk-title-xl mt-2 md:hidden"
+                isEmbedded ? "vk-title-md mt-1.5" : "sr-only"
               }
             >
               {t(locale, "tools.title")}
