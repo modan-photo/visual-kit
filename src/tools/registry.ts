@@ -13,6 +13,16 @@ import type { ToolCategory, ToolManifest } from "./types";
 
 export const TOOL_REGISTRY: ToolManifest[] = [
   {
+    id: "preset-parser",
+    category: "preset-data",
+    titleKey: "tools.preset-parser.title",
+    summaryKey: "tools.preset-parser.summary",
+    status: "beta",
+    supportsEmbed: true,
+    relatedDocIds: ["ENG-OUT-001", "DNA-CLR-001"],
+    component: lazy(() => import("./modules/preset-parser/View")),
+  },
+  {
     id: "prompt-studio",
     category: "ai-workflow",
     titleKey: "tools.prompt-studio.title",

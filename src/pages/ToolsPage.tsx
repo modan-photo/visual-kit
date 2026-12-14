@@ -22,15 +22,6 @@ interface ToolsPageProps {
 
 const TOOL_SLOTS = [
   {
-    id: "preset-parser",
-    titleKey: "tools.slot.preset-parser.title" as const,
-    descKey: "tools.slot.preset-parser.desc" as const,
-    topicKey: "tools.slot.preset-parser.topic" as const,
-    type: "preset-data" as const,
-    status: "planned" as const,
-    relatedTopicId: "ENG-OUT-001",
-  },
-  {
     id: "webgl-previewer",
     titleKey: "tools.slot.webgl-previewer.title" as const,
     descKey: "tools.slot.webgl-previewer.desc" as const,

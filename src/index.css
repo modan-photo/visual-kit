@@ -2,6 +2,7 @@
 @import "./styles/tokens.css";
 @import "./tools/modules/prompt-studio/prompt-studio.css";
 @import "./tools/modules/skill-studio/skill-studio.css";
+@import "./tools/modules/preset-parser/style-designer.css";
 
 /* Map .vk-root scoped tokens into Tailwind CSS v4 utilities without emitting
    any global :root color or font overrides. */
@@ -306,7 +307,7 @@
   min-width: 0;
 }
 
-.vk-root .vk-masthead-side > * {
+.vk-root .vk-masthead-side>* {
   max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -966,7 +967,7 @@
   border-left: 1px solid var(--vk-border-default);
 }
 
-.vk-root .vk-kb-sub-group + .vk-kb-sub-group {
+.vk-root .vk-kb-sub-group+.vk-kb-sub-group {
   margin-top: 20px;
 }
 
@@ -1073,7 +1074,7 @@
   outline-offset: -1px;
 }
 
-.vk-root[data-vk-mode="embedded"] .vk-kb-sub-group + .vk-kb-sub-group {
+.vk-root[data-vk-mode="embedded"] .vk-kb-sub-group+.vk-kb-sub-group {
   margin-top: 14px;
 }
 
@@ -1101,6 +1102,7 @@
 
 /* Mobile Touch Target, Typography, Safe-Area & Input Zoom Prevention */
 @media (max-width: 767px) {
+
   .vk-root input:not([type="checkbox"]):not([type="radio"]):not([type="file"]),
   .vk-root textarea,
   .vk-root select,
@@ -1212,7 +1214,7 @@
     padding: 0;
   }
 
-  .vk-root .vk-dialog-backdrop[data-vk-dialog-embedded="false"][data-vk-dialog-variant="modal"] > .vk-dialog-panel {
+  .vk-root .vk-dialog-backdrop[data-vk-dialog-embedded="false"][data-vk-dialog-variant="modal"]>.vk-dialog-panel {
     width: 100%;
     max-width: 100%;
     max-height: 92vh;
@@ -1241,6 +1243,7 @@
 
 /* Flat tactile :active feedback on touch devices (zero shadow) */
 @media (hover: none) {
+
   .vk-root .vk-utility-link:active,
   .vk-root .vk-utility-icon-btn:active,
   .vk-root .vk-section-nav-link:active,
