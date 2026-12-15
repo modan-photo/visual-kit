@@ -30,6 +30,23 @@ export const TOOL_REGISTRY: ToolManifest[] = [
     component: lazy(() => import("./modules/webgl-previewer/View")),
   },
   {
+    id: "wb-mixed-light-sim",
+    category: "shader-algo",
+    titleKey: "tools.wb-mixed-light-sim.title",
+    summaryKey: "tools.wb-mixed-light-sim.summary",
+    status: "beta",
+    supportsEmbed: true,
+    fullViewport: true,
+    relatedDocIds: [
+      "TH-COL-001",
+      "DNA-LGT-001",
+      "DNA-LGT-002",
+      "SOP-GNR-009",
+      "SOP-P2P-001",
+    ],
+    component: lazy(() => import("./modules/wb-mixed-light-sim/View")),
+  },
+  {
     id: "preset-parser",
     category: "preset-data",
     titleKey: "tools.preset-parser.title",

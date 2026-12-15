@@ -25,15 +25,6 @@ interface ToolsPageProps {
 
 const TOOL_SLOTS = [
   {
-    id: "wb-simulator",
-    titleKey: "tools.slot.wb-simulator.title" as const,
-    descKey: "tools.slot.wb-simulator.desc" as const,
-    topicKey: "tools.slot.wb-simulator.topic" as const,
-    type: "ui-helper" as const,
-    status: "planned" as const,
-    relatedTopicId: "TH-COL-001",
-  },
-  {
     id: "exposure-dof-calc",
     titleKey: "tools.slot.exposure-dof-calc.title" as const,
     descKey: "tools.slot.exposure-dof-calc.desc" as const,
