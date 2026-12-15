@@ -29,20 +29,47 @@ export const ScopesPanel = memo(function ScopesPanel({
   forceLuma = false,
 }: ScopesPanelProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const histWrapRef = useRef<HTMLDivElement | null>(null);
   const histCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const vecCanvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const [scopeTab, setScopeTab] = useState<ScopeTab>("dual");
   const [histMode, setHistMode] = useState<HistogramDisplayMode>("rgb");
   const [isDark, setIsDark] = useState(false);
+  const [measuredHistW, setMeasuredHistW] = useState<number>(174);
+  const [panelWidth, setPanelWidth] = useState<number>(348);
 
   const effectiveHistMode: HistogramDisplayMode = forceLuma ? "luma" : histMode;
   const showHist = scopeTab === "dual" || scopeTab === "histogram";
   const showVec = scopeTab === "dual" || scopeTab === "vectorscope";
 
-  const histCssW = scopeTab === "dual" ? 174 : 316;
+  const isCompactPanel = panelWidth < 306;
+  const histCssW = Math.max(100, measuredHistW);
   const histCssH = scopeTab === "dual" ? 104 : 112;
-  const vecCssSize = scopeTab === "dual" ? 124 : 124;
+  const vecCssSize =
+    scopeTab === "dual" ? (isCompactPanel ? 108 : 124) : 124;
+
+  // Observe panel & histogram container width so HiDPI redraws stay razor-sharp while resizing
+  useEffect(() => {
+    const root = containerRef.current;
+    const hWrap = histWrapRef.current;
+    if (!root || typeof ResizeObserver === "undefined") return;
+
+    const syncSizes = () => {
+      const pw = Math.round(root.getBoundingClientRect().width);
+      if (pw > 0) setPanelWidth(pw);
+      if (hWrap) {
+        const hw = Math.round(hWrap.getBoundingClientRect().width);
+        if (hw > 0) setMeasuredHistW(hw);
+      }
+    };
+    syncSizes();
+
+    const observer = new ResizeObserver(syncSizes);
+    observer.observe(root);
+    if (hWrap) observer.observe(hWrap);
+    return () => observer.disconnect();
+  }, [scopeTab]);
 
   // Observe .vk-root theme changes cleanly in state
   useEffect(() => {
@@ -178,11 +205,13 @@ export const ScopesPanel = memo(function ScopesPanel({
               </div>
             </div>
 
-            <canvas
-              ref={histCanvasRef}
-              className="vk-wp-hist-canvas"
-              style={{ height: `${histCssH}px` }}
-            />
+            <div ref={histWrapRef} className="vk-wp-hist-canvas-wrap">
+              <canvas
+                ref={histCanvasRef}
+                className="vk-wp-hist-canvas"
+                style={{ height: `${histCssH}px` }}
+              />
+            </div>
 
             <div className="vk-wp-hist-metrics font-mono">
               <span

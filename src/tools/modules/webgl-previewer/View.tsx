@@ -51,6 +51,48 @@ import {
 } from "./bw-presets";
 import { ScopesPanel } from "./ScopesPanel";
 
+const DEFAULT_ASIDE_WIDTH = 348;
+const MIN_ASIDE_WIDTH = 280;
+const MAX_ASIDE_WIDTH = 560;
+const MIN_STAGE_WIDTH = 420;
+const ASIDE_WIDTH_STORAGE_KEY = "vk:webgl-previewer:aside-width";
+
+function computeMaxAsideWidth(containerWidth: number): number {
+  if (containerWidth <= 0) return MAX_ASIDE_WIDTH;
+  const halfCap = Math.floor(containerWidth * 0.5);
+  const stageCap = Math.floor(containerWidth - MIN_STAGE_WIDTH);
+  return Math.max(MIN_ASIDE_WIDTH, Math.min(MAX_ASIDE_WIDTH, halfCap, stageCap));
+}
+
+function clampAsideWidth(candidate: number, containerWidth: number): number {
+  const maxW = computeMaxAsideWidth(containerWidth);
+  return Math.round(clamp(candidate, MIN_ASIDE_WIDTH, maxW));
+}
+
+function readStoredAsideWidth(): number {
+  if (typeof window === "undefined") return DEFAULT_ASIDE_WIDTH;
+  try {
+    const raw = window.localStorage.getItem(ASIDE_WIDTH_STORAGE_KEY);
+    if (!raw) return DEFAULT_ASIDE_WIDTH;
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed) && parsed >= MIN_ASIDE_WIDTH) {
+      return Math.round(clamp(parsed, MIN_ASIDE_WIDTH, MAX_ASIDE_WIDTH));
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return DEFAULT_ASIDE_WIDTH;
+}
+
+function writeStoredAsideWidth(width: number): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(ASIDE_WIDTH_STORAGE_KEY, String(Math.round(width)));
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
 const VIEW_MODES: readonly {
   id: GradingViewMode;
   labelKey: MessageKey;
@@ -270,13 +312,23 @@ export default function WebglPreviewerView({
   const [isDragOver, setIsDragOver] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
   const [selectedFcZone, setSelectedFcZone] = useState<string>("42–48%");
+  const [asideWidth, setAsideWidth] = useState<number>(readStoredAsideWidth);
+  const [isResizingAside, setIsResizingAside] = useState(false);
+  const [asideMaxWidth, setAsideMaxWidth] = useState<number>(MAX_ASIDE_WIDTH);
 
   // Refs
   const shellRef = useRef<HTMLDivElement | null>(null);
   const topbarRef = useRef<HTMLElement | null>(null);
+  const splitterRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const probeSpanRef = useRef<HTMLSpanElement | null>(null);
   const metaSpanRef = useRef<HTMLSpanElement | null>(null);
+  const containerWidthRef = useRef<number>(0);
+  const asideWidthRef = useRef<number>(asideWidth);
+  asideWidthRef.current = asideWidth;
+  const resizeDragRef = useRef<{ startX: number; startWidth: number } | null>(
+    null,
+  );
   const rendererRef = useRef<GradingRenderer | null>(null);
   const scopeCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const scopeRendererRef = useRef<GradingRenderer | null>(null);
@@ -337,25 +389,45 @@ export default function WebglPreviewerView({
     squintMonochrome,
   };
 
-  // Sync sticky topbar height CSS variable for flush mobile/narrow sticky stage
+  // Sync sticky topbar height & re-clamp resizable aside width when container resizes
   useEffect(() => {
     const topbar = topbarRef.current;
     const shell = shellRef.current;
     if (!topbar || !shell) return;
 
-    const updateTopbarH = () => {
+    const syncLayoutMetrics = () => {
       shell.style.setProperty(
         "--vk-wp-topbar-h",
         `${Math.round(topbar.getBoundingClientRect().height)}px`,
       );
+      const cw = Math.round(shell.getBoundingClientRect().width);
+      if (cw > 0) {
+        containerWidthRef.current = cw;
+        const nextMax = computeMaxAsideWidth(cw);
+        setAsideMaxWidth(nextMax);
+        if (cw >= 960) {
+          const clamped = clampAsideWidth(asideWidthRef.current, cw);
+          if (clamped !== asideWidthRef.current) {
+            asideWidthRef.current = clamped;
+            shell.style.setProperty("--vk-wp-aside-w", `${clamped}px`);
+            setAsideWidth(clamped);
+          }
+        }
+      }
     };
-    updateTopbarH();
+    syncLayoutMetrics();
 
     if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(updateTopbarH);
+    const observer = new ResizeObserver(syncLayoutMetrics);
     observer.observe(topbar);
+    observer.observe(shell);
     return () => observer.disconnect();
   }, []);
+
+  // Keep CSS custom property synced with React asideWidth state
+  useEffect(() => {
+    shellRef.current?.style.setProperty("--vk-wp-aside-w", `${asideWidth}px`);
+  }, [asideWidth]);
 
   // Single-pass throttled pure-signal scope + telemetry sampling (never polluted by False Color / Clipping / Split)
   const scheduleScopeSample = useCallback(() => {
@@ -852,6 +924,89 @@ export default function WebglPreviewerView({
     [],
   );
 
+  // Resizable vertical splitter handlers (60fps CSS-var drag + commit on pointer-up)
+  const commitAsideWidth = useCallback((nextWidth: number) => {
+    const clamped = clampAsideWidth(nextWidth, containerWidthRef.current);
+    asideWidthRef.current = clamped;
+    shellRef.current?.style.setProperty("--vk-wp-aside-w", `${clamped}px`);
+    setAsideWidth(clamped);
+    writeStoredAsideWidth(clamped);
+  }, []);
+
+  const handleSplitterPointerDown = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      e.preventDefault();
+      resizeDragRef.current = {
+        startX: e.clientX,
+        startWidth: asideWidthRef.current,
+      };
+      setIsResizingAside(true);
+      if (probeSpanRef.current) probeSpanRef.current.hidden = true;
+      if (metaSpanRef.current) metaSpanRef.current.hidden = false;
+      e.currentTarget.setPointerCapture(e.pointerId);
+    },
+    [],
+  );
+
+  const handleSplitterPointerMove = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      const drag = resizeDragRef.current;
+      if (!drag) return;
+      // Dragging left increases aside width; dragging right decreases aside width
+      const deltaX = drag.startX - e.clientX;
+      const next = clampAsideWidth(
+        drag.startWidth + deltaX,
+        containerWidthRef.current,
+      );
+      if (next !== asideWidthRef.current) {
+        asideWidthRef.current = next;
+        shellRef.current?.style.setProperty("--vk-wp-aside-w", `${next}px`);
+        splitterRef.current?.setAttribute("aria-valuenow", String(next));
+      }
+    },
+    [],
+  );
+
+  const handleSplitterPointerUp = useCallback(
+    (e: React.PointerEvent<HTMLDivElement>) => {
+      if (!resizeDragRef.current) return;
+      resizeDragRef.current = null;
+      setIsResizingAside(false);
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+      commitAsideWidth(asideWidthRef.current);
+    },
+    [commitAsideWidth],
+  );
+
+  const handleSplitterDoubleClick = useCallback(() => {
+    commitAsideWidth(DEFAULT_ASIDE_WIDTH);
+  }, [commitAsideWidth]);
+
+  const handleSplitterKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLDivElement>) => {
+      const step = e.shiftKey ? 40 : 16;
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        commitAsideWidth(asideWidthRef.current + step);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        commitAsideWidth(asideWidthRef.current - step);
+      } else if (e.key === "Home") {
+        e.preventDefault();
+        commitAsideWidth(MIN_ASIDE_WIDTH);
+      } else if (e.key === "End") {
+        e.preventDefault();
+        commitAsideWidth(computeMaxAsideWidth(containerWidthRef.current));
+      } else if (e.key === "Enter") {
+        e.preventDefault();
+        commitAsideWidth(DEFAULT_ASIDE_WIDTH);
+      }
+    },
+    [commitAsideWidth],
+  );
+
   const isMonochromeOutput =
     scopeViewMode === "bw-luma" ||
     scopeViewMode === "bw-mixer" ||
@@ -864,7 +1019,11 @@ export default function WebglPreviewerView({
 
   return (
     <div className="vk-wp" data-mode={mode}>
-      <div ref={shellRef} className="vk-wp-shell">
+      <div
+        ref={shellRef}
+        className="vk-wp-shell"
+        data-resizing={isResizingAside ? "true" : "false"}
+      >
         {/* Hidden local photo input */}
         <input
           ref={photoInputRef}
@@ -1251,6 +1410,27 @@ export default function WebglPreviewerView({
               </div>
             )}
           </section>
+
+          {/* Desktop Broadsheet 1px Hairline Resizable Splitter (Hidden on Narrow / Embedded) */}
+          <div
+            ref={splitterRef}
+            role="separator"
+            aria-orientation="vertical"
+            tabIndex={0}
+            aria-label={t(locale, "wp.splitter.ariaLabel")}
+            aria-valuemin={MIN_ASIDE_WIDTH}
+            aria-valuemax={asideMaxWidth}
+            aria-valuenow={asideWidth}
+            title={t(locale, "wp.splitter.hint")}
+            className="vk-wp-splitter"
+            data-dragging={isResizingAside ? "true" : "false"}
+            onPointerDown={handleSplitterPointerDown}
+            onPointerMove={handleSplitterPointerMove}
+            onPointerUp={handleSplitterPointerUp}
+            onPointerCancel={handleSplitterPointerUp}
+            onDoubleClick={handleSplitterDoubleClick}
+            onKeyDown={handleSplitterKeyDown}
+          />
 
           {/* Right / Bottom Diagnostics Panel: Scopes -> Recipe & Test EV -> Mode Inspector -> Telemetry */}
           <aside
