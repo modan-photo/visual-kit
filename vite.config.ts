@@ -8,6 +8,10 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [react(), tailwindcss()],
+    server: {
+      port: 3000,       // 指定启动端口
+      strictPort: true, // 可选：如果端口被占用直接退出，而不是自动尝试下一个可用端口
+    },
     resolve: {
       alias: {
         "@": fileURLToPath(new URL("./src", import.meta.url)),
