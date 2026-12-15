@@ -30,6 +30,7 @@ export interface ToolViewProps {
   onNavigateDoc?: (docId: string) => void;
   onNavigateRecipes?: (recipeId?: string) => void;
   onBackToStudio?: () => void;
+  onOpenGuide?: () => void;
 }
 
 /** Declarative manifest registered in `src/tools/registry.ts`. */

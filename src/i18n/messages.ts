@@ -858,6 +858,28 @@ const en = {
   "wbs.doc.dnaLgt001": "Light Direction & Quality Physics",
   "wbs.doc.dnaLgt002": "Natural Window-Light Portrait Model",
   "wbs.doc.sopGnr009": "Night Highlight Balance & Long Exposure SOP",
+
+  /* ---- Tool Archive & Comparison Drawer ---- */
+  "tools.archive.compareButton": "Tool Guide & Comparison",
+  "tools.archive.guideButton": "Guide",
+  "tools.archive.guideTitle": "Open tool guide & usage boundary",
+  "tools.archive.drawerAriaLabel": "Tool archive guide and comparison matrix",
+  "tools.archive.eyebrowMatrix": "TOOL ARCHIVE · SELECTION MATRIX",
+  "tools.archive.eyebrowDossier": "TOOL DOSSIER · {category}",
+  "tools.archive.switchToMatrix": "SELECTION MATRIX",
+  "tools.archive.backToDossier": "TOOL GUIDE",
+  "tools.archive.close": "Close tool guide",
+  "tools.archive.openTool": "OPEN TOOL",
+  "tools.archive.currentTool": "CURRENT WORKBENCH",
+  "tools.archive.similarTools": "SIMILAR TOOLS · QUICK COMPARE",
+  "tools.archive.inspectDossier": "Compare guide for {tool}",
+  "tools.archive.launchSimilar": "Open {tool}",
+  "tools.archive.relatedDocs": "RELATED THEORY & NOTES",
+  "tools.archive.allDossiers": "TOOL DOSSIERS",
+  "tools.archive.loading": "LOADING ARCHIVE GUIDE…",
+  "tools.archive.loadError": "FAILED TO LOAD ARCHIVE GUIDE",
+  "tools.archive.notFound": "No archive guide found for this tool yet.",
+  "tools.archive.matrixNotFound": "Tool comparison matrix is not indexed yet.",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -1684,6 +1706,28 @@ const zh: Record<MessageKey, string> = {
   "wbs.doc.dnaLgt001": "光向与光质物理特征",
   "wbs.doc.dnaLgt002": "自然窗光人像光影模型",
   "wbs.doc.sopGnr009": "夜景摄影高光平衡与长曝光 SOP",
+
+  /* ---- Tool Archive & Comparison Drawer ---- */
+  "tools.archive.compareButton": "选型对比",
+  "tools.archive.guideButton": "指南",
+  "tools.archive.guideTitle": "查看工具使用指南与边界档案",
+  "tools.archive.drawerAriaLabel": "工具档案与选型对比抽屉",
+  "tools.archive.eyebrowMatrix": "工具档案 · 选型对比总表",
+  "tools.archive.eyebrowDossier": "工具档案 · {category}",
+  "tools.archive.switchToMatrix": "全局选型矩阵",
+  "tools.archive.backToDossier": "当前工具档案",
+  "tools.archive.close": "关闭工具指南",
+  "tools.archive.openTool": "进入工具",
+  "tools.archive.currentTool": "当前工作台",
+  "tools.archive.similarTools": "相似工具 · 快捷对比 / 切换",
+  "tools.archive.inspectDossier": "查看 {tool} 使用档案",
+  "tools.archive.launchSimilar": "直接进入 {tool}",
+  "tools.archive.relatedDocs": "关联理论与知识库文档",
+  "tools.archive.allDossiers": "单工具档案速查",
+  "tools.archive.loading": "正在加载工具档案…",
+  "tools.archive.loadError": "工具档案加载失败",
+  "tools.archive.notFound": "当前工具暂未收录对应使用档案。",
+  "tools.archive.matrixNotFound": "工具选型对比总表尚未索引。",
 };
 
 export const MESSAGES: Record<"en" | "zh", Record<MessageKey, string>> = {

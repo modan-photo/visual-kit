@@ -9,6 +9,7 @@ import {
 } from "react";
 import {
   ArrowLeft,
+  BookOpen,
   ChevronDown,
   Columns2,
   Eye,
@@ -143,6 +144,7 @@ export default function WbMixedLightSimView({
   context,
   onNavigateDoc,
   onBackToStudio,
+  onOpenGuide,
 }: ToolViewProps) {
   const { locale } = useToolEnvironment();
 
@@ -633,6 +635,21 @@ export default function WbMixedLightSimView({
                 {t(locale, "wbs.toolbar.upload")}
               </span>
             </button>
+
+            {onOpenGuide && (
+              <button
+                type="button"
+                className="vk-wbs-tool-btn vk-wbs-touch-btn"
+                title={t(locale, "tools.archive.guideTitle")}
+                aria-label={t(locale, "tools.archive.guideTitle")}
+                onClick={onOpenGuide}
+              >
+                <BookOpen size={14} strokeWidth={1.6} aria-hidden="true" />
+                <span className="vk-wbs-tool-label">
+                  {t(locale, "tools.archive.guideButton")}
+                </span>
+              </button>
+            )}
 
             <input
               ref={fileInputRef}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   ArrowLeft,
+  BookOpen,
   Columns2,
   Eye,
   HelpCircle,
@@ -264,6 +265,7 @@ export default function WebglPreviewerView({
   context,
   onNavigateDoc,
   onBackToStudio,
+  onOpenGuide,
 }: ToolViewProps) {
   const { index, locale, assetBaseUrl } = useToolEnvironment();
   const recipes = useMemo(() => index?.recipes ?? [], [index]);
@@ -1193,6 +1195,21 @@ export default function WebglPreviewerView({
                 aria-label={t(locale, "wp.photo.defaultSample")}
               >
                 <RotateCcw size={14} strokeWidth={1.6} aria-hidden="true" />
+              </button>
+            )}
+
+            {onOpenGuide && (
+              <button
+                type="button"
+                className="vk-wp-tool-btn vk-wp-touch-btn"
+                onClick={onOpenGuide}
+                title={t(locale, "tools.archive.guideTitle")}
+                aria-label={t(locale, "tools.archive.guideTitle")}
+              >
+                <BookOpen size={14} strokeWidth={1.6} aria-hidden="true" />
+                <span className="vk-wp-tool-label">
+                  {t(locale, "tools.archive.guideButton")}
+                </span>
               </button>
             )}
 

@@ -17,7 +17,7 @@
 ├── vite.config.ts                 # 独立站点（dist/standalone）与微前端（dist/micro）双模式构建配置
 ├── index.html
 ├── content/                       # 纯静态数据源（Markdown / JSON / 媒体资源）
-│   ├── 00-templates/              # 标准化文档模板（含 tpl-prompt.md / tpl-skill-meta.json / meta-prompt-ingest.md）
+│   ├── 00-templates/              # 标准化文档模板（含 tpl-prompt.md / tpl-skill-meta.json / tpl-tool-dossier.md / meta-prompt-ingest.md）
 │   ├── 01-theory-foundation/      # 底层视觉与色彩理论
 │   ├── 02-aesthetics-style-dna/   # 胶片乳剂、色彩搭配与光影物理风格基因库
 │   ├── 03-parameters-recipes/     # 参数 Schema、原始预设与标准化调色配方（JSON）
@@ -28,9 +28,10 @@
 │   ├── 05-engineering-output/     # 色彩管理、导出规格与交付工程规范
 │   ├── 06-case-studies/           # 电影、摄影与绘画艺术的拉片与视觉拆解
 │   ├── 07-gear-and-hardware/      # 摄影设备科普、光学滤镜、控光与校色硬件指南
+│   ├── tools-archive/             # 工具档案库（_comparison-matrix.md 全局选型矩阵 + <tool_id>.md 单工具使用指南与边界，不计入 01~07 知识树）
 │   └── assets/                    # 统一静态图片资源目录（cases / film / diagrams / gear）
 ├── scripts/
-│   └── build-content-index.ts     # 扫描 ./content/ 生成 public/content-index.json（docs / recipes / prompts / skills）并同步静态内容
+│   └── build-content-index.ts     # 扫描 ./content/ 生成 public/content-index.json（docs / recipes / prompts / skills / toolArchive）并同步静态内容
 ├── public/                        # 静态公共资源（构建期生成 content-index.json 与 content/，不入库）
 └── src/
     ├── entry-standalone.tsx       # 独立站点入口
@@ -49,7 +50,7 @@
     └── types/                     # 内容索引与宿主通信契约（VisualKitProps）
 ```
 
-- **`content/`（纯静态内容与参数资产）**：仅包含 Markdown 文档、JSON Schema/配方与静态媒体资源，不混入任何前端构建产物或业务代码。
+- **`content/`（纯静态内容与参数资产）**：仅包含 Markdown 文档、JSON Schema/配方与静态媒体资源，不混入任何前端构建产物或业务代码。其中 `content/tools-archive/` 独立沉淀工具使用说明书、相似工具区分与全局选型边界矩阵，由构建脚本单独索引至 `content-index.json` 的 `toolArchive` 字段，不计入 `01~07` 知识库正文目录树。
 - **`src/tools/`（衍生工具与算法扩展层）**：承载由 `content/` 衍生开发的交互控件、算法与预设工具；当前仅落盘最小化契约（`types.ts`）与空注册表（`registry.ts`），后续按 `shared/`（公共引擎）+ `modules/<tool-id>/`（独立工具切片）增量扩展。
 - **`FEATURE-BACKLOG.md`**：追踪从 `content/` 提炼并计划落地到 `src/tools/` 的工具化需求清单。
 

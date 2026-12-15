@@ -1,4 +1,9 @@
-import type { PromptTemplateMeta, SkillAssetMeta } from "../tools/types";
+import type {
+  PromptTemplateMeta,
+  SkillAssetMeta,
+  ToolCategory,
+  ToolStatus,
+} from "../tools/types";
 
 export type FeaturePotential =
   | "none"
@@ -66,6 +71,31 @@ export interface ContentModuleMeta {
   docCount: number;
 }
 
+export interface ToolArchiveMatrixItem {
+  is_matrix: true;
+  title: string;
+  summary: string;
+  /** Path relative to `content/`, e.g. `tools-archive/_comparison-matrix.md`. */
+  path: string;
+}
+
+export interface ToolArchiveDossierItem {
+  tool_id: string;
+  title: string;
+  category: ToolCategory;
+  status: ToolStatus;
+  one_liner: string;
+  similar_tools: string[];
+  related_docs: string[];
+  /** Path relative to `content/`, e.g. `tools-archive/webgl-previewer.md`. */
+  path: string;
+}
+
+export interface ToolArchiveIndex {
+  matrix: ToolArchiveMatrixItem | null;
+  dossiers: ToolArchiveDossierItem[];
+}
+
 export interface ContentIndex {
   generatedAt: string;
   totalDocs: number;
@@ -77,4 +107,5 @@ export interface ContentIndex {
   recipes: ContentRecipeItem[];
   prompts: ContentPromptItem[];
   skills: ContentSkillItem[];
+  toolArchive: ToolArchiveIndex;
 }

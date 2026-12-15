@@ -126,6 +126,36 @@ interface ContentModuleMeta {
   docCount: number;
 }
 
+type ToolArchiveCategory =
+  | "ui-helper"
+  | "shader-algo"
+  | "preset-data"
+  | "ai-workflow";
+type ToolArchiveStatus = "planned" | "beta" | "stable";
+
+interface ToolArchiveMatrixItem {
+  is_matrix: true;
+  title: string;
+  summary: string;
+  path: string;
+}
+
+interface ToolArchiveDossierItem {
+  tool_id: string;
+  title: string;
+  category: ToolArchiveCategory;
+  status: ToolArchiveStatus;
+  one_liner: string;
+  similar_tools: string[];
+  related_docs: string[];
+  path: string;
+}
+
+interface ToolArchiveIndex {
+  matrix: ToolArchiveMatrixItem | null;
+  dossiers: ToolArchiveDossierItem[];
+}
+
 interface ContentIndex {
   generatedAt: string;
   totalDocs: number;
@@ -137,6 +167,7 @@ interface ContentIndex {
   recipes: ContentRecipeItem[];
   prompts: ContentPromptItem[];
   skills: ContentSkillItem[];
+  toolArchive: ToolArchiveIndex;
 }
 
 const KNOWN_MODULES: Array<Omit<ContentModuleMeta, "docCount">> = [
@@ -190,7 +221,19 @@ const targetIndexPath = path.join(publicDir, "content-index.json");
 /** AI workflow asset roots (relative to `content/`), indexed separately from knowledge docs. */
 const PROMPTS_REL_DIR = "03-parameters-recipes/prompts";
 const SKILLS_REL_DIR = "03-parameters-recipes/skills";
+const TOOLS_ARCHIVE_REL_DIR = "tools-archive";
 const AI_WORKFLOW_PREFIXES = [`${PROMPTS_REL_DIR}/`, `${SKILLS_REL_DIR}/`];
+const TOOL_ARCHIVE_CATEGORIES: readonly ToolArchiveCategory[] = [
+  "ui-helper",
+  "shader-algo",
+  "preset-data",
+  "ai-workflow",
+];
+const TOOL_ARCHIVE_STATUSES: readonly ToolArchiveStatus[] = [
+  "planned",
+  "beta",
+  "stable",
+];
 
 const SOURCE_TYPES: readonly AssetSourceType[] = ["original", "collected", "adapted"];
 const VARIABLE_TYPES: readonly PromptVariableType[] = ["select", "text", "number", "tags"];
@@ -442,6 +485,10 @@ function buildDocsIndex(): ContentDocItem[] {
 
     const relPosix = toPosixPath(path.relative(sourceContentDir, fullPath));
     if (relPosix.startsWith("00-templates/")) {
+      continue;
+    }
+    // Tool archive dossiers & matrix are indexed by buildToolArchiveIndex, never mixed into 01~07 docs.
+    if (relPosix.startsWith(`${TOOLS_ARCHIVE_REL_DIR}/`)) {
       continue;
     }
     // Prompt templates and skill packages are indexed by buildPromptsIndex / buildSkillsIndex.
@@ -1320,6 +1367,104 @@ function buildSkillsIndex(): ContentSkillItem[] {
   return skills;
 }
 
+function buildToolArchiveIndex(): ToolArchiveIndex {
+  const archiveDir = path.join(sourceContentDir, TOOLS_ARCHIVE_REL_DIR);
+  if (!fs.existsSync(archiveDir)) {
+    return { matrix: null, dossiers: [] };
+  }
+
+  const files = fs
+    .readdirSync(archiveDir, { withFileTypes: true })
+    .filter(
+      (entry) =>
+        entry.isFile() &&
+        entry.name.toLowerCase().endsWith(".md") &&
+        !isJunkPath(entry.name),
+    )
+    .map((entry) => path.join(archiveDir, entry.name))
+    .sort((a, b) => a.localeCompare(b));
+
+  let matrix: ToolArchiveMatrixItem | null = null;
+  const dossiers: ToolArchiveDossierItem[] = [];
+  const seenToolIds = new Map<string, string>();
+
+  for (const fullPath of files) {
+    const relPosix = toPosixPath(path.relative(sourceContentDir, fullPath));
+    const fileName = path.basename(fullPath);
+    const fallbackId = path.basename(fullPath, ".md");
+    const raw = fs.readFileSync(fullPath, "utf8");
+    const fm = parseFrontmatter(raw);
+
+    const isMatrixFlag = asString(fm.is_matrix).toLowerCase() === "true";
+    if (isMatrixFlag || fileName === "_comparison-matrix.md") {
+      if (matrix) {
+        reportIssue(
+          relPosix,
+          `multiple tool archive matrix files detected (already using ${matrix.path})`,
+        );
+      }
+      matrix = {
+        is_matrix: true,
+        title: asString(fm.title, "Tool Selection & Comparison Matrix"),
+        summary: asString(fm.summary, ""),
+        path: relPosix,
+      };
+      continue;
+    }
+
+    const toolId = asString(fm.tool_id, fallbackId);
+    const prevPath = seenToolIds.get(toolId);
+    if (prevPath) {
+      reportIssue(
+        relPosix,
+        `duplicate tool_id "${toolId}" (already used by ${prevPath})`,
+      );
+    } else {
+      seenToolIds.set(toolId, relPosix);
+    }
+
+    const rawCategory = asString(fm.category, "ui-helper");
+    const category: ToolArchiveCategory = (
+      TOOL_ARCHIVE_CATEGORIES as readonly string[]
+    ).includes(rawCategory)
+      ? (rawCategory as ToolArchiveCategory)
+      : "ui-helper";
+    if (!(TOOL_ARCHIVE_CATEGORIES as readonly string[]).includes(rawCategory)) {
+      reportIssue(
+        relPosix,
+        `category "${rawCategory}" should be one of ${TOOL_ARCHIVE_CATEGORIES.join(" | ")}`,
+      );
+    }
+
+    const rawStatus = asString(fm.status, "beta");
+    const status: ToolArchiveStatus = (
+      TOOL_ARCHIVE_STATUSES as readonly string[]
+    ).includes(rawStatus)
+      ? (rawStatus as ToolArchiveStatus)
+      : "beta";
+    if (!(TOOL_ARCHIVE_STATUSES as readonly string[]).includes(rawStatus)) {
+      reportIssue(
+        relPosix,
+        `status "${rawStatus}" should be one of ${TOOL_ARCHIVE_STATUSES.join(" | ")}`,
+      );
+    }
+
+    dossiers.push({
+      tool_id: toolId,
+      title: asString(fm.title, toolId),
+      category,
+      status,
+      one_liner: asString(fm.one_liner, ""),
+      similar_tools: asStringArray(fm.similar_tools),
+      related_docs: asStringArray(fm.related_docs),
+      path: relPosix,
+    });
+  }
+
+  dossiers.sort((a, b) => a.tool_id.localeCompare(b.tool_id));
+  return { matrix, dossiers };
+}
+
 function checkDuplicateIds(groups: Array<{ kind: string; items: Array<{ id: string; path: string }> }>): void {
   const seen = new Map<string, string>();
   for (const group of groups) {
@@ -1429,6 +1574,7 @@ function main(): void {
   const recipes = buildRecipesIndex();
   const prompts = buildPromptsIndex();
   const skills = buildSkillsIndex();
+  const toolArchive = buildToolArchiveIndex();
   const modules = buildModulesMeta(docs);
   const syncStats = syncStaticContent();
 
@@ -1449,6 +1595,7 @@ function main(): void {
     recipes,
     prompts,
     skills,
+    toolArchive,
   };
 
   fs.writeFileSync(
@@ -1459,7 +1606,8 @@ function main(): void {
 
   console.log(
     `[build-content-index] Indexed ${docs.length} docs, ${recipes.length} recipes, ` +
-      `${prompts.length} prompts, ${skills.length} skills across ${modules.length} modules ` +
+      `${prompts.length} prompts, ${skills.length} skills, ` +
+      `${toolArchive.dossiers.length} tool dossiers${toolArchive.matrix ? " + matrix" : ""} across ${modules.length} modules ` +
       `(synced ${syncStats.copiedMarkdown} md, ${syncStats.copiedJson} json, ${syncStats.copiedAssets} assets; ` +
       `${buildIssues.length} warnings).`,
   );

@@ -1,5 +1,15 @@
 import { Suspense, useMemo, useState } from "react";
-import { ArrowLeft, ArrowUpRight, Wrench } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  BookOpen,
+  LayoutGrid,
+  Wrench,
+} from "lucide-react";
+import {
+  ToolArchiveDrawer,
+  type ToolArchiveDrawerView,
+} from "../components/ToolArchiveDrawer";
 import type { Locale } from "../config/modules";
 import { buildToolLaunchContext } from "../core/content-tool-bridge";
 import { t, tDynamic } from "../i18n";
@@ -78,6 +88,34 @@ export function ToolsPage({
   const isEmbedded = mode === "embedded";
   const isEn = locale === "en";
   const [selectedType, setSelectedType] = useState<string>("ALL");
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const [archiveView, setArchiveView] =
+    useState<ToolArchiveDrawerView>("matrix");
+  const [archiveToolId, setArchiveToolId] = useState<string | undefined>(
+    undefined,
+  );
+
+  const dossierIdSet = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of index.toolArchive?.dossiers ?? []) {
+      set.add(item.tool_id.toLowerCase());
+    }
+    return set;
+  }, [index.toolArchive]);
+
+  const hasArchiveMatrix = Boolean(index.toolArchive?.matrix);
+  const hasAnyArchive = hasArchiveMatrix || dossierIdSet.size > 0;
+
+  const openMatrixDrawer = () => {
+    setArchiveView("matrix");
+    setArchiveOpen(true);
+  };
+
+  const openDossierDrawer = (toolId: string) => {
+    setArchiveToolId(toolId);
+    setArchiveView("dossier");
+    setArchiveOpen(true);
+  };
 
   const activeTool = useMemo(
     () => (selectedToolId ? getToolById(selectedToolId) : undefined),
@@ -129,162 +167,223 @@ export function ToolsPage({
     sourceTab,
   ]);
 
+  const activeToolHasDossier = Boolean(
+    activeTool && dossierIdSet.has(activeTool.id.toLowerCase()),
+  );
+
+  const renderDrawer = () => (
+    <ToolArchiveDrawer
+      open={archiveOpen}
+      view={archiveView}
+      toolId={archiveToolId}
+      activeWorkbenchToolId={activeTool?.id}
+      index={index}
+      mode={mode}
+      locale={locale}
+      assetBaseUrl={assetBaseUrl}
+      onClose={() => setArchiveOpen(false)}
+      onSelectDossier={(id) => {
+        setArchiveToolId(id);
+        setArchiveView("dossier");
+      }}
+      onSelectMatrix={() => setArchiveView("matrix")}
+      onNavigateTool={(id) => onNavigate({ tab: "tools", toolId: id })}
+      onNavigateDoc={(docId) => onNavigate({ tab: "kb", topicId: docId })}
+    />
+  );
+
   if (selectedToolId) {
     const ToolComponent = activeTool?.component;
 
     if (activeTool?.fullViewport && ToolComponent) {
       return (
-        <Suspense
-          fallback={
-            <div
-              className="flex min-h-[60vh] items-center justify-center p-6"
-              aria-busy="true"
-            >
-              <span className="vk-eyebrow">{t(locale, "tools.loading")}</span>
-            </div>
-          }
-        >
-          <ToolComponent
-            mode={isEmbedded ? "embed" : "full"}
-            context={launchContext}
-            onNavigateDoc={(docId) => onNavigate({ tab: "kb", topicId: docId })}
-            onNavigateRecipes={(targetRecipeId) =>
-              onNavigate({ tab: "recipes", recipeId: targetRecipeId })
-            }
-            onBackToStudio={() => onNavigate({ tab: "tools" })}
-          />
-        </Suspense>
-      );
-    }
-
-    return (
-      <div className="vk-container pt-3 pb-6">
-        <div
-          className="mb-3 flex items-center justify-between gap-2 border-b pb-2"
-          style={{ borderColor: "var(--vk-border-default)" }}
-        >
-          <div className="flex min-w-0 items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => onNavigate({ tab: "tools" })}
-              className="vk-action-link shrink-0"
-            >
-              <ArrowLeft size={14} strokeWidth={1.6} aria-hidden="true" />
-              <span>{t(locale, "tools.backToStudio")}</span>
-            </button>
-
-            {sourceTab === "recipes" && (
-              <>
-                <span aria-hidden="true" className="vk-pipe-sep shrink-0">
-                  |
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onNavigate({ tab: "recipes", recipeId: recipeId })
-                  }
-                  className="vk-action-link min-w-0 truncate"
-                >
-                  <span className="truncate">
-                    {t(locale, "tools.backToRecipes")}
-                  </span>
-                </button>
-              </>
-            )}
-
-            {sourceDocId && (
-              <>
-                <span aria-hidden="true" className="vk-pipe-sep shrink-0">
-                  |
-                </span>
-                <button
-                  type="button"
-                  onClick={() =>
-                    onNavigate({ tab: "kb", topicId: sourceDocId })
-                  }
-                  className="vk-action-link min-w-0 truncate"
-                >
-                  <span className="truncate">
-                    {t(locale, "tools.backToNote", { id: sourceDocId })}
-                  </span>
-                </button>
-              </>
-            )}
-          </div>
-
-          {activeTool && (
-            <div className="hidden shrink-0 items-center gap-2 sm:flex">
-              <span className="vk-eyebrow font-mono">
-                {tDynamic(
-                  locale,
-                  `tools.group.${activeTool.category}`,
-                  activeTool.category,
-                )}
-              </span>
-              <span aria-hidden="true" className="vk-pipe-sep">
-                |
-              </span>
-              <span className="vk-meta font-mono uppercase">
-                {tDynamic(
-                  locale,
-                  `tools.status.${activeTool.status}`,
-                  activeTool.status,
-                )}
-              </span>
-            </div>
-          )}
-        </div>
-
-        {ToolComponent ? (
+        <>
           <Suspense
             fallback={
               <div
-                className="flex min-h-[60vh] flex-col gap-5 py-6"
+                className="flex min-h-[60vh] items-center justify-center p-6"
                 aria-busy="true"
               >
                 <span className="vk-eyebrow">{t(locale, "tools.loading")}</span>
-                <div className="grid flex-1 grid-cols-1 gap-6 lg:grid-cols-2">
-                  <div
-                    className="h-64 border"
-                    style={{
-                      backgroundColor: "var(--vk-bg-surface)",
-                      borderColor: "var(--vk-border-default)",
-                    }}
-                  />
-                  <div
-                    className="h-64 border"
-                    style={{
-                      backgroundColor: "var(--vk-bg-surface)",
-                      borderColor: "var(--vk-border-default)",
-                    }}
-                  />
-                </div>
               </div>
             }
           >
             <ToolComponent
               mode={isEmbedded ? "embed" : "full"}
               context={launchContext}
-              onNavigateDoc={(docId) => onNavigate({ tab: "kb", topicId: docId })}
+              onNavigateDoc={(docId) =>
+                onNavigate({ tab: "kb", topicId: docId })
+              }
               onNavigateRecipes={(targetRecipeId) =>
                 onNavigate({ tab: "recipes", recipeId: targetRecipeId })
               }
+              onBackToStudio={() => onNavigate({ tab: "tools" })}
+              onOpenGuide={
+                activeToolHasDossier
+                  ? () => openDossierDrawer(activeTool.id)
+                  : undefined
+              }
             />
           </Suspense>
-        ) : (
+          {renderDrawer()}
+        </>
+      );
+    }
+
+    return (
+      <>
+        <div className="vk-container pt-3 pb-6">
           <div
-            className="border p-6"
-            style={{
-              backgroundColor: "var(--vk-bg-surface)",
-              borderColor: "var(--vk-border-strong)",
-            }}
+            className="mb-3 flex items-center justify-between gap-2 border-b pb-2"
+            style={{ borderColor: "var(--vk-border-default)" }}
           >
-            <p className="vk-deck">
-              {t(locale, "tools.notFound", { id: selectedToolId })}
-            </p>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => onNavigate({ tab: "tools" })}
+                className="vk-action-link shrink-0"
+              >
+                <ArrowLeft size={14} strokeWidth={1.6} aria-hidden="true" />
+                <span>{t(locale, "tools.backToStudio")}</span>
+              </button>
+
+              {sourceTab === "recipes" && (
+                <>
+                  <span aria-hidden="true" className="vk-pipe-sep shrink-0">
+                    |
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onNavigate({ tab: "recipes", recipeId: recipeId })
+                    }
+                    className="vk-action-link min-w-0 truncate"
+                  >
+                    <span className="truncate">
+                      {t(locale, "tools.backToRecipes")}
+                    </span>
+                  </button>
+                </>
+              )}
+
+              {sourceDocId && (
+                <>
+                  <span aria-hidden="true" className="vk-pipe-sep shrink-0">
+                    |
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      onNavigate({ tab: "kb", topicId: sourceDocId })
+                    }
+                    className="vk-action-link min-w-0 truncate"
+                  >
+                    <span className="truncate">
+                      {t(locale, "tools.backToNote", { id: sourceDocId })}
+                    </span>
+                  </button>
+                </>
+              )}
+            </div>
+
+            {activeTool && (
+              <div className="flex shrink-0 items-center gap-2">
+                <div className="hidden items-center gap-2 sm:flex">
+                  <span className="vk-eyebrow font-mono">
+                    {tDynamic(
+                      locale,
+                      `tools.group.${activeTool.category}`,
+                      activeTool.category,
+                    )}
+                  </span>
+                  <span aria-hidden="true" className="vk-pipe-sep">
+                    |
+                  </span>
+                  <span className="vk-meta font-mono uppercase">
+                    {tDynamic(
+                      locale,
+                      `tools.status.${activeTool.status}`,
+                      activeTool.status,
+                    )}
+                  </span>
+                </div>
+
+                {activeToolHasDossier && (
+                  <button
+                    type="button"
+                    onClick={() => openDossierDrawer(activeTool.id)}
+                    className="vk-tool-guide-btn"
+                    title={t(locale, "tools.archive.guideTitle")}
+                  >
+                    <BookOpen size={13} strokeWidth={1.6} aria-hidden="true" />
+                    <span>{t(locale, "tools.archive.guideButton")}</span>
+                  </button>
+                )}
+              </div>
+            )}
           </div>
-        )}
-      </div>
+
+          {ToolComponent ? (
+            <Suspense
+              fallback={
+                <div
+                  className="flex min-h-[60vh] flex-col gap-5 py-6"
+                  aria-busy="true"
+                >
+                  <span className="vk-eyebrow">
+                    {t(locale, "tools.loading")}
+                  </span>
+                  <div className="grid flex-1 grid-cols-1 gap-6 lg:grid-cols-2">
+                    <div
+                      className="h-64 border"
+                      style={{
+                        backgroundColor: "var(--vk-bg-surface)",
+                        borderColor: "var(--vk-border-default)",
+                      }}
+                    />
+                    <div
+                      className="h-64 border"
+                      style={{
+                        backgroundColor: "var(--vk-bg-surface)",
+                        borderColor: "var(--vk-border-default)",
+                      }}
+                    />
+                  </div>
+                </div>
+              }
+            >
+              <ToolComponent
+                mode={isEmbedded ? "embed" : "full"}
+                context={launchContext}
+                onNavigateDoc={(docId) =>
+                  onNavigate({ tab: "kb", topicId: docId })
+                }
+                onNavigateRecipes={(targetRecipeId) =>
+                  onNavigate({ tab: "recipes", recipeId: targetRecipeId })
+                }
+                onOpenGuide={
+                  activeToolHasDossier
+                    ? () => openDossierDrawer(activeTool.id)
+                    : undefined
+                }
+              />
+            </Suspense>
+          ) : (
+            <div
+              className="border p-6"
+              style={{
+                backgroundColor: "var(--vk-bg-surface)",
+                borderColor: "var(--vk-border-strong)",
+              }}
+            >
+              <p className="vk-deck">
+                {t(locale, "tools.notFound", { id: selectedToolId })}
+              </p>
+            </div>
+          )}
+        </div>
+        {renderDrawer()}
+      </>
     );
   }
 
@@ -299,31 +398,41 @@ export function ToolsPage({
       : TOOL_REGISTRY.filter((tool) => tool.category === selectedType);
 
   return (
-    <div className="vk-container py-6 md:py-8">
-      {/* Header Section */}
-      <section
-        className="border-b pb-6"
-        style={{ borderColor: "var(--vk-border-default)" }}
-      >
-        <div
-          className={
-            isEmbedded
-              ? "flex flex-col gap-3"
-              : "flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"
-          }
+    <>
+      <div className="vk-container py-6 md:py-8">
+        {/* Header Section */}
+        <section
+          className="border-b pb-6"
+          style={{ borderColor: "var(--vk-border-default)" }}
         >
-          <div>
-            <p className="vk-eyebrow">{t(locale, "tools.eyebrow")}</p>
-            <h1
-              className={
-                isEmbedded ? "vk-title-md mt-1.5" : "sr-only"
-              }
-            >
-              {t(locale, "tools.title")}
-            </h1>
+          <div
+            className={
+              isEmbedded
+                ? "flex flex-col gap-3"
+                : "flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between"
+            }
+          >
+            <div>
+              <p className="vk-eyebrow">{t(locale, "tools.eyebrow")}</p>
+              <h1 className={isEmbedded ? "vk-title-md mt-1.5" : "sr-only"}>
+                {t(locale, "tools.title")}
+              </h1>
+              <p className="vk-deck mt-2 max-w-xl">{t(locale, "tools.deck")}</p>
+            </div>
+
+            {hasAnyArchive && (
+              <div className="flex shrink-0 items-center">
+                <button
+                  type="button"
+                  onClick={openMatrixDrawer}
+                  className="vk-tool-guide-btn"
+                >
+                  <LayoutGrid size={13} strokeWidth={1.6} aria-hidden="true" />
+                  <span>{t(locale, "tools.archive.compareButton")}</span>
+                </button>
+              </div>
+            )}
           </div>
-          <p className="vk-deck max-w-md">{t(locale, "tools.deck")}</p>
-        </div>
 
         {/* Sharp 0px Category Filter Rules (Single-Line Scroll in Narrow/Embedded Views) */}
         <div
@@ -458,24 +567,45 @@ export function ToolsPage({
                 </div>
 
                 <div
-                  className="flex items-center justify-between gap-2 border-t pt-3"
+                  className="flex flex-wrap items-center justify-between gap-2 border-t pt-3"
                   style={{ borderColor: "var(--vk-border-default)" }}
                 >
                   <span className="vk-meta font-mono">{tool.id}</span>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onNavigate({ tab: "tools", toolId: tool.id })
-                    }
-                    className="vk-action-btn"
-                  >
-                    <span>{t(locale, "tools.open")}</span>
-                    <ArrowUpRight
-                      size={13}
-                      strokeWidth={1.6}
-                      aria-hidden="true"
-                    />
-                  </button>
+                  <div className="flex items-center gap-2">
+                    {dossierIdSet.has(tool.id.toLowerCase()) && (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          openDossierDrawer(tool.id);
+                        }}
+                        className="vk-tool-guide-btn"
+                        title={t(locale, "tools.archive.guideTitle")}
+                        aria-label={`${t(locale, "tools.archive.guideButton")} — ${tDynamic(locale, tool.titleKey, tool.id)}`}
+                      >
+                        <BookOpen
+                          size={13}
+                          strokeWidth={1.6}
+                          aria-hidden="true"
+                        />
+                        <span>{t(locale, "tools.archive.guideButton")}</span>
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onNavigate({ tab: "tools", toolId: tool.id })
+                      }
+                      className="vk-action-btn"
+                    >
+                      <span>{t(locale, "tools.open")}</span>
+                      <ArrowUpRight
+                        size={13}
+                        strokeWidth={1.6}
+                        aria-hidden="true"
+                      />
+                    </button>
+                  </div>
                 </div>
               </article>
             ))}
@@ -555,5 +685,7 @@ export function ToolsPage({
         </div>
       </section>
     </div>
+    {renderDrawer()}
+    </>
   );
 }
