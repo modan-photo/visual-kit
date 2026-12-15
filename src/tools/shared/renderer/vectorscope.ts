@@ -156,8 +156,8 @@ export function drawVectorscopeToCanvas(
 
   ctx.clearRect(0, 0, w, h);
 
-  // Neutral background flush with panel surface
-  ctx.fillStyle = isDark ? "#161616" : "#f4f4f4";
+  // Flush with broadsheet --vk-bg-base (light #ffffff) / --vk-bg-surface (dark #1a1a1a)
+  ctx.fillStyle = isDark ? "#1a1a1a" : "#ffffff";
   ctx.fillRect(0, 0, w, h);
 
   // Subtle graticule rings

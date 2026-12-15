@@ -146,8 +146,8 @@ export function drawHistogramToCanvas(
   const h = cssHeight;
   ctx.clearRect(0, 0, w, h);
 
-  // Flush with --vk-bg-surface
-  ctx.fillStyle = isDark ? "#1a1a1a" : "#f8f8f8";
+  // Flush with broadsheet --vk-bg-base (light #ffffff) / --vk-bg-surface (dark #1a1a1a)
+  ctx.fillStyle = isDark ? "#1a1a1a" : "#ffffff";
   ctx.fillRect(0, 0, w, h);
 
   // Quarter-tone vertical reference hairlines (25%, 50%, 75%)

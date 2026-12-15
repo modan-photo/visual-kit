@@ -108,13 +108,15 @@ export const ScopesPanel = memo(function ScopesPanel({
       className="vk-wp-scopes"
       aria-label={t(locale, "wp.scopes.ariaLabel")}
     >
-      {/* Top Bar: Scope Title + Active Mode + Dual/Hist/Vec Switcher */}
+      {/* Top Bar: Broadsheet Eyebrow + Active Mode + Dual/Hist/Vec Switcher */}
       <div className="vk-wp-scopes-head">
-        <div className="vk-wp-hist-title-group font-mono">
-          <span className="vk-wp-hist-label">
+        <div className="vk-wp-hist-title-group">
+          <span className="vk-eyebrow vk-wp-scope-eyebrow">
             {t(locale, "wp.scopes.title")}
           </span>
-          <span className="vk-wp-hist-mode-tag">{activeViewLabel}</span>
+          <span className="vk-wp-hist-mode-tag font-mono">
+            {activeViewLabel}
+          </span>
         </div>
 
         <div

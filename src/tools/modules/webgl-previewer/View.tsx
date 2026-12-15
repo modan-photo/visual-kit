@@ -885,12 +885,12 @@ export default function WebglPreviewerView({
           role="toolbar"
           aria-label={t(locale, "wp.toolbar.ariaLabel")}
         >
-          {/* Left: Back to Studio + Concise Title + Optional Source Note */}
+          {/* Left: Back to Studio (aligned with ToolsPage .vk-action-link) + Pipe + Serif Title */}
           <div className="vk-wp-topbar-left">
             {onBackToStudio && (
               <button
                 type="button"
-                className="vk-wp-back-btn vk-wp-touch-btn"
+                className="vk-action-link vk-wp-back-btn vk-wp-touch-btn"
                 onClick={onBackToStudio}
                 aria-label={t(locale, "tools.backToStudio")}
               >
@@ -901,7 +901,9 @@ export default function WebglPreviewerView({
               </button>
             )}
 
-            <span className="vk-wp-topbar-sep" aria-hidden="true" />
+            <span aria-hidden="true" className="vk-pipe-sep shrink-0">
+              |
+            </span>
 
             <h1 className="vk-wp-topbar-title">
               {t(locale, "wp.topbar.shortTitle")}
@@ -909,7 +911,9 @@ export default function WebglPreviewerView({
 
             {context?.sourceDocId && onNavigateDoc && (
               <>
-                <span className="vk-wp-topbar-sep" aria-hidden="true" />
+                <span aria-hidden="true" className="vk-pipe-sep shrink-0">
+                  |
+                </span>
                 <button
                   type="button"
                   className="vk-wp-doc-link font-mono"
@@ -945,7 +949,7 @@ export default function WebglPreviewerView({
             </div>
           </div>
 
-          {/* Right: Proofing & Sample Switches (Icon-only in 960-1239px, Full in >=1240px) */}
+          {/* Right: Proofing & Sample Switches (Consistent 14px strokeWidth=1.6 icons) */}
           <div className="vk-wp-topbar-right">
             <button
               type="button"
@@ -955,7 +959,7 @@ export default function WebglPreviewerView({
               title={t(locale, "wp.inspect.split")}
               aria-label={t(locale, "wp.inspect.split")}
             >
-              <Columns2 size={13} strokeWidth={1.6} aria-hidden="true" />
+              <Columns2 size={14} strokeWidth={1.6} aria-hidden="true" />
               <span className="vk-wp-tool-label">
                 {t(locale, "wp.inspect.splitShort")}
               </span>
@@ -983,7 +987,7 @@ export default function WebglPreviewerView({
                 }
               }}
             >
-              <Eye size={13} strokeWidth={1.6} aria-hidden="true" />
+              <Eye size={14} strokeWidth={1.6} aria-hidden="true" />
               <span className="vk-wp-tool-label">
                 {t(locale, "wp.inspect.holdShort")}
               </span>
@@ -998,13 +1002,15 @@ export default function WebglPreviewerView({
               title={t(locale, "wp.inspect.clippingHint")}
               aria-label={t(locale, "wp.inspect.clipping")}
             >
-              <AlertTriangle size={13} strokeWidth={1.6} aria-hidden="true" />
+              <AlertTriangle size={14} strokeWidth={1.6} aria-hidden="true" />
               <span className="vk-wp-tool-label">
                 {t(locale, "wp.inspect.clipShort")}
               </span>
             </button>
 
-            <span className="vk-wp-topbar-sep" aria-hidden="true" />
+            <span aria-hidden="true" className="vk-pipe-sep shrink-0">
+              |
+            </span>
 
             <button
               type="button"
@@ -1013,7 +1019,7 @@ export default function WebglPreviewerView({
               title={t(locale, "wp.photo.upload")}
               aria-label={t(locale, "wp.photo.upload")}
             >
-              <ImagePlus size={13} strokeWidth={1.6} aria-hidden="true" />
+              <ImagePlus size={14} strokeWidth={1.6} aria-hidden="true" />
               <span className="vk-wp-tool-label">
                 {t(locale, "wp.photo.uploadShort")}
               </span>
@@ -1027,7 +1033,7 @@ export default function WebglPreviewerView({
                 title={t(locale, "wp.photo.defaultSample")}
                 aria-label={t(locale, "wp.photo.defaultSample")}
               >
-                <RotateCcw size={13} strokeWidth={1.6} aria-hidden="true" />
+                <RotateCcw size={14} strokeWidth={1.6} aria-hidden="true" />
               </button>
             )}
 
@@ -1041,7 +1047,7 @@ export default function WebglPreviewerView({
                 aria-label={t(locale, "wp.keys.title")}
                 aria-expanded={shortcutsOpen}
               >
-                <HelpCircle size={13} strokeWidth={1.6} aria-hidden="true" />
+                <HelpCircle size={14} strokeWidth={1.6} aria-hidden="true" />
               </button>
 
               {shortcutsOpen && (
