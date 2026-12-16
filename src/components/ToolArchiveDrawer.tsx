@@ -1,4 +1,13 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import Markdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import {
@@ -23,6 +32,61 @@ import type { VisualKitMode } from "../types/contract";
 import { DialogShell } from "./DialogShell";
 
 export type ToolArchiveDrawerView = "dossier" | "matrix";
+
+const MIN_DRAWER_WIDTH = 380;
+const MAX_DRAWER_WIDTH = 1080;
+const DEFAULT_DOSSIER_WIDTH = 540;
+const DEFAULT_MATRIX_WIDTH = 720;
+const NARROW_BREAKPOINT = 768;
+const DRAWER_WIDTH_STORAGE_KEY = "vk:tool-archive-drawer-width";
+
+function clampWidth(value: number, min: number, max: number): number {
+  return Math.round(Math.max(min, Math.min(max, value)));
+}
+
+function computeMaxDrawerWidth(containerWidth: number): number {
+  if (containerWidth <= 0) return MAX_DRAWER_WIDTH;
+  return Math.max(
+    MIN_DRAWER_WIDTH,
+    Math.min(MAX_DRAWER_WIDTH, Math.floor(containerWidth * 0.9)),
+  );
+}
+
+function readStoredDrawerWidth(): number | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.localStorage.getItem(DRAWER_WIDTH_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = Number(raw);
+    if (Number.isFinite(parsed) && parsed >= MIN_DRAWER_WIDTH) {
+      return Math.round(Math.min(MAX_DRAWER_WIDTH, parsed));
+    }
+  } catch {
+    // Ignore storage access errors
+  }
+  return null;
+}
+
+function writeStoredDrawerWidth(width: number): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(
+      DRAWER_WIDTH_STORAGE_KEY,
+      String(Math.round(width)),
+    );
+  } catch {
+    // Ignore storage access errors
+  }
+}
+
+function clearStoredDrawerWidth(): void {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.removeItem(DRAWER_WIDTH_STORAGE_KEY);
+  } catch {
+    // Ignore storage access errors
+  }
+}
 
 export interface ToolArchiveDrawerProps {
   open: boolean;
@@ -58,10 +122,171 @@ export function ToolArchiveDrawer({
   const isEmbedded = mode === "embedded";
   const cacheRef = useRef<Map<string, string>>(new Map());
   const scrollBodyRef = useRef<HTMLDivElement | null>(null);
+  const panelRef = useRef<HTMLElement | null>(null);
+  const handleRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{ startX: number; startWidth: number } | null>(null);
+  const liveWidthRef = useRef<number>(DEFAULT_DOSSIER_WIDTH);
+
+  const [viewportWidth, setViewportWidth] = useState<number>(() =>
+    typeof window !== "undefined" ? window.innerWidth : 1280,
+  );
+  const [customWidth, setCustomWidth] = useState<number | null>(() =>
+    readStoredDrawerWidth(),
+  );
+  const [isResizing, setIsResizing] = useState(false);
+
   const [markdownBody, setMarkdownBody] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [reloadTick, setReloadTick] = useState(0);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const onResize = () => setViewportWidth(window.innerWidth);
+    onResize();
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  useEffect(() => {
+    if (!open || isEmbedded || typeof document === "undefined") return;
+    if (!isResizing) return;
+    const prevUserSelect = document.body.style.userSelect;
+    const prevCursor = document.body.style.cursor;
+    document.body.style.userSelect = "none";
+    document.body.style.cursor = "col-resize";
+    return () => {
+      document.body.style.userSelect = prevUserSelect;
+      document.body.style.cursor = prevCursor;
+    };
+  }, [isEmbedded, isResizing, open]);
+
+  const isResizable = !isEmbedded && viewportWidth >= NARROW_BREAKPOINT;
+  const maxDrawerWidth = useMemo(
+    () => computeMaxDrawerWidth(viewportWidth),
+    [viewportWidth],
+  );
+  const defaultDrawerWidth =
+    view === "matrix" ? DEFAULT_MATRIX_WIDTH : DEFAULT_DOSSIER_WIDTH;
+  const resolvedDrawerWidth = useMemo(
+    () =>
+      clampWidth(
+        customWidth ?? defaultDrawerWidth,
+        MIN_DRAWER_WIDTH,
+        maxDrawerWidth,
+      ),
+    [customWidth, defaultDrawerWidth, maxDrawerWidth],
+  );
+
+  useEffect(() => {
+    liveWidthRef.current = resolvedDrawerWidth;
+    if (panelRef.current && isResizable) {
+      panelRef.current.style.setProperty(
+        "--vk-archive-drawer-w",
+        `${resolvedDrawerWidth}px`,
+      );
+    }
+  }, [isResizable, resolvedDrawerWidth]);
+
+  const commitWidth = useCallback(
+    (nextWidth: number) => {
+      const clamped = clampWidth(nextWidth, MIN_DRAWER_WIDTH, maxDrawerWidth);
+      liveWidthRef.current = clamped;
+      panelRef.current?.style.setProperty(
+        "--vk-archive-drawer-w",
+        `${clamped}px`,
+      );
+      setCustomWidth(clamped);
+      writeStoredDrawerWidth(clamped);
+    },
+    [maxDrawerWidth],
+  );
+
+  const resetWidth = useCallback(() => {
+    const clampedDefault = clampWidth(
+      defaultDrawerWidth,
+      MIN_DRAWER_WIDTH,
+      maxDrawerWidth,
+    );
+    liveWidthRef.current = clampedDefault;
+    panelRef.current?.style.setProperty(
+      "--vk-archive-drawer-w",
+      `${clampedDefault}px`,
+    );
+    setCustomWidth(null);
+    clearStoredDrawerWidth();
+  }, [defaultDrawerWidth, maxDrawerWidth]);
+
+  const handleResizePointerDown = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement>) => {
+      if (!isResizable) return;
+      e.preventDefault();
+      const measured =
+        panelRef.current?.getBoundingClientRect().width ?? liveWidthRef.current;
+      dragRef.current = {
+        startX: e.clientX,
+        startWidth: measured,
+      };
+      liveWidthRef.current = measured;
+      setIsResizing(true);
+      e.currentTarget.setPointerCapture(e.pointerId);
+    },
+    [isResizable],
+  );
+
+  const handleResizePointerMove = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement>) => {
+      const drag = dragRef.current;
+      if (!drag) return;
+      // Right-anchored drawer: dragging left widens, dragging right narrows
+      const deltaX = drag.startX - e.clientX;
+      const next = clampWidth(
+        drag.startWidth + deltaX,
+        MIN_DRAWER_WIDTH,
+        maxDrawerWidth,
+      );
+      if (next !== liveWidthRef.current) {
+        liveWidthRef.current = next;
+        panelRef.current?.style.setProperty(
+          "--vk-archive-drawer-w",
+          `${next}px`,
+        );
+        handleRef.current?.setAttribute("aria-valuenow", String(next));
+      }
+    },
+    [maxDrawerWidth],
+  );
+
+  const handleResizePointerEnd = useCallback(
+    (e: ReactPointerEvent<HTMLDivElement>) => {
+      if (!dragRef.current) return;
+      dragRef.current = null;
+      setIsResizing(false);
+      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+        e.currentTarget.releasePointerCapture(e.pointerId);
+      }
+      commitWidth(liveWidthRef.current);
+    },
+    [commitWidth],
+  );
+
+  const handleResizeKeyDown = useCallback(
+    (e: ReactKeyboardEvent<HTMLDivElement>) => {
+      if (!isResizable) return;
+      const step = e.shiftKey ? 64 : 24;
+      if (e.key === "ArrowLeft") {
+        e.preventDefault();
+        commitWidth(liveWidthRef.current + step);
+      } else if (e.key === "ArrowRight") {
+        e.preventDefault();
+        commitWidth(liveWidthRef.current - step);
+      } else if (e.key === "Home" || e.key === "Enter") {
+        e.preventDefault();
+        resetWidth();
+      }
+    },
+    [commitWidth, isResizable, resetWidth],
+  );
 
   const archive = index.toolArchive;
   const dossiers = useMemo(() => archive?.dossiers ?? [], [archive]);
@@ -175,6 +400,12 @@ export function ToolArchiveDrawer({
     activeDossier?.tool_id.toLowerCase() ===
       activeWorkbenchToolId?.toLowerCase();
 
+  const panelStyle: CSSProperties | undefined = isResizable
+    ? ({
+        "--vk-archive-drawer-w": `${resolvedDrawerWidth}px`,
+      } as CSSProperties)
+    : undefined;
+
   return (
     <DialogShell
       open={open}
@@ -184,7 +415,12 @@ export function ToolArchiveDrawer({
       embedded={isEmbedded}
       onClose={onClose}
     >
-      <aside className="vk-archive-drawer-panel">
+      <aside
+        ref={panelRef}
+        className="vk-archive-drawer-panel"
+        data-resizing={isResizing ? "true" : "false"}
+        style={panelStyle}
+      >
         {/* Sticky Top Chrome Bar */}
         <header className="vk-archive-drawer-topbar">
           <div className="vk-archive-drawer-topbar-left">
@@ -515,6 +751,29 @@ export function ToolArchiveDrawer({
               )}
           </div>
         </div>
+
+        {/* Left-edge Resize Handle (hidden in embedded & narrow viewports) */}
+        {isResizable && (
+          <div
+            ref={handleRef}
+            role="separator"
+            aria-orientation="vertical"
+            aria-label={t(locale, "tools.archive.resizeAriaLabel")}
+            aria-valuemin={MIN_DRAWER_WIDTH}
+            aria-valuemax={maxDrawerWidth}
+            aria-valuenow={resolvedDrawerWidth}
+            tabIndex={0}
+            title={t(locale, "tools.archive.resizeHint")}
+            data-resizing={isResizing ? "true" : "false"}
+            className="vk-archive-drawer-resizer"
+            onPointerDown={handleResizePointerDown}
+            onPointerMove={handleResizePointerMove}
+            onPointerUp={handleResizePointerEnd}
+            onPointerCancel={handleResizePointerEnd}
+            onDoubleClick={resetWidth}
+            onKeyDown={handleResizeKeyDown}
+          />
+        )}
       </aside>
     </DialogShell>
   );

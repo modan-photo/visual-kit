@@ -880,6 +880,9 @@ const en = {
   "tools.archive.loadError": "FAILED TO LOAD ARCHIVE GUIDE",
   "tools.archive.notFound": "No archive guide found for this tool yet.",
   "tools.archive.matrixNotFound": "Tool comparison matrix is not indexed yet.",
+  "tools.archive.resizeAriaLabel": "Resize tool guide drawer width",
+  "tools.archive.resizeHint":
+    "Drag to resize width · Double-click or press Home/Enter to reset",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -1728,6 +1731,8 @@ const zh: Record<MessageKey, string> = {
   "tools.archive.loadError": "工具档案加载失败",
   "tools.archive.notFound": "当前工具暂未收录对应使用档案。",
   "tools.archive.matrixNotFound": "工具选型对比总表尚未索引。",
+  "tools.archive.resizeAriaLabel": "拖拽调整工具档案抽屉宽度",
+  "tools.archive.resizeHint": "拖动调整宽度 · 双击或按 Home / Enter 恢复默认宽度",
 };
 
 export const MESSAGES: Record<"en" | "zh", Record<MessageKey, string>> = {
