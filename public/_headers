@@ -1,7 +1,8 @@
-# Global security headers
+# Global security & anti-indexing headers
 /*
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
+  X-Robots-Tag: noindex, nofollow, noarchive, nosnippet, noimageindex
 
 # Immutable caching for Vite content-hashed assets
 /assets/*
