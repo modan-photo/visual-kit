@@ -13,6 +13,23 @@ import type { ToolCategory, ToolManifest } from "./types";
 
 export const TOOL_REGISTRY: ToolManifest[] = [
   {
+    id: "exposure-dof-calc",
+    category: "ui-helper",
+    titleKey: "tools.exposure-dof-calc.title",
+    summaryKey: "tools.exposure-dof-calc.summary",
+    status: "stable",
+    supportsEmbed: true,
+    relatedDocIds: [
+      "TH-TON-001",
+      "TH-TON-002",
+      "TH-OPT-001",
+      "TH-OPT-002",
+      "TH-TON-003",
+      "GEAR-LENS-001",
+    ],
+    component: lazy(() => import("./modules/exposure-dof-calc/View")),
+  },
+  {
     id: "webgl-previewer",
     category: "shader-algo",
     titleKey: "tools.webgl-previewer.title",

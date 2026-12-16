@@ -6,6 +6,7 @@
 @import "./tools/modules/preset-parser/style-designer.css";
 @import "./tools/modules/webgl-previewer/webgl-previewer.css";
 @import "./tools/modules/wb-mixed-light-sim/wb-sim.css";
+@import "./tools/modules/exposure-dof-calc/exposure-dof-calc.css";
 
 /* Map .vk-root scoped tokens into Tailwind CSS v4 utilities without emitting
    any global :root color or font overrides. */

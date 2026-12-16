@@ -1,0 +1,530 @@
+/* ==========================================================================
+   exposure-dof-calc — Exposure Reciprocity, DoF & Equivalence Calculator
+   Strictly scoped under .vk-root, using --vk-* tokens, 0px corners,
+   1px hairlines, zero shadows, tabular-nums mono readouts, and @container.
+   ========================================================================== */
+
+.vk-root .vk-edc {
+  container-type: inline-size;
+  container-name: vk-edc;
+  display: flex;
+  flex-direction: column;
+  gap: var(--vk-space-4);
+  min-width: 0;
+}
+
+.vk-root .vk-edc-mono {
+  font-family: var(--vk-font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- Header & Launch Context Banner ------------------------------------ */
+
+.vk-root .vk-edc-header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vk-space-2);
+  padding-bottom: var(--vk-space-3);
+  border-bottom: 1px solid var(--vk-border-default);
+}
+
+.vk-root .vk-edc-header-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--vk-space-3);
+}
+
+.vk-root .vk-edc-title {
+  margin: 4px 0 0;
+  font-family: var(--vk-font-serif);
+  font-size: var(--vk-text-heading);
+  font-weight: 400;
+  line-height: var(--vk-leading-heading);
+  letter-spacing: var(--vk-tracking-display);
+  color: var(--vk-text-primary);
+}
+
+.vk-root .vk-edc-deck {
+  margin: 4px 0 0;
+  font-family: var(--vk-font-serif);
+  font-size: 14px;
+  line-height: var(--vk-leading-body);
+  color: var(--vk-text-secondary);
+  max-width: 68ch;
+}
+
+.vk-root .vk-edc-source-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--vk-space-2);
+  padding: 8px 12px;
+  background-color: var(--vk-bg-featured);
+  border: 1px solid var(--vk-border-default);
+  border-left: 3px solid var(--vk-accent-signal);
+}
+
+/* ---- Mode Segmented Switch --------------------------------------------- */
+
+.vk-root .vk-edc-tabs {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  border: 1px solid var(--vk-border-default);
+  background-color: var(--vk-bg-surface);
+  scrollbar-width: none;
+}
+
+.vk-root .vk-edc-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.vk-root .vk-edc-tab {
+  flex: 1 0 auto;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 8px 14px;
+  background-color: transparent;
+  color: var(--vk-text-secondary);
+  border: none;
+  border-right: 1px solid var(--vk-border-default);
+  border-radius: var(--vk-radius-none);
+  font-family: var(--vk-font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color 120ms ease, color 120ms ease;
+}
+
+.vk-root .vk-edc-tab:last-child {
+  border-right: none;
+}
+
+.vk-root .vk-edc-tab:hover {
+  color: var(--vk-text-primary);
+  background-color: var(--vk-bg-featured);
+}
+
+.vk-root .vk-edc-tab[data-active="true"] {
+  background-color: var(--vk-bg-inverse);
+  color: var(--vk-text-inverse);
+}
+
+/* ---- Main Responsive Split Grid (@container driven) -------------------- */
+
+.vk-root .vk-edc-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--vk-space-4);
+  align-items: start;
+}
+
+@container vk-edc (min-width: 760px) {
+  .vk-root .vk-edc-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    gap: var(--vk-space-5);
+  }
+}
+
+.vk-root .vk-edc-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vk-space-3);
+  padding: var(--vk-card-padding);
+  background-color: var(--vk-bg-surface);
+  border: 1px solid var(--vk-border-default);
+  border-radius: var(--vk-radius-none);
+  min-width: 0;
+}
+
+.vk-root .vk-edc-panel-base {
+  background-color: var(--vk-bg-base);
+}
+
+.vk-root .vk-edc-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--vk-border-default);
+}
+
+.vk-root .vk-edc-section-label {
+  font-family: var(--vk-font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--vk-text-secondary);
+}
+
+/* ---- Controls: Sliders, Steppers, Chips, Selects ----------------------- */
+
+.vk-root .vk-edc-control {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  background-color: var(--vk-bg-base);
+  border: 1px solid var(--vk-border-default);
+}
+
+.vk-root .vk-edc-control[data-fixed="true"] {
+  border-left: 3px solid var(--vk-border-strong);
+  background-color: var(--vk-bg-featured);
+}
+
+.vk-root .vk-edc-control-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.vk-root .vk-edc-control-name {
+  font-family: var(--vk-font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--vk-text-primary);
+}
+
+.vk-root .vk-edc-value-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.vk-root .vk-edc-value-readout {
+  font-family: var(--vk-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--vk-text-primary);
+  min-width: 72px;
+  text-align: right;
+}
+
+.vk-root .vk-edc-step-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  background-color: var(--vk-bg-surface);
+  color: var(--vk-text-primary);
+  border: 1px solid var(--vk-border-default);
+  border-radius: var(--vk-radius-none);
+  font-family: var(--vk-font-mono);
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.vk-root .vk-edc-step-btn:hover:not(:disabled) {
+  border-color: var(--vk-border-strong);
+  background-color: var(--vk-bg-featured);
+}
+
+.vk-root .vk-edc-step-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.vk-root .vk-edc-range {
+  width: 100%;
+  height: 20px;
+  margin: 0;
+  accent-color: var(--vk-text-primary);
+  cursor: pointer;
+}
+
+.vk-root .vk-edc-select,
+.vk-root .vk-edc-input {
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  background-color: var(--vk-bg-base);
+  color: var(--vk-text-primary);
+  border: 1px solid var(--vk-border-default);
+  border-radius: var(--vk-radius-none);
+  font-family: var(--vk-font-sans);
+  font-size: 13px;
+}
+
+.vk-root .vk-edc-input-mono {
+  font-family: var(--vk-font-mono);
+  font-variant-numeric: tabular-nums;
+  width: 96px;
+  height: 28px;
+  padding: 0 8px;
+  text-align: right;
+}
+
+.vk-root .vk-edc-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.vk-root .vk-edc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  background-color: var(--vk-bg-base);
+  color: var(--vk-text-secondary);
+  border: 1px solid var(--vk-border-default);
+  border-radius: var(--vk-radius-none);
+  font-family: var(--vk-font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.vk-root .vk-edc-chip:hover {
+  border-color: var(--vk-border-strong);
+  color: var(--vk-text-primary);
+}
+
+.vk-root .vk-edc-chip[data-active="true"] {
+  background-color: var(--vk-bg-inverse);
+  color: var(--vk-text-inverse);
+  border-color: var(--vk-bg-inverse);
+}
+
+.vk-root .vk-edc-chip-signal[data-active="true"] {
+  background-color: var(--vk-accent-signal);
+  color: var(--vk-accent-signal-ink);
+  border-color: var(--vk-accent-signal);
+}
+
+/* ---- Lock EV Toolbar --------------------------------------------------- */
+
+.vk-root .vk-edc-lock-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 10px 12px;
+  background-color: var(--vk-bg-featured);
+  border: 1px solid var(--vk-border-default);
+}
+
+.vk-root .vk-edc-lock-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  background-color: var(--vk-bg-base);
+  color: var(--vk-text-primary);
+  border: 1px solid var(--vk-border-strong);
+  border-radius: var(--vk-radius-none);
+  font-family: var(--vk-font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.vk-root .vk-edc-lock-toggle[data-locked="true"] {
+  background-color: var(--vk-accent-signal);
+  color: var(--vk-accent-signal-ink);
+  border-color: var(--vk-accent-signal);
+}
+
+/* ---- Metric Cards & Readout Grids -------------------------------------- */
+
+.vk-root .vk-edc-hero-readout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--vk-space-2);
+  padding: 14px 16px;
+  background-color: var(--vk-bg-featured);
+  border: 1px solid var(--vk-border-strong);
+}
+
+.vk-root .vk-edc-hero-num {
+  font-family: var(--vk-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.1;
+  color: var(--vk-text-primary);
+}
+
+.vk-root .vk-edc-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--vk-space-2);
+}
+
+@container vk-edc (max-width: 360px) {
+  .vk-root .vk-edc-metrics {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.vk-root .vk-edc-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  background-color: var(--vk-bg-base);
+  border: 1px solid var(--vk-border-default);
+  min-width: 0;
+}
+
+.vk-root .vk-edc-metric-label {
+  font-family: var(--vk-font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--vk-text-secondary);
+}
+
+.vk-root .vk-edc-metric-value {
+  font-family: var(--vk-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 18px;
+  font-weight: 500;
+  line-height: 1.2;
+  color: var(--vk-text-primary);
+}
+
+.vk-root .vk-edc-metric-sub {
+  font-family: var(--vk-font-mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 11px;
+  color: var(--vk-text-secondary);
+}
+
+/* ---- SVG Diagram Stage ------------------------------------------------- */
+
+.vk-root .vk-edc-diagram {
+  padding: 12px;
+  background-color: var(--vk-bg-base);
+  border: 1px solid var(--vk-border-default);
+}
+
+.vk-root .vk-edc-diagram svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+/* ---- Collapsible / Sub-panels & Callouts ------------------------------- */
+
+.vk-root .vk-edc-disclosure-btn {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background-color: var(--vk-bg-featured);
+  color: var(--vk-text-primary);
+  border: 1px solid var(--vk-border-default);
+  border-radius: var(--vk-radius-none);
+  font-family: var(--vk-font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.vk-root .vk-edc-callout {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  background-color: var(--vk-bg-featured);
+  border: 1px solid var(--vk-border-default);
+  border-left: 3px solid var(--vk-accent-signal);
+}
+
+.vk-root .vk-edc-callout-warn {
+  border-left-color: var(--vk-status-warning);
+}
+
+.vk-root .vk-edc-callout-title {
+  font-family: var(--vk-font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--vk-text-primary);
+}
+
+.vk-root .vk-edc-callout-body {
+  margin: 0;
+  font-family: var(--vk-font-serif);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--vk-text-secondary);
+}
+
+/* ---- Related Theory Docs Footer ---------------------------------------- */
+
+.vk-root .vk-edc-related {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: var(--vk-space-3);
+  border-top: 1px solid var(--vk-border-default);
+}
+
+.vk-root .vk-edc-doc-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.vk-root .vk-edc-doc-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  background-color: var(--vk-bg-surface);
+  color: var(--vk-text-primary);
+  border: 1px solid var(--vk-border-default);
+  border-radius: var(--vk-radius-none);
+  font-family: var(--vk-font-sans);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.vk-root .vk-edc-doc-link:hover {
+  border-color: var(--vk-border-strong);
+  background-color: var(--vk-bg-featured);
+}
+
+/* ---- Compact Adjustments for Narrow / Embedded Mode -------------------- */
+
+.vk-root .vk-edc[data-mode="embed"] .vk-edc-title {
+  font-size: var(--vk-text-heading-sm);
+}
+
+.vk-root .vk-edc[data-mode="embed"] .vk-edc-hero-num {
+  font-size: 22px;
+}

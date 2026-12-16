@@ -35,15 +35,6 @@ interface ToolsPageProps {
 
 const TOOL_SLOTS = [
   {
-    id: "exposure-dof-calc",
-    titleKey: "tools.slot.exposure-dof-calc.title" as const,
-    descKey: "tools.slot.exposure-dof-calc.desc" as const,
-    topicKey: "tools.slot.exposure-dof-calc.topic" as const,
-    type: "ui-helper" as const,
-    status: "planned" as const,
-    relatedTopicId: "TH-TON-001",
-  },
-  {
     id: "before-after-slider",
     titleKey: "tools.slot.before-after-slider.title" as const,
     descKey: "tools.slot.before-after-slider.desc" as const,
