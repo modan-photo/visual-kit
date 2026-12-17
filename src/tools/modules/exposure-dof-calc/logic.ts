@@ -541,6 +541,13 @@ export interface DofInput {
   cocMm?: number;
 }
 
+export type DofCharacterId =
+  | "macro"
+  | "portrait"
+  | "group"
+  | "street"
+  | "landscape";
+
 export interface DofResult {
   cocMm: number;
   hyperfocalM: number;
@@ -559,7 +566,11 @@ export interface DofResult {
   equivalent35mmFocal: number;
   /** Diffraction Airy disk diameter in mm (approx. 2.44 * 550nm * N). */
   airyDiskMm: number;
+  /** F-stop threshold where Airy disk reaches selected CoC (c / 0.001342). */
+  diffractionLimitFStop: number;
   diffractionLimited: boolean;
+  /** Photographic DoF regime classification based on total sharp depth. */
+  dofCharacter: DofCharacterId;
 }
 
 export function calculateDof(input: DofInput): DofResult {
@@ -604,7 +615,19 @@ export function calculateDof(input: DofInput): DofResult {
   const equivalent35mmFocal = f * input.format.cropFactor;
   // Airy disk diameter at 550nm green light: d = 2.44 * 0.00055 * N ≈ 0.001342 * N mm
   const airyDiskMm = 0.001342 * N;
+  const diffractionLimitFStop = c / 0.001342;
   const diffractionLimited = airyDiskMm >= c;
+
+  const dofCharacter: DofCharacterId =
+    isInfinite || totalDofM >= 10
+      ? "landscape"
+      : totalDofM < 0.15
+        ? "macro"
+        : totalDofM < 1.0
+          ? "portrait"
+          : totalDofM < 3.0
+            ? "group"
+            : "street";
 
   return {
     cocMm: c,
@@ -622,7 +645,9 @@ export function calculateDof(input: DofInput): DofResult {
     fovDiagonalDeg,
     equivalent35mmFocal,
     airyDiskMm,
+    diffractionLimitFStop,
     diffractionLimited,
+    dofCharacter,
   };
 }
 
@@ -849,6 +874,29 @@ export function calculateFramingPerspective(params: {
     perspectiveId,
     shotScaleId,
   };
+}
+
+/**
+ * Computes physical blur-disc diameter normalized to sensor height (0..1)
+ * for any object plane at `planeDistanceM`, enabling accurate multi-plane
+ * background bokeh and foreground defocus inside the mini viewfinder.
+ */
+export function calculateNormalizedBlurDisc(params: {
+  focalLengthMm: number;
+  aperture: number;
+  focusDistanceM: number;
+  planeDistanceM: number;
+  sensorHeightMm: number;
+  cocMm: number;
+}): number {
+  const f = Math.max(params.focalLengthMm, 1);
+  const N = Math.max(params.aperture, 0.5);
+  const sMm = Math.max(params.focusDistanceM * 1000, f + 1);
+  const xMm = Math.max(params.planeDistanceM * 1000, f + 1);
+  const bMm =
+    ((f * f) / N) * (Math.abs(xMm - sMm) / (xMm * Math.max(sMm - f, 1)));
+  if (bMm <= params.cocMm) return 0;
+  return Math.min(0.45, bMm / Math.max(params.sensorHeightMm, 1));
 }
 
 /* -------------------------------------------------------------------------- */

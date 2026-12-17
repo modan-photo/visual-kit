@@ -35,6 +35,7 @@ import {
   calculateEv100,
   calculateFramingPerspective,
   calculateNdCompensation,
+  calculateNormalizedBlurDisc,
   calculateTStop,
   findNearestAperture,
   findNearestIso,
@@ -68,6 +69,13 @@ type CalcTab = "reciprocity" | "dof" | "equivalence";
 
 const DOF_PANEL_STORAGE_KEY = "vk-edc-dof-panel-collapsed";
 const COMPACT_FOCAL_PRESETS = [24, 35, 50, 85, 135, 200] as const;
+
+const DOF_QUICK_SETUPS = [
+  { id: "street35", label: "35 f/5.6", focal: 35, aperture: 5.6, dist: 3.0, bg: 18 },
+  { id: "port50", label: "50 f/1.4", focal: 50, aperture: 1.4, dist: 2.0, bg: 10 },
+  { id: "head85", label: "85 f/1.8", focal: 85, aperture: 1.8, dist: 2.5, bg: 12 },
+  { id: "land24", label: "24 f/11", focal: 24, aperture: 11, dist: 1.8, bg: 40 },
+] as const;
 
 function readSavedPanelCollapsed(): boolean {
   try {
@@ -588,6 +596,49 @@ export default function ExposureDofCalcView({
       dofResult.isInfinite,
     ],
   );
+
+  // Normalized multi-plane blur discs for MiniViewfinderSvg (background bokeh + foreground edge)
+  const vfBgBlurNorm = useMemo(
+    () =>
+      calculateNormalizedBlurDisc({
+        focalLengthMm,
+        aperture,
+        focusDistanceM: cameraGeo.effectiveFocusDistanceM,
+        planeDistanceM: effectiveBgDistanceM,
+        sensorHeightMm: formatA.heightMm,
+        cocMm: dofResult.cocMm,
+      }),
+    [
+      focalLengthMm,
+      aperture,
+      cameraGeo.effectiveFocusDistanceM,
+      effectiveBgDistanceM,
+      formatA.heightMm,
+      dofResult.cocMm,
+    ],
+  );
+
+  const vfFgBlurNorm = useMemo(
+    () =>
+      calculateNormalizedBlurDisc({
+        focalLengthMm,
+        aperture,
+        focusDistanceM: cameraGeo.effectiveFocusDistanceM,
+        planeDistanceM: Math.max(0.25, cameraGeo.effectiveFocusDistanceM * 0.45),
+        sensorHeightMm: formatA.heightMm,
+        cocMm: dofResult.cocMm,
+      }),
+    [
+      focalLengthMm,
+      aperture,
+      cameraGeo.effectiveFocusDistanceM,
+      formatA.heightMm,
+      dofResult.cocMm,
+    ],
+  );
+
+  const safeShutterDenom = Math.max(1, Math.round(dofResult.equivalent35mmFocal));
+  const hasHandheldShakeRisk = shutterSeconds > 1 / safeShutterDenom + 1e-6;
 
   const handleFocusDistanceChange = (nextMeters: number) => {
     setFocusDistanceM(nextMeters);
@@ -1255,15 +1306,36 @@ export default function ExposureDofCalcView({
                 <span className="vk-edc-mono vk-edc-stage-meta">
                   {`${getShortFormatCode(formatA)} · CoC ${dofResult.cocMm.toFixed(3)}mm`}
                 </span>
+                <span className="vk-edc-char-pill">
+                  {tDynamic(
+                    locale,
+                    `edc.dof.character.${dofResult.dofCharacter}`,
+                    dofResult.dofCharacter,
+                  )}
+                </span>
                 {dofResult.diffractionLimited && (
                   <span
                     className="vk-edc-diff-pill"
-                    title={t(locale, "edc.dof.diffractionBody", {
+                    title={`${t(locale, "edc.dof.diffractionBody", {
                       airy: dofResult.airyDiskMm.toFixed(3),
                       coc: dofResult.cocMm.toFixed(3),
+                    })} (${t(locale, "edc.dof.diffractionLimit", {
+                      limit: dofResult.diffractionLimitFStop.toFixed(1),
+                    })})`}
+                  >
+                    {`${t(locale, "edc.dof.diffractionBadge")} >f/${dofResult.diffractionLimitFStop.toFixed(0)}`}
+                  </span>
+                )}
+                {hasHandheldShakeRisk && (
+                  <span
+                    className="vk-edc-shake-pill"
+                    title={t(locale, "edc.dof.shakeTip", {
+                      shutter: formatShutterDuration(shutterSeconds),
+                      limit: String(safeShutterDenom),
+                      eq: String(Math.round(dofResult.equivalent35mmFocal)),
                     })}
                   >
-                    {t(locale, "edc.dof.diffractionBadge")}
+                    {t(locale, "edc.dof.shakeBadge")}
                   </span>
                 )}
               </div>
@@ -1400,6 +1472,8 @@ export default function ExposureDofCalcView({
                     aspectRatio={formatA.widthMm / formatA.heightMm}
                     framing={framingResult}
                     subjectPosture={subjectPosture}
+                    bgBlurNorm={showBgRef ? vfBgBlurNorm : 0}
+                    fgBlurNorm={vfFgBlurNorm}
                     locale={locale}
                   />
                   <div className="vk-edc-pip-foot">
@@ -1921,6 +1995,36 @@ export default function ExposureDofCalcView({
 
                 {setupOpen && (
                   <div className="vk-edc-tier-body">
+                    {/* Quick Optical Setups */}
+                    <div className="vk-edc-param-row">
+                      <div className="vk-edc-param-head">
+                        <span className="vk-edc-param-label">
+                          {t(locale, "edc.dof.quickSetups")}
+                        </span>
+                      </div>
+                      <div className="vk-edc-seg-row vk-edc-focal-row">
+                        {DOF_QUICK_SETUPS.map((setup) => (
+                          <button
+                            key={setup.id}
+                            type="button"
+                            className="vk-edc-seg-btn vk-edc-mono"
+                            data-active={
+                              focalLengthMm === setup.focal &&
+                              Math.abs(aperture - setup.aperture) < 0.05
+                            }
+                            onClick={() => {
+                              setFocalLengthMm(setup.focal);
+                              setAperture(setup.aperture);
+                              handleFocusDistanceChange(setup.dist);
+                              setBgDistanceM(setup.bg);
+                            }}
+                          >
+                            {setup.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
                     {/* Sensor Format */}
                     <div
                       className="vk-edc-param-row"

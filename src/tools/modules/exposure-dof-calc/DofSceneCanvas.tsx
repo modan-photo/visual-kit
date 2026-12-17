@@ -504,15 +504,23 @@ export function MiniViewfinderSvg({
   aspectRatio,
   framing,
   subjectPosture,
+  bgBlurNorm = 0,
+  fgBlurNorm = 0,
   locale,
 }: {
   aspectRatio: number;
   framing: FramingPerspectiveResult;
   subjectPosture: SubjectPostureId;
+  /** Physical background blur-disc diameter normalized to sensor height (0..0.45). */
+  bgBlurNorm?: number;
+  /** Physical foreground blur-disc diameter normalized to sensor height (0..0.45). */
+  fgBlurNorm?: number;
   locale: string;
 }) {
   const uid = useId().replace(/:/g, "");
   const clipId = `vk-vf-clip-${uid}`;
+  const bgBlurId = `vk-vf-bg-blur-${uid}`;
+  const fgBlurId = `vk-vf-fg-blur-${uid}`;
 
   const frameW = 108;
   const safeAspect = Math.max(1.1, Math.min(2.4, aspectRatio));
@@ -527,12 +535,37 @@ export function MiniViewfinderSvg({
   const subjH = Math.max(4, subjBotY - subjTopY);
   const cx = pad + frameW / 2;
 
+  // Sensor-normalized blur discs converted into viewfinder SVG pixels
+  const bgBlurPx = Math.min(24, bgBlurNorm * frameH);
+  const fgBlurPx = Math.min(18, fgBlurNorm * frameH);
+  const bgStdDev = bgBlurPx > 0.35 ? bgBlurPx / 2.6 : 0;
+  const fgStdDev = fgBlurPx > 0.35 ? fgBlurPx / 2.6 : 0;
+
+  // Editorial Signal Yellow point-light bokeh discs (radius scales with optical blur)
+  const bokehRadius = Math.max(1.1, Math.min(11, bgBlurPx * 0.48));
+  const bokehOpacity = Math.max(0.2, Math.min(0.85, (1.8 / bokehRadius) * 1.15));
+  const bokehPoints = [
+    { x: pad + frameW * 0.16, y: horizonY - frameH * 0.18 },
+    { x: pad + frameW * 0.32, y: horizonY - frameH * 0.11 },
+    { x: pad + frameW * 0.68, y: horizonY - frameH * 0.16 },
+    { x: pad + frameW * 0.84, y: horizonY - frameH * 0.09 },
+  ];
+
   // Proportional geometric silhouette inside viewfinder
   const headR = Math.max(1.5, Math.min(subjH * 0.11, 14));
   const headCy = subjTopY + headR;
-  const shoulderW = Math.max(2.5, subjH * (subjectPosture === "stand" ? 0.14 : 0.18));
+  const shoulderW = Math.max(
+    2.5,
+    subjH * (subjectPosture === "stand" ? 0.14 : 0.18),
+  );
   const torsoBotY =
     subjTopY + subjH * (subjectPosture === "stand" ? 0.56 : 0.68);
+
+  // AF bracket box around subject head/upper torso
+  const afW = Math.max(10, Math.min(frameW * 0.65, shoulderW * 2.6));
+  const afH = Math.max(10, Math.min(frameH * 0.5, subjH * 0.36));
+  const afX = cx - afW / 2;
+  const afY = Math.max(pad + 2, Math.min(pad + frameH - afH - 2, subjTopY - 2));
 
   return (
     <svg
@@ -545,6 +578,28 @@ export function MiniViewfinderSvg({
         <clipPath id={clipId}>
           <rect x={pad} y={pad} width={frameW} height={frameH} />
         </clipPath>
+        {bgStdDev > 0 && (
+          <filter
+            id={bgBlurId}
+            x="-30%"
+            y="-30%"
+            width="160%"
+            height="160%"
+          >
+            <feGaussianBlur stdDeviation={bgStdDev.toFixed(2)} />
+          </filter>
+        )}
+        {fgStdDev > 0 && (
+          <filter
+            id={fgBlurId}
+            x="-30%"
+            y="-30%"
+            width="160%"
+            height="160%"
+          >
+            <feGaussianBlur stdDeviation={fgStdDev.toFixed(2)} />
+          </filter>
+        )}
       </defs>
 
       {/* Frame background */}
@@ -568,6 +623,60 @@ export function MiniViewfinderSvg({
           fill="var(--vk-bg-featured)"
         />
 
+        {/* Background Skyline Layer (dynamically blurred by bgBlurNorm) */}
+        <g
+          filter={bgStdDev > 0 ? `url(#${bgBlurId})` : undefined}
+          opacity={bgStdDev > 0 ? 0.65 : 0.85}
+        >
+          <rect
+            x={pad + 8}
+            y={horizonY - 18}
+            width="12"
+            height="18"
+            fill="var(--vk-border-default)"
+            stroke="var(--vk-text-secondary)"
+            strokeWidth="0.7"
+          />
+          <polygon
+            points={`${pad + 27},${horizonY - 15} ${pad + 21},${horizonY} ${pad + 33},${horizonY}`}
+            fill="var(--vk-bg-base)"
+            stroke="var(--vk-text-secondary)"
+            strokeWidth="0.7"
+          />
+          <rect
+            x={pad + frameW - 28}
+            y={horizonY - 22}
+            width="14"
+            height="22"
+            fill="var(--vk-border-default)"
+            stroke="var(--vk-text-secondary)"
+            strokeWidth="0.7"
+          />
+          <polygon
+            points={`${pad + frameW - 9},${horizonY - 13} ${pad + frameW - 14},${horizonY} ${pad + frameW - 4},${horizonY}`}
+            fill="var(--vk-bg-base)"
+            stroke="var(--vk-text-secondary)"
+            strokeWidth="0.7"
+          />
+        </g>
+
+        {/* Optical Background Bokeh Discs (Signal Yellow, radius grows with blur disc) */}
+        <g>
+          {bokehPoints.map((pt, idx) => (
+            <circle
+              key={idx}
+              cx={pt.x}
+              cy={pt.y}
+              r={bokehRadius}
+              fill="var(--vk-accent-signal)"
+              fillOpacity={bokehOpacity}
+              stroke="var(--vk-accent-signal)"
+              strokeOpacity={Math.min(0.9, bokehOpacity + 0.15)}
+              strokeWidth="0.5"
+            />
+          ))}
+        </g>
+
         {/* Rule of thirds hairlines */}
         <line
           x1={pad + frameW / 3}
@@ -575,7 +684,7 @@ export function MiniViewfinderSvg({
           x2={pad + frameW / 3}
           y2={pad + frameH}
           stroke="var(--vk-border-default)"
-          strokeWidth="0.6"
+          strokeWidth="0.55"
         />
         <line
           x1={pad + (frameW * 2) / 3}
@@ -583,7 +692,7 @@ export function MiniViewfinderSvg({
           x2={pad + (frameW * 2) / 3}
           y2={pad + frameH}
           stroke="var(--vk-border-default)"
-          strokeWidth="0.6"
+          strokeWidth="0.55"
         />
         <line
           x1={pad}
@@ -591,7 +700,7 @@ export function MiniViewfinderSvg({
           x2={pad + frameW}
           y2={pad + frameH / 3}
           stroke="var(--vk-border-default)"
-          strokeWidth="0.6"
+          strokeWidth="0.55"
         />
         <line
           x1={pad}
@@ -599,7 +708,7 @@ export function MiniViewfinderSvg({
           x2={pad + frameW}
           y2={pad + (frameH * 2) / 3}
           stroke="var(--vk-border-default)"
-          strokeWidth="0.6"
+          strokeWidth="0.55"
         />
 
         {/* Horizon line (Desk Blue editorial auxiliary) */}
@@ -609,11 +718,11 @@ export function MiniViewfinderSvg({
           x2={pad + frameW}
           y2={horizonY}
           stroke="var(--vk-accent-illustration)"
-          strokeWidth="1.2"
+          strokeWidth="1.15"
           strokeDasharray="3 2"
         />
 
-        {/* Subject framing silhouette */}
+        {/* Subject framing silhouette (always sharp on focus plane) */}
         <g>
           <circle
             cx={cx}
@@ -621,13 +730,13 @@ export function MiniViewfinderSvg({
             r={headR}
             fill="var(--vk-bg-base)"
             stroke="var(--vk-text-primary)"
-            strokeWidth="1.1"
+            strokeWidth="1.15"
           />
           <path
             d={`M ${cx - shoulderW} ${headCy + headR + 1} L ${cx + shoulderW} ${headCy + headR + 1} L ${cx + shoulderW * 1.15} ${torsoBotY} L ${cx - shoulderW * 1.15} ${torsoBotY} Z`}
             fill="var(--vk-bg-base)"
             stroke="var(--vk-text-primary)"
-            strokeWidth="1.1"
+            strokeWidth="1.15"
           />
           <line
             x1={cx - shoulderW * 0.45}
@@ -646,25 +755,32 @@ export function MiniViewfinderSvg({
             strokeWidth="1.2"
           />
         </g>
-      </g>
 
-      {/* Center focus bracket */}
-      <line
-        x1={cx - 4}
-        y1={pad + frameH / 2}
-        x2={cx + 4}
-        y2={pad + frameH / 2}
-        stroke="var(--vk-accent-signal)"
-        strokeWidth="1.2"
-      />
-      <line
-        x1={cx}
-        y1={pad + frameH / 2 - 4}
-        x2={cx}
-        y2={pad + frameH / 2 + 4}
-        stroke="var(--vk-accent-signal)"
-        strokeWidth="1.2"
-      />
+        {/* Foreground Frame-Edge Reference (blurred when closer than Dn) */}
+        <g
+          filter={fgStdDev > 0 ? `url(#${fgBlurId})` : undefined}
+          opacity={fgStdDev > 0 ? 0.55 : 0.78}
+        >
+          <path
+            d={`M ${pad - 2} ${pad + frameH * 0.76} L ${pad + 13} ${pad + frameH * 0.68} L ${pad + 10} ${pad + frameH + 2} L ${pad - 2} ${pad + frameH + 2} Z`}
+            fill="var(--vk-text-primary)"
+          />
+        </g>
+
+        {/* AF Focus Corner Brackets (Signal Yellow) */}
+        <g stroke="var(--vk-accent-signal)" strokeWidth="1.1" fill="none">
+          <polyline points={`${afX},${afY + 3.5} ${afX},${afY} ${afX + 3.5},${afY}`} />
+          <polyline
+            points={`${afX + afW - 3.5},${afY} ${afX + afW},${afY} ${afX + afW},${afY + 3.5}`}
+          />
+          <polyline
+            points={`${afX},${afY + afH - 3.5} ${afX},${afY + afH} ${afX + 3.5},${afY + afH}`}
+          />
+          <polyline
+            points={`${afX + afW - 3.5},${afY + afH} ${afX + afW},${afY + afH} ${afX + afW},${afY + afH - 3.5}`}
+          />
+        </g>
+      </g>
     </svg>
   );
 }

@@ -933,10 +933,35 @@
   white-space: nowrap;
 }
 
+.vk-root .vk-edc-char-pill {
+  padding: 1px 6px;
+  border: 1px solid var(--vk-border-default);
+  background-color: var(--vk-bg-base);
+  color: var(--vk-text-primary);
+  font-family: var(--vk-font-sans);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
 .vk-root .vk-edc-diff-pill {
   padding: 1px 6px;
   border: 1px solid var(--vk-status-warning);
   color: var(--vk-status-warning);
+  font-family: var(--vk-font-sans);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.vk-root .vk-edc-shake-pill {
+  padding: 1px 6px;
+  border: 1px solid var(--vk-border-strong);
+  color: var(--vk-text-secondary);
   font-family: var(--vk-font-sans);
   font-size: 10px;
   font-weight: 700;
