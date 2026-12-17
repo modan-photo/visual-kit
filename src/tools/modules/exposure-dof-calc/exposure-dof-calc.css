@@ -525,7 +525,8 @@
 }
 
 .vk-root .vk-edc-dof-svg[data-dragging="subject"],
-.vk-root .vk-edc-dof-svg[data-dragging="bg"] {
+.vk-root .vk-edc-dof-svg[data-dragging="bg"],
+.vk-root .vk-edc-dof-svg[data-dragging="fg"] {
   cursor: grabbing;
 }
 
@@ -907,24 +908,27 @@
 
 .vk-root .vk-edc-stage-bar {
   display: flex;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
   align-items: center;
   justify-content: space-between;
-  gap: 6px 10px;
+  gap: 8px 10px;
   min-height: 36px;
   padding: 5px 10px;
   background-color: var(--vk-bg-surface);
   border-bottom: 1px solid var(--vk-border-default);
   flex-shrink: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
 }
 
 .vk-root .vk-edc-stage-bar-left,
 .vk-root .vk-edc-stage-bar-right {
   display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  min-width: 0;
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  gap: 6px;
+  white-space: nowrap;
 }
 
 .vk-root .vk-edc-stage-meta {
@@ -1424,6 +1428,34 @@
   font-size: 12px;
 }
 
+/* Batch 3: Custom Sensor W x H two-column input row */
+.vk-root .vk-edc-custom-sensor-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.vk-root .vk-edc-custom-dim {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.vk-root .vk-edc-custom-dim > span {
+  font-family: var(--vk-font-sans);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--vk-text-secondary);
+}
+
+.vk-root .vk-edc-custom-dim > .vk-edc-input-compact {
+  width: 100%;
+}
+
 .vk-root .vk-edc-h-snap-btn {
   display: inline-flex;
   align-items: center;
@@ -1578,6 +1610,26 @@
 }
 
 .vk-root .vk-edc[data-mode="embed"] .vk-edc-panel-toggle-btn {
+  display: none;
+}
+
+@container vk-edc (max-width: 720px) {
+  .vk-root .vk-edc-stage-bar {
+    gap: 8px;
+    padding: 4px 8px;
+  }
+
+  .vk-root .vk-edc-stage-meta {
+    display: none;
+  }
+}
+
+.vk-root .vk-edc[data-mode="embed"] .vk-edc-stage-bar {
+  gap: 8px;
+  padding: 4px 8px;
+}
+
+.vk-root .vk-edc[data-mode="embed"] .vk-edc-stage-meta {
   display: none;
 }
 

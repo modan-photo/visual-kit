@@ -504,6 +504,7 @@ export function MiniViewfinderSvg({
   aspectRatio,
   framing,
   subjectPosture,
+  showFgRef = true,
   bgBlurNorm = 0,
   fgBlurNorm = 0,
   locale,
@@ -511,6 +512,7 @@ export function MiniViewfinderSvg({
   aspectRatio: number;
   framing: FramingPerspectiveResult;
   subjectPosture: SubjectPostureId;
+  showFgRef?: boolean;
   /** Physical background blur-disc diameter normalized to sensor height (0..0.45). */
   bgBlurNorm?: number;
   /** Physical foreground blur-disc diameter normalized to sensor height (0..0.45). */
@@ -757,15 +759,17 @@ export function MiniViewfinderSvg({
         </g>
 
         {/* Foreground Frame-Edge Reference (blurred when closer than Dn) */}
-        <g
-          filter={fgStdDev > 0 ? `url(#${fgBlurId})` : undefined}
-          opacity={fgStdDev > 0 ? 0.55 : 0.78}
-        >
-          <path
-            d={`M ${pad - 2} ${pad + frameH * 0.76} L ${pad + 13} ${pad + frameH * 0.68} L ${pad + 10} ${pad + frameH + 2} L ${pad - 2} ${pad + frameH + 2} Z`}
-            fill="var(--vk-text-primary)"
-          />
-        </g>
+        {showFgRef && (
+          <g
+            filter={fgStdDev > 0 ? `url(#${fgBlurId})` : undefined}
+            opacity={fgStdDev > 0 ? 0.55 : 0.78}
+          >
+            <path
+              d={`M ${pad - 2} ${pad + frameH * 0.76} L ${pad + 13} ${pad + frameH * 0.68} L ${pad + 10} ${pad + frameH + 2} L ${pad - 2} ${pad + frameH + 2} Z`}
+              fill="var(--vk-text-primary)"
+            />
+          </g>
+        )}
 
         {/* AF Focus Corner Brackets (Signal Yellow) */}
         <g stroke="var(--vk-accent-signal)" strokeWidth="1.1" fill="none">
@@ -809,17 +813,21 @@ export interface DofSceneCanvasProps {
   subjectPosture: SubjectPostureId;
   pitchDeg: number;
   autoAim: boolean;
+  showFgRef: boolean;
+  fgDistanceM: number;
+  fgBlur: BackgroundBlurResult;
   showBgRef: boolean;
   bgDistanceM: number;
   bgBlur: BackgroundBlurResult;
   locale: string;
   onChangeGroundDistance: (meters: number) => void;
   onChangeCameraHeight: (heightM: number) => void;
+  onChangeFgDistance: (meters: number) => void;
   onChangeBgDistance: (meters: number) => void;
   onSnapHyperfocal: () => void;
 }
 
-type DragTarget = "subject" | "bg" | "camera" | null;
+type DragTarget = "subject" | "bg" | "fg" | "camera" | null;
 
 export default function DofSceneCanvas({
   viewMode,
@@ -839,17 +847,22 @@ export default function DofSceneCanvas({
   subjectPosture,
   pitchDeg,
   autoAim,
+  showFgRef,
+  fgDistanceM,
+  fgBlur,
   showBgRef,
   bgDistanceM,
   bgBlur,
   locale,
   onChangeGroundDistance,
   onChangeCameraHeight,
+  onChangeFgDistance,
   onChangeBgDistance,
   onSnapHyperfocal,
 }: DofSceneCanvasProps) {
   const uid = useId().replace(/:/g, "");
   const blurFilterId = `vk-dof-bg-blur-${uid}`;
+  const fgBlurFilterId = `vk-dof-fg-blur-${uid}`;
   const sceneClipId = `vk-dof-scene-clip-${uid}`;
 
   const svgRef = useRef<SVGSVGElement | null>(null);
@@ -922,6 +935,13 @@ export default function DofSceneCanvas({
     return sliderToFocus(norm, safeMaxScaleM);
   };
 
+  const maxAllowedFgM = Math.max(
+    0.15,
+    Math.round((groundDistanceM - 0.05) * 100) / 100,
+  );
+  const clampFgMeters = (m: number) =>
+    Math.max(0.15, Math.min(maxAllowedFgM, Math.round(m * 100) / 100));
+
   const handlePointerDown = (
     target: Exclude<DragTarget, null>,
     e: React.PointerEvent<SVGGElement>,
@@ -935,6 +955,8 @@ export default function DofSceneCanvas({
       onChangeCameraHeight(yToHeight(y));
     } else if (target === "subject") {
       onChangeGroundDistance(clientXToMeters(e.clientX));
+    } else if (target === "fg") {
+      onChangeFgDistance(clampFgMeters(clientXToMeters(e.clientX)));
     } else {
       onChangeBgDistance(Math.max(groundDistanceM, clientXToMeters(e.clientX)));
     }
@@ -951,6 +973,8 @@ export default function DofSceneCanvas({
       onChangeCameraHeight(yToHeight(y));
     } else if (target === "subject") {
       onChangeGroundDistance(clientXToMeters(e.clientX));
+    } else if (target === "fg") {
+      onChangeFgDistance(clampFgMeters(clientXToMeters(e.clientX)));
     } else {
       onChangeBgDistance(Math.max(groundDistanceM, clientXToMeters(e.clientX)));
     }
@@ -1014,6 +1038,37 @@ export default function DofSceneCanvas({
     }
   };
 
+  const handleFgKeyDown = (e: React.KeyboardEvent<SVGGElement>) => {
+    const step = e.shiftKey ? 0.05 : 0.015;
+    const effectiveFg = clampFgMeters(fgDistanceM);
+    const curNorm = focusToSlider(Math.max(MIN_FOCUS_M, effectiveFg), safeMaxScaleM);
+    if (e.key === "ArrowRight" || e.key === "ArrowUp") {
+      e.preventDefault();
+      if (effectiveFg < MIN_FOCUS_M) {
+        onChangeFgDistance(clampFgMeters(effectiveFg + (e.shiftKey ? 0.1 : 0.03)));
+      } else {
+        onChangeFgDistance(
+          clampFgMeters(sliderToFocus(Math.min(1, curNorm + step), safeMaxScaleM)),
+        );
+      }
+    } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
+      e.preventDefault();
+      if (effectiveFg <= MIN_FOCUS_M) {
+        onChangeFgDistance(clampFgMeters(effectiveFg - (e.shiftKey ? 0.1 : 0.03)));
+      } else {
+        onChangeFgDistance(
+          clampFgMeters(sliderToFocus(Math.max(0, curNorm - step), safeMaxScaleM)),
+        );
+      }
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      onChangeFgDistance(0.15);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      onChangeFgDistance(maxAllowedFgM);
+    }
+  };
+
   const handleBgKeyDown = (e: React.KeyboardEvent<SVGGElement>) => {
     const step = e.shiftKey ? 0.06 : 0.015;
     const effectiveBg = Math.max(groundDistanceM, bgDistanceM);
@@ -1047,6 +1102,8 @@ export default function DofSceneCanvas({
   const xFar = isInfinite ? axisEnd : toX(farLimitM);
   const hyperInView = hyperfocalM <= safeMaxScaleM;
   const xHyper = hyperInView ? toX(hyperfocalM) : axisEnd;
+  const effectiveFgM = clampFgMeters(fgDistanceM);
+  const xFg = toX(Math.max(MIN_FOCUS_M, effectiveFgM));
   const effectiveBgM = Math.max(groundDistanceM, bgDistanceM);
   const xBg = toX(effectiveBgM);
 
@@ -1116,9 +1173,15 @@ export default function DofSceneCanvas({
   }
 
   const bgLabelX = Math.max(axisStart + 34, Math.min(axisEnd - 34, xBg));
+  let fgLabelX = Math.max(axisStart + 32, Math.min(axisEnd - 32, xFg));
+  if (showFgRef && showBgRef && Math.abs(bgLabelX - fgLabelX) < 68) {
+    fgLabelX = Math.max(axisStart + 32, bgLabelX - 68);
+  }
 
   const bgOpacity =
     bgBlur.level === "sharp" ? 1 : bgBlur.level === "mild" ? 0.76 : 0.56;
+  const fgOpacity =
+    fgBlur.level === "sharp" ? 1 : fgBlur.level === "mild" ? 0.76 : 0.56;
 
   return (
     <svg
@@ -1143,6 +1206,17 @@ export default function DofSceneCanvas({
             height="140%"
           >
             <feGaussianBlur stdDeviation={bgBlur.svgBlurStdDev.toFixed(2)} />
+          </filter>
+        )}
+        {fgBlur.svgBlurStdDev > 0 && (
+          <filter
+            id={fgBlurFilterId}
+            x="-35%"
+            y="-25%"
+            width="170%"
+            height="150%"
+          >
+            <feGaussianBlur stdDeviation={fgBlur.svgBlurStdDev.toFixed(2)} />
           </filter>
         )}
         <clipPath id={sceneClipId}>
@@ -1405,7 +1479,160 @@ export default function DofSceneCanvas({
             </g>
           )}
 
+          {/* Foreground Reference Silhouette (Draggable & Dynamically Blurred when < Dn) */}
+          {showFgRef && (
+            <g
+              className="vk-edc-draggable"
+              data-active={dragTarget === "fg"}
+              transform={`translate(${xFg}, ${groundY})`}
+              role="slider"
+              tabIndex={0}
+              aria-label={t(locale, "edc.dof.fgSliderLabel")}
+              aria-valuemin={0.15}
+              aria-valuemax={maxAllowedFgM}
+              aria-valuenow={effectiveFgM}
+              aria-valuetext={`${formatDistanceMeters(effectiveFgM)} (${t(locale, `edc.dof.bgStatus.${fgBlur.level}`)})`}
+              onPointerDown={(e) => handlePointerDown("fg", e)}
+              onPointerMove={(e) => handlePointerMove("fg", e)}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
+              onKeyDown={handleFgKeyDown}
+            >
+              {/* >=44px invisible touch/drag hit target */}
+              <rect
+                x={-24}
+                y={-64}
+                width={48}
+                height={88}
+                fill="transparent"
+              />
+              <rect
+                className="vk-edc-focus-ring"
+                x={-16}
+                y={-50}
+                width={32}
+                height={52}
+                fill="none"
+              />
+              <g
+                filter={
+                  fgBlur.svgBlurStdDev > 0
+                    ? `url(#${fgBlurFilterId})`
+                    : undefined
+                }
+                opacity={fgOpacity}
+              >
+                {/* Minimalist geometric low foliage / foreground frame reference */}
+                <line
+                  x1="0"
+                  y1="-42"
+                  x2="0"
+                  y2="0"
+                  stroke="var(--vk-text-primary)"
+                  strokeWidth="1.2"
+                />
+                <polygon
+                  points="0,-44 -11,-22 11,-22"
+                  fill="var(--vk-bg-base)"
+                  stroke="var(--vk-text-primary)"
+                  strokeWidth="1.1"
+                />
+                <polygon
+                  points="0,-29 -14,-10 14,-10"
+                  fill="var(--vk-bg-featured)"
+                  stroke="var(--vk-text-primary)"
+                  strokeWidth="1.1"
+                />
+              </g>
+              <line
+                x1="0"
+                y1="0"
+                x2="0"
+                y2={rulerY - groundY + 6}
+                stroke="var(--vk-text-secondary)"
+                strokeWidth="1"
+                strokeDasharray="2 2"
+              />
+              <polygon
+                points={`0,${rulerY - groundY + 6} -3.5,${rulerY - groundY + 12} 3.5,${rulerY - groundY + 12}`}
+                fill="var(--vk-bg-base)"
+                stroke="var(--vk-text-primary)"
+                strokeWidth="1"
+              />
+            </g>
+          )}
+
+          {/* Foreground distance tag (unblurred, collision-avoided with BG) */}
+          {showFgRef && (
+            <g pointerEvents="none">
+              <rect
+                x={fgLabelX - 31}
+                y={sceneTop + 42}
+                width="62"
+                height="15"
+                fill="var(--vk-bg-base)"
+                stroke="var(--vk-border-strong)"
+                strokeWidth="0.85"
+              />
+              <text
+                x={fgLabelX}
+                y={sceneTop + 53}
+                textAnchor="middle"
+                fill="var(--vk-text-secondary)"
+                fontSize="9"
+                fontFamily="var(--vk-font-mono)"
+              >
+                {`${t(locale, "edc.dof.fgShort")} ${formatDistanceMeters(effectiveFgM)}`}
+              </text>
+            </g>
+          )}
+
           {/* Background Reference Silhouette (Draggable & Dynamically Blurred) */}
+          {showFgRef && (
+            <g
+              className="vk-edc-draggable"
+              data-active={dragTarget === "fg"}
+              transform={`translate(${xFg}, ${rulerY})`}
+              role="slider"
+              tabIndex={0}
+              aria-label={t(locale, "edc.dof.fgSliderLabel")}
+              aria-valuemin={0.15}
+              aria-valuemax={maxAllowedFgM}
+              aria-valuenow={effectiveFgM}
+              aria-valuetext={formatDistanceMeters(effectiveFgM)}
+              onPointerDown={(e) => handlePointerDown("fg", e)}
+              onPointerMove={(e) => handlePointerMove("fg", e)}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
+              onKeyDown={handleFgKeyDown}
+            >
+              <rect x={-22} y={-20} width={44} height={44} fill="transparent" />
+              <rect
+                className="vk-edc-focus-ring"
+                x={-8}
+                y={-14}
+                width={16}
+                height={28}
+                fill="none"
+              />
+              <line
+                x1="0"
+                y1="-12"
+                x2="0"
+                y2="14"
+                stroke="var(--vk-text-secondary)"
+                strokeWidth="1.2"
+                strokeDasharray="2 2"
+              />
+              <polygon
+                points="0,12 -3.5,18 3.5,18"
+                fill="var(--vk-bg-base)"
+                stroke="var(--vk-text-primary)"
+                strokeWidth="1"
+              />
+            </g>
+          )}
+
           {showBgRef && (
             <g
               className="vk-edc-draggable"
@@ -1522,6 +1749,51 @@ export default function DofSceneCanvas({
           )}
 
           {/* Background distance tag */}
+          {showFgRef && (
+            <g
+              className="vk-edc-draggable"
+              data-active={dragTarget === "fg"}
+              transform={`translate(${xFg}, ${rulerY})`}
+              role="slider"
+              tabIndex={0}
+              aria-label={t(locale, "edc.dof.fgSliderLabel")}
+              aria-valuemin={0.15}
+              aria-valuemax={maxAllowedFgM}
+              aria-valuenow={effectiveFgM}
+              aria-valuetext={formatDistanceMeters(effectiveFgM)}
+              onPointerDown={(e) => handlePointerDown("fg", e)}
+              onPointerMove={(e) => handlePointerMove("fg", e)}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
+              onKeyDown={handleFgKeyDown}
+            >
+              <rect x={-22} y={-20} width={44} height={44} fill="transparent" />
+              <rect
+                className="vk-edc-focus-ring"
+                x={-8}
+                y={-14}
+                width={16}
+                height={28}
+                fill="none"
+              />
+              <line
+                x1="0"
+                y1="-12"
+                x2="0"
+                y2="14"
+                stroke="var(--vk-text-secondary)"
+                strokeWidth="1.2"
+                strokeDasharray="2 2"
+              />
+              <polygon
+                points="0,12 -3.5,18 3.5,18"
+                fill="var(--vk-bg-base)"
+                stroke="var(--vk-text-primary)"
+                strokeWidth="1"
+              />
+            </g>
+          )}
+
           {showBgRef && (
             <g pointerEvents="none">
               <rect
@@ -1773,6 +2045,51 @@ export default function DofSceneCanvas({
               strokeWidth="1"
               strokeDasharray="2 3"
             />
+          )}
+
+          {showFgRef && (
+            <g
+              className="vk-edc-draggable"
+              data-active={dragTarget === "fg"}
+              transform={`translate(${xFg}, ${rulerY})`}
+              role="slider"
+              tabIndex={0}
+              aria-label={t(locale, "edc.dof.fgSliderLabel")}
+              aria-valuemin={0.15}
+              aria-valuemax={maxAllowedFgM}
+              aria-valuenow={effectiveFgM}
+              aria-valuetext={formatDistanceMeters(effectiveFgM)}
+              onPointerDown={(e) => handlePointerDown("fg", e)}
+              onPointerMove={(e) => handlePointerMove("fg", e)}
+              onPointerUp={handlePointerUp}
+              onPointerCancel={handlePointerUp}
+              onKeyDown={handleFgKeyDown}
+            >
+              <rect x={-22} y={-20} width={44} height={44} fill="transparent" />
+              <rect
+                className="vk-edc-focus-ring"
+                x={-8}
+                y={-14}
+                width={16}
+                height={28}
+                fill="none"
+              />
+              <line
+                x1="0"
+                y1="-12"
+                x2="0"
+                y2="14"
+                stroke="var(--vk-text-secondary)"
+                strokeWidth="1.2"
+                strokeDasharray="2 2"
+              />
+              <polygon
+                points="0,12 -3.5,18 3.5,18"
+                fill="var(--vk-bg-base)"
+                stroke="var(--vk-text-primary)"
+                strokeWidth="1"
+              />
+            </g>
           )}
 
           {showBgRef && (

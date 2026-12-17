@@ -237,7 +237,42 @@ export const COMMON_FOCAL_LENGTHS: readonly number[] = [
 /* Helpers: Nearest Stop & Formatting                                         */
 /* -------------------------------------------------------------------------- */
 
-export function getSensorFormatById(id: string): SensorFormat {
+export const CUSTOM_SENSOR_ID = "custom";
+export const MIN_SENSOR_DIM_MM = 2;
+export const MAX_SENSOR_DIM_MM = 150;
+const FULL_FRAME_DIAGONAL_MM = Math.hypot(36, 24);
+
+export function createCustomSensorFormat(
+  widthMm: number,
+  heightMm: number,
+): SensorFormat {
+  const w = Math.max(
+    MIN_SENSOR_DIM_MM,
+    Math.min(MAX_SENSOR_DIM_MM, Number.isFinite(widthMm) ? widthMm : 36),
+  );
+  const h = Math.max(
+    MIN_SENSOR_DIM_MM,
+    Math.min(MAX_SENSOR_DIM_MM, Number.isFinite(heightMm) ? heightMm : 24),
+  );
+  const diag = Math.hypot(w, h);
+  const cropFactor = FULL_FRAME_DIAGONAL_MM / Math.max(diag, 1e-3);
+  const defaultCocMm = Math.max(0.002, Math.round((diag / 1500) * 10000) / 10000);
+  return {
+    id: CUSTOM_SENSOR_ID,
+    widthMm: Math.round(w * 100) / 100,
+    heightMm: Math.round(h * 100) / 100,
+    cropFactor,
+    defaultCocMm,
+  };
+}
+
+export function getSensorFormatById(
+  id: string,
+  customFormat?: SensorFormat,
+): SensorFormat {
+  if (id === CUSTOM_SENSOR_ID && customFormat) {
+    return customFormat;
+  }
   return SENSOR_FORMATS.find((f) => f.id === id) ?? SENSOR_FORMATS[1];
 }
 
@@ -689,6 +724,55 @@ export function calculateBackgroundBlur(params: {
   const cocRatio = blurCircleMm / c;
 
   if (params.isInfinite || params.bgDistanceM <= params.farLimitM || cocRatio <= 1) {
+    return {
+      blurCircleMm,
+      cocRatio,
+      level: "sharp",
+      svgBlurStdDev: 0,
+    };
+  }
+
+  const excess = cocRatio - 1;
+  if (cocRatio <= 2.5) {
+    return {
+      blurCircleMm,
+      cocRatio,
+      level: "mild",
+      svgBlurStdDev: Math.min(1.6, 0.5 + excess * 0.75),
+    };
+  }
+
+  return {
+    blurCircleMm,
+    cocRatio,
+    level: "strong",
+    svgBlurStdDev: Math.min(4.2, 1.6 + Math.log1p(cocRatio - 2.5) * 1.15),
+  };
+}
+
+/**
+ * Computes thin-lens defocus blur for a foreground plane at `fgDistanceM` (< s)
+ * relative to the near DoF limit and Circle of Confusion.
+ */
+export function calculateForegroundBlur(params: {
+  focalLengthMm: number;
+  aperture: number;
+  focusDistanceM: number;
+  fgDistanceM: number;
+  cocMm: number;
+  nearLimitM: number;
+}): BackgroundBlurResult {
+  const f = Math.max(params.focalLengthMm, 1);
+  const N = Math.max(params.aperture, 0.5);
+  const sMm = Math.max(params.focusDistanceM * 1000, f + 1);
+  const dMm = Math.max(Math.min(params.fgDistanceM * 1000, sMm), f + 1);
+  const c = Math.max(params.cocMm, 0.001);
+
+  const blurCircleMm =
+    ((f * f) / N) * (Math.abs(sMm - dMm) / (dMm * Math.max(sMm - f, 1)));
+  const cocRatio = blurCircleMm / c;
+
+  if (params.fgDistanceM >= params.nearLimitM || cocRatio <= 1) {
     return {
       blurCircleMm,
       cocRatio,

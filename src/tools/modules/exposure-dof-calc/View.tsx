@@ -20,11 +20,14 @@ import { getDocsForTool } from "@/core/content-tool-bridge";
 import type { ToolViewProps } from "@tools/types";
 import {
   CAMERA_POSTURE_PRESETS,
+  CUSTOM_SENSOR_ID,
   LIGHTING_SCENE_PRESETS,
   MAX_CAMERA_HEIGHT_M,
   MAX_PITCH_DEG,
+  MAX_SENSOR_DIM_MM,
   MIN_CAMERA_HEIGHT_M,
   MIN_PITCH_DEG,
+  MIN_SENSOR_DIM_MM,
   ND_FILTER_PRESETS,
   SENSOR_FORMATS,
   SUBJECT_POSTURE_PRESETS,
@@ -33,10 +36,12 @@ import {
   calculateDof,
   calculateEquivalence,
   calculateEv100,
+  calculateForegroundBlur,
   calculateFramingPerspective,
   calculateNdCompensation,
   calculateNormalizedBlurDisc,
   calculateTStop,
+  createCustomSensorFormat,
   findNearestAperture,
   findNearestIso,
   findNearestShutter,
@@ -99,6 +104,8 @@ function getShortFormatCode(fmt: SensorFormat): string {
       return "MFT 2×";
     case "inch-1":
       return '1" 2.7×';
+    case CUSTOM_SENSOR_ID:
+      return `Custom ${fmt.widthMm}×${fmt.heightMm}`;
     default:
       return `${fmt.widthMm}×${fmt.heightMm}`;
   }
@@ -292,8 +299,8 @@ function SensorOverlaySvg({
 }) {
   const vbW = 460;
   const vbH = 220;
-  const maxRefW = 44; // Medium format 44mm width
-  const maxRefH = 33; // Medium format 33mm height
+  const maxRefW = Math.max(44, formatA.widthMm, formatB.widthMm);
+  const maxRefH = Math.max(33, formatA.heightMm, formatB.heightMm);
   const scale = Math.min((vbW - 100) / maxRefW, (vbH - 64) / maxRefH);
 
   const cx = vbW / 2;
@@ -425,6 +432,10 @@ export default function ExposureDofCalcView({
   // Shared format & lens state (DoF + Equivalence)
   const [formatId, setFormatId] = useState<string>("ff-35mm");
   const [targetFormatId, setTargetFormatId] = useState<string>("mft-20");
+  const [customSensorW, setCustomSensorW] = useState<number>(36);
+  const [customSensorH, setCustomSensorH] = useState<number>(24);
+  const [customWDraft, setCustomWDraft] = useState<string>("36");
+  const [customHDraft, setCustomHDraft] = useState<string>("24");
   const [focalLengthMm, setFocalLengthMm] = useState<number>(50);
   const [focusDistanceM, setFocusDistanceM] = useState<number>(2.0);
   const [dofViewMode, setDofViewMode] = useState<DofViewMode>("scene");
@@ -433,6 +444,8 @@ export default function ExposureDofCalcView({
     useState<SubjectPostureId>("stand");
   const [autoAim, setAutoAim] = useState<boolean>(true);
   const [manualPitchDeg, setManualPitchDeg] = useState<number>(0);
+  const [showFgRef, setShowFgRef] = useState<boolean>(true);
+  const [fgDistanceM, setFgDistanceM] = useState<number>(0.9);
   const [showBgRef, setShowBgRef] = useState<boolean>(true);
   const [bgDistanceM, setBgDistanceM] = useState<number>(12.0);
   const [customCocMm, setCustomCocMm] = useState<number | null>(null);
@@ -499,11 +512,48 @@ export default function ExposureDofCalcView({
   );
 
   // Computed DoF values
-  const formatA = useMemo(() => getSensorFormatById(formatId), [formatId]);
-  const formatB = useMemo(
-    () => getSensorFormatById(targetFormatId),
-    [targetFormatId],
+  const customSensorFormat = useMemo(
+    () => createCustomSensorFormat(customSensorW, customSensorH),
+    [customSensorW, customSensorH],
   );
+  const formatA = useMemo(
+    () => getSensorFormatById(formatId, customSensorFormat),
+    [formatId, customSensorFormat],
+  );
+  const formatB = useMemo(
+    () => getSensorFormatById(targetFormatId, customSensorFormat),
+    [targetFormatId, customSensorFormat],
+  );
+
+  const commitCustomSensorW = () => {
+    const parsed = Number(customWDraft.trim());
+    if (Number.isFinite(parsed) && parsed > 0) {
+      const clamped =
+        Math.round(
+          Math.max(MIN_SENSOR_DIM_MM, Math.min(MAX_SENSOR_DIM_MM, parsed)) *
+            100,
+        ) / 100;
+      setCustomSensorW(clamped);
+      setCustomWDraft(String(clamped));
+    } else {
+      setCustomWDraft(String(customSensorW));
+    }
+  };
+
+  const commitCustomSensorH = () => {
+    const parsed = Number(customHDraft.trim());
+    if (Number.isFinite(parsed) && parsed > 0) {
+      const clamped =
+        Math.round(
+          Math.max(MIN_SENSOR_DIM_MM, Math.min(MAX_SENSOR_DIM_MM, parsed)) *
+            100,
+        ) / 100;
+      setCustomSensorH(clamped);
+      setCustomHDraft(String(clamped));
+    } else {
+      setCustomHDraft(String(customSensorH));
+    }
+  };
 
   const activeCamPosture = useMemo(
     () => matchCameraPosture(cameraHeightM),
@@ -573,7 +623,35 @@ export default function ExposureDofCalcView({
     [dofResult.hyperfocalM, focusDistanceM],
   );
 
+  const maxAllowedFgM = Math.max(
+    0.15,
+    Math.round((focusDistanceM - 0.05) * 100) / 100,
+  );
+  const effectiveFgDistanceM = Math.max(
+    0.15,
+    Math.min(maxAllowedFgM, fgDistanceM),
+  );
   const effectiveBgDistanceM = Math.max(focusDistanceM, bgDistanceM);
+
+  const fgBlurResult = useMemo(
+    () =>
+      calculateForegroundBlur({
+        focalLengthMm,
+        aperture,
+        focusDistanceM: cameraGeo.effectiveFocusDistanceM,
+        fgDistanceM: effectiveFgDistanceM,
+        cocMm: dofResult.cocMm,
+        nearLimitM: dofResult.nearLimitM,
+      }),
+    [
+      focalLengthMm,
+      aperture,
+      cameraGeo.effectiveFocusDistanceM,
+      effectiveFgDistanceM,
+      dofResult.cocMm,
+      dofResult.nearLimitM,
+    ],
+  );
 
   const bgBlurResult = useMemo(
     () =>
@@ -624,7 +702,7 @@ export default function ExposureDofCalcView({
         focalLengthMm,
         aperture,
         focusDistanceM: cameraGeo.effectiveFocusDistanceM,
-        planeDistanceM: Math.max(0.25, cameraGeo.effectiveFocusDistanceM * 0.45),
+        planeDistanceM: effectiveFgDistanceM,
         sensorHeightMm: formatA.heightMm,
         cocMm: dofResult.cocMm,
       }),
@@ -632,6 +710,7 @@ export default function ExposureDofCalcView({
       focalLengthMm,
       aperture,
       cameraGeo.effectiveFocusDistanceM,
+      effectiveFgDistanceM,
       formatA.heightMm,
       dofResult.cocMm,
     ],
@@ -643,6 +722,12 @@ export default function ExposureDofCalcView({
   const handleFocusDistanceChange = (nextMeters: number) => {
     setFocusDistanceM(nextMeters);
     setBgDistanceM((prev) => Math.max(prev, nextMeters));
+    setFgDistanceM((prev) =>
+      Math.max(
+        0.15,
+        Math.min(prev, Math.max(0.15, Math.round((nextMeters - 0.05) * 100) / 100)),
+      ),
+    );
   };
 
   const handleSnapHyperfocal = () => {
@@ -738,12 +823,18 @@ export default function ExposureDofCalcView({
   const handleResetDofParams = () => {
     setAperture(2.8);
     setFormatId("ff-35mm");
+    setCustomSensorW(36);
+    setCustomSensorH(24);
+    setCustomWDraft("36");
+    setCustomHDraft("24");
     setFocalLengthMm(50);
     setFocusDistanceM(2.0);
     setCameraHeightM(1.65);
     setSubjectPosture("stand");
     setAutoAim(true);
     setManualPitchDeg(0);
+    setShowFgRef(true);
+    setFgDistanceM(0.9);
     setBgDistanceM(12.0);
     setShowBgRef(true);
     setCustomCocMm(null);
@@ -1298,7 +1389,7 @@ export default function ExposureDofCalcView({
           {/* MAIN VISUAL STAGE (>=70% width on desktop, 100% when collapsed) */}
           <section className="vk-edc-dof-stage">
             {/* Compact Stage Micro-Toolbar */}
-            <div className="vk-edc-stage-bar">
+            <div className="vk-edc-stage-bar vk-scrollbar-hidden">
               <div className="vk-edc-stage-bar-left">
                 <span className="vk-edc-section-label">
                   {t(locale, "edc.dof.diagramTitle")}
@@ -1306,7 +1397,14 @@ export default function ExposureDofCalcView({
                 <span className="vk-edc-mono vk-edc-stage-meta">
                   {`${getShortFormatCode(formatA)} · CoC ${dofResult.cocMm.toFixed(3)}mm`}
                 </span>
-                <span className="vk-edc-char-pill">
+                <span
+                  className="vk-edc-char-pill"
+                  aria-label={tDynamic(
+                    locale,
+                    `edc.dof.character.${dofResult.dofCharacter}`,
+                    dofResult.dofCharacter,
+                  )}
+                >
                   {tDynamic(
                     locale,
                     `edc.dof.character.${dofResult.dofCharacter}`,
@@ -1316,6 +1414,9 @@ export default function ExposureDofCalcView({
                 {dofResult.diffractionLimited && (
                   <span
                     className="vk-edc-diff-pill"
+                    aria-label={t(locale, "edc.dof.diffractionLimit", {
+                      limit: dofResult.diffractionLimitFStop.toFixed(1),
+                    })}
                     title={`${t(locale, "edc.dof.diffractionBody", {
                       airy: dofResult.airyDiskMm.toFixed(3),
                       coc: dofResult.cocMm.toFixed(3),
@@ -1329,6 +1430,11 @@ export default function ExposureDofCalcView({
                 {hasHandheldShakeRisk && (
                   <span
                     className="vk-edc-shake-pill"
+                    aria-label={t(locale, "edc.dof.shakeTip", {
+                      shutter: formatShutterDuration(shutterSeconds),
+                      limit: String(safeShutterDenom),
+                      eq: String(Math.round(dofResult.equivalent35mmFocal)),
+                    })}
                     title={t(locale, "edc.dof.shakeTip", {
                       shutter: formatShutterDuration(shutterSeconds),
                       limit: String(safeShutterDenom),
@@ -1436,12 +1542,18 @@ export default function ExposureDofCalcView({
                 subjectPosture={subjectPosture}
                 pitchDeg={cameraGeo.effectivePitchDeg}
                 autoAim={autoAim}
+                showFgRef={showFgRef}
+                fgDistanceM={effectiveFgDistanceM}
+                fgBlur={fgBlurResult}
                 showBgRef={showBgRef}
                 bgDistanceM={effectiveBgDistanceM}
                 bgBlur={bgBlurResult}
                 locale={locale}
                 onChangeGroundDistance={handleFocusDistanceChange}
                 onChangeCameraHeight={setCameraHeightM}
+                onChangeFgDistance={(m) =>
+                  setFgDistanceM(Math.max(0.15, Math.min(maxAllowedFgM, m)))
+                }
                 onChangeBgDistance={(m) =>
                   setBgDistanceM(Math.max(focusDistanceM, m))
                 }
@@ -1472,8 +1584,9 @@ export default function ExposureDofCalcView({
                     aspectRatio={formatA.widthMm / formatA.heightMm}
                     framing={framingResult}
                     subjectPosture={subjectPosture}
+                    showFgRef={showFgRef}
                     bgBlurNorm={showBgRef ? vfBgBlurNorm : 0}
-                    fgBlurNorm={vfFgBlurNorm}
+                    fgBlurNorm={showFgRef ? vfFgBlurNorm : 0}
                     locale={locale}
                   />
                   <div className="vk-edc-pip-foot">
@@ -2003,29 +2116,37 @@ export default function ExposureDofCalcView({
                         </span>
                       </div>
                       <div className="vk-edc-seg-row vk-edc-focal-row">
-                        {DOF_QUICK_SETUPS.map((setup) => (
-                          <button
-                            key={setup.id}
-                            type="button"
-                            className="vk-edc-seg-btn vk-edc-mono"
-                            data-active={
-                              focalLengthMm === setup.focal &&
-                              Math.abs(aperture - setup.aperture) < 0.05
-                            }
-                            onClick={() => {
-                              setFocalLengthMm(setup.focal);
-                              setAperture(setup.aperture);
-                              handleFocusDistanceChange(setup.dist);
-                              setBgDistanceM(setup.bg);
-                            }}
-                          >
-                            {setup.label}
-                          </button>
-                        ))}
+                        {DOF_QUICK_SETUPS.map((setup) => {
+                          const isMatch =
+                            focalLengthMm === setup.focal &&
+                            Math.abs(aperture - setup.aperture) < 0.05;
+                          return (
+                            <button
+                              key={setup.id}
+                              type="button"
+                              className="vk-edc-seg-btn vk-edc-mono"
+                              data-active={isMatch}
+                              aria-pressed={isMatch}
+                              title={tDynamic(
+                                locale,
+                                `edc.dof.preset.${setup.id}`,
+                                setup.label,
+                              )}
+                              onClick={() => {
+                                setFocalLengthMm(setup.focal);
+                                setAperture(setup.aperture);
+                                handleFocusDistanceChange(setup.dist);
+                                setBgDistanceM(setup.bg);
+                              }}
+                            >
+                              {setup.label}
+                            </button>
+                          );
+                        })}
                       </div>
                     </div>
 
-                    {/* Sensor Format */}
+                    {/* Sensor Format + Custom W x H (mm) */}
                     <div
                       className="vk-edc-param-row"
                       data-modified={formatId !== "ff-35mm"}
@@ -2062,7 +2183,49 @@ export default function ExposureDofCalcView({
                             {`${tDynamic(locale, `edc.format.${fmt.id}`, fmt.id)} (${fmt.cropFactor.toFixed(2)}×)`}
                           </option>
                         ))}
+                        <option value={CUSTOM_SENSOR_ID}>
+                          {`${t(locale, "edc.format.custom")} (${customSensorFormat.widthMm}×${customSensorFormat.heightMm}mm)`}
+                        </option>
                       </select>
+
+                      {formatId === CUSTOM_SENSOR_ID && (
+                        <div className="vk-edc-custom-sensor-grid">
+                          <label className="vk-edc-custom-dim">
+                            <span>{t(locale, "edc.format.customWidth")}</span>
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              className="vk-edc-input vk-edc-input-compact"
+                              value={customWDraft}
+                              onChange={(e) => setCustomWDraft(e.target.value)}
+                              onBlur={commitCustomSensorW}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  commitCustomSensorW();
+                                  e.currentTarget.blur();
+                                }
+                              }}
+                            />
+                          </label>
+                          <label className="vk-edc-custom-dim">
+                            <span>{t(locale, "edc.format.customHeight")}</span>
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              className="vk-edc-input vk-edc-input-compact"
+                              value={customHDraft}
+                              onChange={(e) => setCustomHDraft(e.target.value)}
+                              onBlur={commitCustomSensorH}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter") {
+                                  commitCustomSensorH();
+                                  e.currentTarget.blur();
+                                }
+                              }}
+                            />
+                          </label>
+                        </div>
+                      )}
                     </div>
 
                     {/* Custom Circle of Confusion */}
@@ -2141,6 +2304,74 @@ export default function ExposureDofCalcView({
                           setCameraHeightM(Number(e.target.value))
                         }
                       />
+                    </div>
+
+                    {/* Foreground Reference Distance */}
+                    <div
+                      className="vk-edc-param-row"
+                      data-modified={
+                        !showFgRef ||
+                        Math.abs(effectiveFgDistanceM - 0.9) > 0.05
+                      }
+                    >
+                      <div
+                        className="vk-edc-param-head"
+                        title={t(locale, "edc.dof.dblClickReset")}
+                        onDoubleClick={() => {
+                          setShowFgRef(true);
+                          setFgDistanceM(
+                            Math.max(
+                              0.15,
+                              Math.min(
+                                maxAllowedFgM,
+                                Math.round(focusDistanceM * 0.45 * 100) / 100,
+                              ),
+                            ),
+                          );
+                        }}
+                      >
+                        <label
+                          htmlFor="edc-dof-fg-distance"
+                          className="vk-edc-param-label"
+                        >
+                          {t(locale, "edc.dof.fgDistance")}
+                        </label>
+                        <div className="vk-edc-param-right">
+                          <button
+                            type="button"
+                            className="vk-edc-micro-chip"
+                            data-active={showFgRef}
+                            aria-pressed={showFgRef}
+                            onClick={() => setShowFgRef((v) => !v)}
+                          >
+                            {showFgRef ? "ON" : "OFF"}
+                          </button>
+                          {showFgRef && (
+                            <span className="vk-edc-param-val">
+                              {formatDistanceMeters(effectiveFgDistanceM)}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      {showFgRef && (
+                        <input
+                          id="edc-dof-fg-distance"
+                          type="range"
+                          className="vk-edc-range-thin"
+                          min={0.15}
+                          max={maxAllowedFgM}
+                          step={0.05}
+                          value={effectiveFgDistanceM}
+                          onChange={(e) =>
+                            setFgDistanceM(
+                              Math.max(
+                                0.15,
+                                Math.min(maxAllowedFgM, Number(e.target.value)),
+                              ),
+                            )
+                          }
+                        />
+                      )}
                     </div>
 
                     {/* Background Reference Distance */}
@@ -2286,7 +2517,48 @@ export default function ExposureDofCalcView({
                     {`${tDynamic(locale, `edc.format.${fmt.id}`, fmt.id)} (${fmt.cropFactor.toFixed(2)}×)`}
                   </option>
                 ))}
+                <option value={CUSTOM_SENSOR_ID}>
+                  {`${t(locale, "edc.format.custom")} (${customSensorFormat.widthMm}×${customSensorFormat.heightMm}mm · ${customSensorFormat.cropFactor.toFixed(2)}×)`}
+                </option>
               </select>
+              {formatId === CUSTOM_SENSOR_ID && (
+                <div className="vk-edc-custom-sensor-grid">
+                  <label className="vk-edc-custom-dim">
+                    <span>{t(locale, "edc.format.customWidth")}</span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      className="vk-edc-input vk-edc-input-compact"
+                      value={customWDraft}
+                      onChange={(e) => setCustomWDraft(e.target.value)}
+                      onBlur={commitCustomSensorW}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          commitCustomSensorW();
+                          e.currentTarget.blur();
+                        }
+                      }}
+                    />
+                  </label>
+                  <label className="vk-edc-custom-dim">
+                    <span>{t(locale, "edc.format.customHeight")}</span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      className="vk-edc-input vk-edc-input-compact"
+                      value={customHDraft}
+                      onChange={(e) => setCustomHDraft(e.target.value)}
+                      onBlur={commitCustomSensorH}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          commitCustomSensorH();
+                          e.currentTarget.blur();
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+              )}
             </div>
 
             {/* Source Focal Length */}
@@ -2374,7 +2646,48 @@ export default function ExposureDofCalcView({
                     {`${tDynamic(locale, `edc.format.${fmt.id}`, fmt.id)} (${fmt.cropFactor.toFixed(2)}×)`}
                   </option>
                 ))}
+                <option value={CUSTOM_SENSOR_ID}>
+                  {`${t(locale, "edc.format.custom")} (${customSensorFormat.widthMm}×${customSensorFormat.heightMm}mm · ${customSensorFormat.cropFactor.toFixed(2)}×)`}
+                </option>
               </select>
+              {targetFormatId === CUSTOM_SENSOR_ID && (
+                <div className="vk-edc-custom-sensor-grid">
+                  <label className="vk-edc-custom-dim">
+                    <span>{t(locale, "edc.format.customWidth")}</span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      className="vk-edc-input vk-edc-input-compact"
+                      value={customWDraft}
+                      onChange={(e) => setCustomWDraft(e.target.value)}
+                      onBlur={commitCustomSensorW}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          commitCustomSensorW();
+                          e.currentTarget.blur();
+                        }
+                      }}
+                    />
+                  </label>
+                  <label className="vk-edc-custom-dim">
+                    <span>{t(locale, "edc.format.customHeight")}</span>
+                    <input
+                      type="text"
+                      inputMode="decimal"
+                      className="vk-edc-input vk-edc-input-compact"
+                      value={customHDraft}
+                      onChange={(e) => setCustomHDraft(e.target.value)}
+                      onBlur={commitCustomSensorH}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter") {
+                          commitCustomSensorH();
+                          e.currentTarget.blur();
+                        }
+                      }}
+                    />
+                  </label>
+                </div>
+              )}
             </div>
           </section>
 
