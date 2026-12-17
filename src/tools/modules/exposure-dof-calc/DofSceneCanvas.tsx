@@ -8,32 +8,66 @@ import {
 export type DofViewMode = "scene" | "scale";
 
 export const MIN_FOCUS_M = 0.3;
-export const MAX_FOCUS_M = 100;
-const LOG_MIN_FOCUS = Math.log10(MIN_FOCUS_M);
-const LOG_MAX_FOCUS = Math.log10(MAX_FOCUS_M);
+export const DEFAULT_MAX_FOCUS_M = 100;
+const SCALE_CEILINGS_M = [100, 200, 500, 1000, 2000, 5000, 10000] as const;
 
-export function focusToSlider(meters: number): number {
-  const clamped = Math.max(MIN_FOCUS_M, Math.min(MAX_FOCUS_M, meters));
-  return (
-    (Math.log10(clamped) - LOG_MIN_FOCUS) / (LOG_MAX_FOCUS - LOG_MIN_FOCUS)
+export function computeMaxFocusScaleM(
+  hyperfocalM: number,
+  focusDistanceM: number,
+): number {
+  const needed = Math.max(
+    DEFAULT_MAX_FOCUS_M,
+    Number.isFinite(hyperfocalM) ? hyperfocalM * 1.35 : DEFAULT_MAX_FOCUS_M,
+    Number.isFinite(focusDistanceM) ? focusDistanceM * 1.15 : DEFAULT_MAX_FOCUS_M,
   );
+  for (const cap of SCALE_CEILINGS_M) {
+    if (needed <= cap) return cap;
+  }
+  return Math.ceil(needed / 5000) * 5000;
 }
 
-export function sliderToFocus(norm: number): number {
+export function focusToSlider(
+  meters: number,
+  maxFocusM: number = DEFAULT_MAX_FOCUS_M,
+): number {
+  const safeMax = Math.max(DEFAULT_MAX_FOCUS_M, maxFocusM);
+  const logMin = Math.log10(MIN_FOCUS_M);
+  const logMax = Math.log10(safeMax);
+  const clamped = Math.max(MIN_FOCUS_M, Math.min(safeMax, meters));
+  return (Math.log10(clamped) - logMin) / (logMax - logMin);
+}
+
+export function sliderToFocus(
+  norm: number,
+  maxFocusM: number = DEFAULT_MAX_FOCUS_M,
+): number {
+  const safeMax = Math.max(DEFAULT_MAX_FOCUS_M, maxFocusM);
+  const logMin = Math.log10(MIN_FOCUS_M);
+  const logMax = Math.log10(safeMax);
   const clamped = Math.max(0, Math.min(1, norm));
-  const raw = Math.pow(
-    10,
-    LOG_MIN_FOCUS + clamped * (LOG_MAX_FOCUS - LOG_MIN_FOCUS),
-  );
+  const raw = Math.pow(10, logMin + clamped * (logMax - logMin));
   if (raw < 1) return Math.round(raw * 100) / 100;
   if (raw < 10) return Math.round(raw * 10) / 10;
-  return Math.round(raw);
+  if (raw < 1000) return Math.round(raw);
+  return Math.round(raw / 10) * 10;
 }
 
-const RULER_TICKS_M = [0.3, 0.5, 1, 2, 5, 10, 20, 50, 100] as const;
+function getRulerTicks(maxScaleM: number): readonly number[] {
+  if (maxScaleM <= 100) return [0.3, 0.5, 1, 2, 5, 10, 20, 50, 100];
+  if (maxScaleM <= 200) return [0.3, 0.5, 1, 2, 5, 10, 20, 50, 100, 200];
+  if (maxScaleM <= 500) return [0.3, 1, 2, 5, 10, 20, 50, 100, 200, 500];
+  if (maxScaleM <= 1000) return [0.3, 1, 3, 10, 30, 100, 300, 1000];
+  if (maxScaleM <= 2000) return [0.3, 1, 3, 10, 30, 100, 300, 1000, 2000];
+  if (maxScaleM <= 5000) return [0.3, 1, 5, 20, 100, 500, 2000, 5000];
+  return [0.3, 1, 5, 20, 100, 500, 2000, maxScaleM];
+}
 
 function formatTickLabel(m: number): string {
-  return m < 1 ? `${m}m` : `${m}m`;
+  if (m >= 1000) {
+    const km = m / 1000;
+    return Number.isInteger(km) ? `${km}km` : `${km.toFixed(1)}km`;
+  }
+  return `${m}m`;
 }
 
 function buildFovConePath(
@@ -77,6 +111,7 @@ function buildFovConePath(
 
 export interface DofSceneCanvasProps {
   viewMode: DofViewMode;
+  maxScaleM: number;
   focusDistanceM: number;
   nearLimitM: number;
   farLimitM: number;
@@ -100,6 +135,7 @@ type DragTarget = "subject" | "bg" | null;
 
 export default function DofSceneCanvas({
   viewMode,
+  maxScaleM,
   focusDistanceM,
   nearLimitM,
   farLimitM,
@@ -137,9 +173,12 @@ export default function DofSceneCanvas({
   const lensX = 72;
   const lensY = 114;
 
+  const safeMaxScaleM = Math.max(DEFAULT_MAX_FOCUS_M, maxScaleM);
+  const rulerTicks = getRulerTicks(safeMaxScaleM);
+
   const toX = (meters: number): number => {
     if (!Number.isFinite(meters)) return axisEnd;
-    return axisStart + focusToSlider(meters) * axisW;
+    return axisStart + focusToSlider(meters, safeMaxScaleM) * axisW;
   };
 
   const clientXToMeters = (clientX: number): number => {
@@ -157,7 +196,7 @@ export default function DofSceneCanvas({
       svgX = ((clientX - rect.left) / Math.max(rect.width, 1)) * vbW;
     }
     const norm = Math.max(0, Math.min(1, (svgX - axisStart) / axisW));
-    return sliderToFocus(norm);
+    return sliderToFocus(norm, safeMaxScaleM);
   };
 
   const handlePointerDown = (
@@ -201,41 +240,50 @@ export default function DofSceneCanvas({
 
   const handleSubjectKeyDown = (e: React.KeyboardEvent<SVGGElement>) => {
     const step = e.shiftKey ? 0.06 : 0.015;
-    const curNorm = focusToSlider(focusDistanceM);
+    const curNorm = focusToSlider(focusDistanceM, safeMaxScaleM);
     if (e.key === "ArrowRight" || e.key === "ArrowUp") {
       e.preventDefault();
-      onChangeFocusDistance(sliderToFocus(Math.min(1, curNorm + step)));
+      onChangeFocusDistance(
+        sliderToFocus(Math.min(1, curNorm + step), safeMaxScaleM),
+      );
     } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
       e.preventDefault();
-      onChangeFocusDistance(sliderToFocus(Math.max(0, curNorm - step)));
+      onChangeFocusDistance(
+        sliderToFocus(Math.max(0, curNorm - step), safeMaxScaleM),
+      );
     } else if (e.key === "Home") {
       e.preventDefault();
       onChangeFocusDistance(MIN_FOCUS_M);
     } else if (e.key === "End") {
       e.preventDefault();
-      onChangeFocusDistance(MAX_FOCUS_M);
+      onChangeFocusDistance(safeMaxScaleM);
     }
   };
 
   const handleBgKeyDown = (e: React.KeyboardEvent<SVGGElement>) => {
     const step = e.shiftKey ? 0.06 : 0.015;
     const effectiveBg = Math.max(focusDistanceM, bgDistanceM);
-    const curNorm = focusToSlider(effectiveBg);
-    const minNorm = focusToSlider(focusDistanceM);
+    const curNorm = focusToSlider(effectiveBg, safeMaxScaleM);
+    const minNorm = focusToSlider(focusDistanceM, safeMaxScaleM);
     if (e.key === "ArrowRight" || e.key === "ArrowUp") {
       e.preventDefault();
-      onChangeBgDistance(sliderToFocus(Math.min(1, curNorm + step)));
+      onChangeBgDistance(
+        sliderToFocus(Math.min(1, curNorm + step), safeMaxScaleM),
+      );
     } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
       e.preventDefault();
       onChangeBgDistance(
-        Math.max(focusDistanceM, sliderToFocus(Math.max(minNorm, curNorm - step))),
+        Math.max(
+          focusDistanceM,
+          sliderToFocus(Math.max(minNorm, curNorm - step), safeMaxScaleM),
+        ),
       );
     } else if (e.key === "Home") {
       e.preventDefault();
       onChangeBgDistance(focusDistanceM);
     } else if (e.key === "End") {
       e.preventDefault();
-      onChangeBgDistance(MAX_FOCUS_M);
+      onChangeBgDistance(safeMaxScaleM);
     }
   };
 
@@ -243,7 +291,7 @@ export default function DofSceneCanvas({
   const xNear = toX(nearLimitM);
   const xFocus = toX(focusDistanceM);
   const xFar = isInfinite ? axisEnd : toX(farLimitM);
-  const hyperInView = hyperfocalM <= MAX_FOCUS_M;
+  const hyperInView = hyperfocalM <= safeMaxScaleM;
   const xHyper = hyperInView ? toX(hyperfocalM) : axisEnd;
   const effectiveBgM = Math.max(focusDistanceM, bgDistanceM);
   const xBg = toX(effectiveBgM);
@@ -354,7 +402,7 @@ export default function DofSceneCanvas({
           />
 
           {/* Subtle vertical distance gridlines */}
-          {RULER_TICKS_M.map((tick) => {
+          {rulerTicks.map((tick) => {
             const tx = toX(tick);
             return (
               <line
@@ -588,7 +636,7 @@ export default function DofSceneCanvas({
               tabIndex={0}
               aria-label={t(locale, "edc.dof.bgSliderLabel")}
               aria-valuemin={focusDistanceM}
-              aria-valuemax={MAX_FOCUS_M}
+              aria-valuemax={safeMaxScaleM}
               aria-valuenow={effectiveBgM}
               aria-valuetext={`${formatDistanceMeters(effectiveBgM)} (${t(locale, `edc.dof.bgStatus.${bgBlur.level}`)})`}
               onPointerDown={(e) => handlePointerDown("bg", e)}
@@ -734,7 +782,7 @@ export default function DofSceneCanvas({
             tabIndex={0}
             aria-label={t(locale, "edc.dof.subjectSliderLabel")}
             aria-valuemin={MIN_FOCUS_M}
-            aria-valuemax={MAX_FOCUS_M}
+            aria-valuemax={safeMaxScaleM}
             aria-valuenow={focusDistanceM}
             aria-valuetext={formatDistanceMeters(focusDistanceM)}
             onPointerDown={(e) => handlePointerDown("subject", e)}
@@ -1007,7 +1055,7 @@ export default function DofSceneCanvas({
               tabIndex={0}
               aria-label={t(locale, "edc.dof.bgSliderLabel")}
               aria-valuemin={focusDistanceM}
-              aria-valuemax={MAX_FOCUS_M}
+              aria-valuemax={safeMaxScaleM}
               aria-valuenow={effectiveBgM}
               aria-valuetext={formatDistanceMeters(effectiveBgM)}
               onPointerDown={(e) => handlePointerDown("bg", e)}
@@ -1163,7 +1211,7 @@ export default function DofSceneCanvas({
             tabIndex={0}
             aria-label={t(locale, "edc.dof.subjectSliderLabel")}
             aria-valuemin={MIN_FOCUS_M}
-            aria-valuemax={MAX_FOCUS_M}
+            aria-valuemax={safeMaxScaleM}
             aria-valuenow={focusDistanceM}
             aria-valuetext={formatDistanceMeters(focusDistanceM)}
             onPointerDown={(e) => handlePointerDown("subject", e)}
@@ -1201,7 +1249,7 @@ export default function DofSceneCanvas({
         )}
 
         {/* Logarithmic ticks & labels */}
-        {RULER_TICKS_M.map((tick) => {
+        {rulerTicks.map((tick) => {
           const tx = toX(tick);
           return (
             <g key={`tick-${tick}`}>

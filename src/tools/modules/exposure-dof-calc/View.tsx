@@ -43,6 +43,7 @@ import {
   type StepGranularity,
 } from "./logic";
 import DofSceneCanvas, {
+  computeMaxFocusScaleM,
   focusToSlider,
   sliderToFocus,
   type DofViewMode,
@@ -440,6 +441,11 @@ export default function ExposureDofCalcView({
     [formatA, focalLengthMm, aperture, focusDistanceM, customCocMm],
   );
 
+  const maxFocusScaleM = useMemo(
+    () => computeMaxFocusScaleM(dofResult.hyperfocalM, focusDistanceM),
+    [dofResult.hyperfocalM, focusDistanceM],
+  );
+
   const effectiveBgDistanceM = Math.max(focusDistanceM, bgDistanceM);
 
   const bgBlurResult = useMemo(
@@ -470,7 +476,8 @@ export default function ExposureDofCalcView({
   };
 
   const handleSnapHyperfocal = () => {
-    const snapped = Math.round(dofResult.hyperfocalM * 100) / 100;
+    // Use ceil so rounding never falls below H and always satisfies s >= H (Df = ∞)
+    const snapped = Math.ceil(dofResult.hyperfocalM * 100) / 100;
     handleFocusDistanceChange(snapped);
   };
 
@@ -1245,7 +1252,7 @@ export default function ExposureDofCalcView({
                     aria-label={t(locale, "edc.param.focusDistance")}
                     className="vk-edc-input vk-edc-input-mono"
                     min={0.1}
-                    max={500}
+                    max={Math.max(500, maxFocusScaleM)}
                     step={0.1}
                     value={focusDistanceM}
                     onChange={(e) => {
@@ -1267,10 +1274,10 @@ export default function ExposureDofCalcView({
                 min={0}
                 max={1}
                 step={0.005}
-                value={focusToSlider(focusDistanceM)}
+                value={focusToSlider(focusDistanceM, maxFocusScaleM)}
                 onChange={(e) =>
                   handleFocusDistanceChange(
-                    sliderToFocus(Number(e.target.value)),
+                    sliderToFocus(Number(e.target.value), maxFocusScaleM),
                   )
                 }
               />
@@ -1279,7 +1286,7 @@ export default function ExposureDofCalcView({
                   className="vk-edc-mono"
                   style={{ fontSize: "10px", color: "var(--vk-text-muted)" }}
                 >
-                  0.3m — 100m (log)
+                  {`0.3m — ${maxFocusScaleM >= 1000 ? `${maxFocusScaleM / 1000}km` : `${maxFocusScaleM}m`} (log)`}
                 </span>
                 <button
                   type="button"
@@ -1407,6 +1414,7 @@ export default function ExposureDofCalcView({
             <div className="vk-edc-diagram">
               <DofSceneCanvas
                 viewMode={dofViewMode}
+                maxScaleM={maxFocusScaleM}
                 focusDistanceM={focusDistanceM}
                 nearLimitM={dofResult.nearLimitM}
                 farLimitM={dofResult.farLimitM}
@@ -1457,15 +1465,21 @@ export default function ExposureDofCalcView({
                           id="edc-dof-bg-distance"
                           type="range"
                           className="vk-edc-range vk-edc-bg-range"
-                          min={focusToSlider(focusDistanceM)}
+                          min={focusToSlider(focusDistanceM, maxFocusScaleM)}
                           max={1}
                           step={0.005}
-                          value={focusToSlider(effectiveBgDistanceM)}
+                          value={focusToSlider(
+                            effectiveBgDistanceM,
+                            maxFocusScaleM,
+                          )}
                           onChange={(e) =>
                             setBgDistanceM(
                               Math.max(
                                 focusDistanceM,
-                                sliderToFocus(Number(e.target.value)),
+                                sliderToFocus(
+                                  Number(e.target.value),
+                                  maxFocusScaleM,
+                                ),
                               ),
                             )
                           }
