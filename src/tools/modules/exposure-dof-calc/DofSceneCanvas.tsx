@@ -1,8 +1,15 @@
 import { useId, useRef, useState } from "react";
 import { t } from "@/i18n";
 import {
+  MAX_CAMERA_HEIGHT_M,
+  MIN_CAMERA_HEIGHT_M,
   formatDistanceMeters,
+  getSubjectPosturePreset,
+  matchCameraPosture,
   type BackgroundBlurResult,
+  type CameraPostureId,
+  type FramingPerspectiveResult,
+  type SubjectPostureId,
 } from "./logic";
 
 export type DofViewMode = "scene" | "scale";
@@ -70,49 +77,609 @@ function formatTickLabel(m: number): string {
   return `${m}m`;
 }
 
-function buildFovConePath(
+function buildTiltedFovPolygon(
   lensX: number,
   lensY: number,
+  pitchRad: number,
   verticalFovDeg: number,
-  sceneTop: number,
-  groundY: number,
-  axisEnd: number,
 ): string {
-  const halfAngleDeg = Math.max(1.5, Math.min(72, verticalFovDeg / 2));
-  const halfRad = (halfAngleDeg * Math.PI) / 180;
-  const tanHalf = Math.tan(halfRad);
-  const maxDx = axisEnd - lensX;
+  const halfFovRad =
+    (Math.max(2, Math.min(130, verticalFovDeg)) * Math.PI) / 360;
+  const radius = 920;
+  const topAngle = pitchRad + halfFovRad;
+  const botAngle = pitchRad - halfFovRad;
 
-  const dyTop = lensY - sceneTop;
-  const dxTopHit = dyTop / tanHalf;
+  const xTop = lensX + Math.cos(topAngle) * radius;
+  const yTop = lensY - Math.sin(topAngle) * radius;
+  const xBot = lensX + Math.cos(botAngle) * radius;
+  const yBot = lensY - Math.sin(botAngle) * radius;
 
-  const dyBot = groundY - lensY;
-  const dxBotHit = dyBot / tanHalf;
+  // Include a far midpoint along optical axis so wide FoV angles stay convex
+  const xMid = lensX + Math.cos(pitchRad) * radius;
+  const yMid = lensY - Math.sin(pitchRad) * radius;
 
-  let d = `M ${lensX} ${lensY - 2}`;
-
-  if (dxTopHit < maxDx) {
-    d += ` L ${(lensX + dxTopHit).toFixed(1)} ${sceneTop} L ${axisEnd} ${sceneTop}`;
-  } else {
-    const topY = lensY - maxDx * tanHalf;
-    d += ` L ${axisEnd} ${topY.toFixed(1)}`;
-  }
-
-  if (dxBotHit < maxDx) {
-    d += ` L ${axisEnd} ${groundY} L ${(lensX + dxBotHit).toFixed(1)} ${groundY}`;
-  } else {
-    const botY = lensY + maxDx * tanHalf;
-    d += ` L ${axisEnd} ${botY.toFixed(1)}`;
-  }
-
-  d += ` L ${lensX} ${lensY + 2} Z`;
-  return d;
+  return `${lensX.toFixed(1)},${lensY.toFixed(1)} ${xTop.toFixed(1)},${yTop.toFixed(1)} ${xMid.toFixed(1)},${yMid.toFixed(1)} ${xBot.toFixed(1)},${yBot.toFixed(1)}`;
 }
+
+/**
+ * Computes two endpoints of a focal plane line perpendicular to the optical axis
+ * at angle `pitchRad`, passing through the optical axis at horizontal coordinate `planeX`.
+ */
+function getTiltedPlaneSegment(
+  planeX: number,
+  lensX: number,
+  lensY: number,
+  pitchRad: number,
+  halfSpan = 420,
+): { ax: number; ay: number; bx: number; by: number } {
+  // Optical axis point at horizontal coordinate planeX:
+  // clamp tan(pitchRad) slightly for extreme angles so math stays finite
+  const tanP = Math.tan(pitchRad);
+  const cx = planeX;
+  const cy = lensY - (planeX - lensX) * tanP;
+
+  // Unit vector perpendicular to optical axis (cosP, -sinP) is (sinP, cosP)
+  const nx = Math.sin(pitchRad);
+  const ny = Math.cos(pitchRad);
+
+  return {
+    ax: cx - nx * halfSpan,
+    ay: cy - ny * halfSpan,
+    bx: cx + nx * halfSpan,
+    by: cy + ny * halfSpan,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
+/* Minimalist Geometric Photographer Silhouettes (1px Ink Broadsheet Style)   */
+/* -------------------------------------------------------------------------- */
+
+function PhotographerFigure({
+  posture,
+  lensX,
+  lensY,
+  groundY,
+  pitchDeg,
+}: {
+  posture: CameraPostureId;
+  lensX: number;
+  lensY: number;
+  groundY: number;
+  pitchDeg: number;
+}) {
+  const camX = lensX - 18;
+  const camY = lensY - 6;
+
+  return (
+    <g>
+      {posture === "low" && (
+        <g>
+          {/* Low prone / kneeling-low silhouette */}
+          <circle
+            cx={camX - 9}
+            cy={Math.min(groundY - 12, lensY - 2)}
+            r="6.5"
+            fill="var(--vk-bg-base)"
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.25"
+          />
+          <path
+            d={`M ${camX - 38} ${groundY} L ${camX - 16} ${Math.min(groundY - 8, lensY + 4)} L ${camX - 6} ${Math.min(groundY - 4, lensY + 8)} L ${camX - 24} ${groundY} Z`}
+            fill="var(--vk-bg-featured)"
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.25"
+            strokeLinejoin="miter"
+          />
+          {/* Support arm */}
+          <path
+            d={`M ${camX - 8} ${Math.min(groundY - 4, lensY + 7)} L ${camX + 2} ${lensY + 5}`}
+            fill="none"
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.25"
+          />
+        </g>
+      )}
+
+      {posture === "crouch" && (
+        <g>
+          {/* Crouching / kneeling silhouette */}
+          <circle
+            cx={camX - 10}
+            cy={lensY - 5}
+            r="7"
+            fill="var(--vk-bg-base)"
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.25"
+          />
+          <path
+            d={`M ${camX - 19} ${lensY + 5} L ${camX - 4} ${lensY + 5} L ${camX - 8} ${lensY + 34} L ${camX - 24} ${lensY + 34} Z`}
+            fill="var(--vk-bg-featured)"
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.25"
+          />
+          {/* Bent crouching legs */}
+          <polyline
+            points={`${camX - 19},${lensY + 34} ${camX - 26},${Math.min(groundY - 6, lensY + 48)} ${camX - 16},${groundY}`}
+            fill="none"
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.35"
+          />
+          <polyline
+            points={`${camX - 10},${lensY + 34} ${camX + 1},${Math.min(groundY - 12, lensY + 42)} ${camX - 2},${groundY}`}
+            fill="none"
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.35"
+          />
+          {/* Arm to camera */}
+          <path
+            d={`M ${camX - 5} ${lensY + 10} L ${camX + 4} ${lensY + 4}`}
+            fill="none"
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.25"
+          />
+        </g>
+      )}
+
+      {posture === "stand" && (
+        <g>
+          {/* Standing silhouette */}
+          <circle
+            cx={camX - 12}
+            cy={lensY - 6}
+            r="7.2"
+            fill="var(--vk-bg-base)"
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.25"
+          />
+          <path
+            d={`M ${camX - 20} ${lensY + 4} L ${camX - 5} ${lensY + 4} L ${camX - 2} ${lensY + 38} L ${camX - 23} ${lensY + 38} Z`}
+            fill="var(--vk-bg-featured)"
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.25"
+          />
+          <path
+            d={`M ${camX - 6} ${lensY + 9} L ${camX + 4} ${lensY + 6}`}
+            fill="none"
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.25"
+          />
+          <line
+            x1={camX - 16}
+            y1={lensY + 38}
+            x2={camX - 21}
+            y2={groundY}
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.35"
+          />
+          <line
+            x1={camX - 9}
+            y1={lensY + 38}
+            x2={camX - 4}
+            y2={groundY}
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.35"
+          />
+        </g>
+      )}
+
+      {posture === "high" && (
+        <g>
+          {/* High-angle overhead / raised-arm silhouette */}
+          <circle
+            cx={camX - 14}
+            cy={Math.min(groundY - 78, lensY + 20)}
+            r="7"
+            fill="var(--vk-bg-base)"
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.25"
+          />
+          <path
+            d={`M ${camX - 22} ${Math.min(groundY - 68, lensY + 30)} L ${camX - 7} ${Math.min(groundY - 68, lensY + 30)} L ${camX - 5} ${Math.min(groundY - 34, lensY + 64)} L ${camX - 24} ${Math.min(groundY - 34, lensY + 64)} Z`}
+            fill="var(--vk-bg-featured)"
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.25"
+          />
+          {/* Raised arms holding camera high */}
+          <polyline
+            points={`${camX - 8},${Math.min(groundY - 64, lensY + 34)} ${camX - 1},${lensY + 12} ${camX + 4},${lensY + 5}`}
+            fill="none"
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.25"
+          />
+          <line
+            x1={camX - 18}
+            y1={Math.min(groundY - 34, lensY + 64)}
+            x2={camX - 22}
+            y2={groundY}
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.35"
+          />
+          <line
+            x1={camX - 11}
+            y1={Math.min(groundY - 34, lensY + 64)}
+            x2={camX - 6}
+            y2={groundY}
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.35"
+          />
+        </g>
+      )}
+
+      {/* Rotatable Camera Body & Lens Barrel anchored at (lensX, lensY) */}
+      <g transform={`rotate(${(-pitchDeg).toFixed(1)} ${lensX} ${lensY})`}>
+        <rect
+          x={camX}
+          y={camY}
+          width="14"
+          height="12"
+          fill="var(--vk-bg-base)"
+          stroke="var(--vk-text-primary)"
+          strokeWidth="1.25"
+        />
+        <rect
+          x={camX + 3}
+          y={camY - 3.5}
+          width="6.5"
+          height="3.5"
+          fill="var(--vk-text-primary)"
+        />
+        <rect
+          x={camX + 14}
+          y={camY + 2}
+          width="7"
+          height="8"
+          fill="var(--vk-text-primary)"
+        />
+      </g>
+    </g>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Minimalist Geometric Subject Silhouettes (Stand / Sit / Crouch)            */
+/* -------------------------------------------------------------------------- */
+
+function SubjectFigure({
+  posture,
+  totalPxHeight,
+  aimPxHeight,
+}: {
+  posture: SubjectPostureId;
+  totalPxHeight: number;
+  aimPxHeight: number;
+}) {
+  const headR = 6.8;
+  const headCy = -(totalPxHeight - headR);
+
+  return (
+    <g>
+      {posture === "stand" && (
+        <>
+          <circle
+            cx="0"
+            cy={headCy}
+            r={headR}
+            fill="var(--vk-bg-base)"
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.35"
+          />
+          <path
+            d={`M -9 ${headCy + headR + 3} L 9 ${headCy + headR + 3} L 11 ${-totalPxHeight * 0.42} L -11 ${-totalPxHeight * 0.42} Z`}
+            fill="var(--vk-bg-base)"
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.35"
+            strokeLinejoin="miter"
+          />
+          <line
+            x1="-4.5"
+            y1={-totalPxHeight * 0.42}
+            x2="-5.5"
+            y2="0"
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.5"
+          />
+          <line
+            x1="4.5"
+            y1={-totalPxHeight * 0.42}
+            x2="5.5"
+            y2="0"
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.5"
+          />
+        </>
+      )}
+
+      {posture === "sit" && (
+        <>
+          {/* Minimalist geometric stool / seat */}
+          <line
+            x1="-12"
+            y1={-totalPxHeight * 0.34}
+            x2="12"
+            y2={-totalPxHeight * 0.34}
+            stroke="var(--vk-text-secondary)"
+            strokeWidth="1.2"
+          />
+          <line
+            x1="-8"
+            y1={-totalPxHeight * 0.34}
+            x2="-9"
+            y2="0"
+            stroke="var(--vk-text-secondary)"
+            strokeWidth="1.1"
+          />
+          <line
+            x1="8"
+            y1={-totalPxHeight * 0.34}
+            x2="9"
+            y2="0"
+            stroke="var(--vk-text-secondary)"
+            strokeWidth="1.1"
+          />
+          {/* Seated figure facing left toward camera */}
+          <circle
+            cx="2"
+            cy={headCy}
+            r={headR}
+            fill="var(--vk-bg-base)"
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.35"
+          />
+          <path
+            d={`M -6 ${headCy + headR + 3} L 10 ${headCy + headR + 3} L 10 ${-totalPxHeight * 0.35} L -6 ${-totalPxHeight * 0.35} Z`}
+            fill="var(--vk-bg-base)"
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.35"
+          />
+          {/* Bent knees & lower legs */}
+          <polyline
+            points={`-5,${-totalPxHeight * 0.35} -16,${-totalPxHeight * 0.31} -15,0`}
+            fill="none"
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.5"
+          />
+        </>
+      )}
+
+      {posture === "crouch" && (
+        <>
+          {/* Crouching figure */}
+          <circle
+            cx="-2"
+            cy={headCy}
+            r={headR}
+            fill="var(--vk-bg-base)"
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.35"
+          />
+          <path
+            d={`M -10 ${headCy + headR + 2} L 8 ${headCy + headR + 2} L 11 ${-totalPxHeight * 0.34} L -7 ${-totalPxHeight * 0.34} Z`}
+            fill="var(--vk-bg-base)"
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.35"
+          />
+          <polyline
+            points={`-5,${-totalPxHeight * 0.34} -14,${-totalPxHeight * 0.22} -6,0`}
+            fill="none"
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.5"
+          />
+          <polyline
+            points={`6,${-totalPxHeight * 0.34} 13,${-totalPxHeight * 0.16} 5,0`}
+            fill="none"
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.5"
+          />
+        </>
+      )}
+
+      {/* Eye / Aim Target Benchmark Dot */}
+      <circle
+        cx="0"
+        cy={-aimPxHeight}
+        r="2.6"
+        fill="var(--vk-accent-illustration)"
+        stroke="var(--vk-text-primary)"
+        strokeWidth="1"
+      />
+
+      {/* Base foot anchor dot */}
+      <circle
+        cx="0"
+        cy="0"
+        r="2.5"
+        fill="var(--vk-accent-signal)"
+        stroke="var(--vk-text-primary)"
+        strokeWidth="1.1"
+      />
+    </g>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Mini Viewfinder SVG (Framing & Horizon Preview)                            */
+/* -------------------------------------------------------------------------- */
+
+export function MiniViewfinderSvg({
+  aspectRatio,
+  framing,
+  subjectPosture,
+  locale,
+}: {
+  aspectRatio: number;
+  framing: FramingPerspectiveResult;
+  subjectPosture: SubjectPostureId;
+  locale: string;
+}) {
+  const uid = useId().replace(/:/g, "");
+  const clipId = `vk-vf-clip-${uid}`;
+
+  const frameW = 108;
+  const safeAspect = Math.max(1.1, Math.min(2.4, aspectRatio));
+  const frameH = Math.round(frameW / safeAspect);
+  const pad = 6;
+  const vbW = frameW + pad * 2;
+  const vbH = frameH + pad * 2;
+
+  const horizonY = pad + framing.horizonNormY * frameH;
+  const subjTopY = pad + framing.subjectTopNormY * frameH;
+  const subjBotY = pad + framing.subjectBottomNormY * frameH;
+  const subjH = Math.max(4, subjBotY - subjTopY);
+  const cx = pad + frameW / 2;
+
+  // Proportional geometric silhouette inside viewfinder
+  const headR = Math.max(1.5, Math.min(subjH * 0.11, 14));
+  const headCy = subjTopY + headR;
+  const shoulderW = Math.max(2.5, subjH * (subjectPosture === "stand" ? 0.14 : 0.18));
+  const torsoBotY =
+    subjTopY + subjH * (subjectPosture === "stand" ? 0.56 : 0.68);
+
+  return (
+    <svg
+      className="vk-edc-vf-svg"
+      viewBox={`0 0 ${vbW} ${vbH}`}
+      role="img"
+      aria-label={t(locale, "edc.dof.viewfinderAria")}
+    >
+      <defs>
+        <clipPath id={clipId}>
+          <rect x={pad} y={pad} width={frameW} height={frameH} />
+        </clipPath>
+      </defs>
+
+      {/* Frame background */}
+      <rect
+        x={pad}
+        y={pad}
+        width={frameW}
+        height={frameH}
+        fill="var(--vk-bg-surface)"
+        stroke="var(--vk-text-primary)"
+        strokeWidth="1.2"
+      />
+
+      <g clipPath={`url(#${clipId})`}>
+        {/* Subtle ground tint below horizon */}
+        <rect
+          x={pad}
+          y={horizonY}
+          width={frameW}
+          height={Math.max(0, pad + frameH - horizonY + 80)}
+          fill="var(--vk-bg-featured)"
+        />
+
+        {/* Rule of thirds hairlines */}
+        <line
+          x1={pad + frameW / 3}
+          y1={pad}
+          x2={pad + frameW / 3}
+          y2={pad + frameH}
+          stroke="var(--vk-border-default)"
+          strokeWidth="0.6"
+        />
+        <line
+          x1={pad + (frameW * 2) / 3}
+          y1={pad}
+          x2={pad + (frameW * 2) / 3}
+          y2={pad + frameH}
+          stroke="var(--vk-border-default)"
+          strokeWidth="0.6"
+        />
+        <line
+          x1={pad}
+          y1={pad + frameH / 3}
+          x2={pad + frameW}
+          y2={pad + frameH / 3}
+          stroke="var(--vk-border-default)"
+          strokeWidth="0.6"
+        />
+        <line
+          x1={pad}
+          y1={pad + (frameH * 2) / 3}
+          x2={pad + frameW}
+          y2={pad + (frameH * 2) / 3}
+          stroke="var(--vk-border-default)"
+          strokeWidth="0.6"
+        />
+
+        {/* Horizon line (Desk Blue editorial auxiliary) */}
+        <line
+          x1={pad}
+          y1={horizonY}
+          x2={pad + frameW}
+          y2={horizonY}
+          stroke="var(--vk-accent-illustration)"
+          strokeWidth="1.2"
+          strokeDasharray="3 2"
+        />
+
+        {/* Subject framing silhouette */}
+        <g>
+          <circle
+            cx={cx}
+            cy={headCy}
+            r={headR}
+            fill="var(--vk-bg-base)"
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.1"
+          />
+          <path
+            d={`M ${cx - shoulderW} ${headCy + headR + 1} L ${cx + shoulderW} ${headCy + headR + 1} L ${cx + shoulderW * 1.15} ${torsoBotY} L ${cx - shoulderW * 1.15} ${torsoBotY} Z`}
+            fill="var(--vk-bg-base)"
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.1"
+          />
+          <line
+            x1={cx - shoulderW * 0.45}
+            y1={torsoBotY}
+            x2={cx - shoulderW * 0.55}
+            y2={subjBotY}
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.2"
+          />
+          <line
+            x1={cx + shoulderW * 0.45}
+            y1={torsoBotY}
+            x2={cx + shoulderW * 0.55}
+            y2={subjBotY}
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.2"
+          />
+        </g>
+      </g>
+
+      {/* Center focus bracket */}
+      <line
+        x1={cx - 4}
+        y1={pad + frameH / 2}
+        x2={cx + 4}
+        y2={pad + frameH / 2}
+        stroke="var(--vk-accent-signal)"
+        strokeWidth="1.2"
+      />
+      <line
+        x1={cx}
+        y1={pad + frameH / 2 - 4}
+        x2={cx}
+        y2={pad + frameH / 2 + 4}
+        stroke="var(--vk-accent-signal)"
+        strokeWidth="1.2"
+      />
+    </svg>
+  );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Main Interactive DoF Scene / Scale SVG Canvas                              */
+/* -------------------------------------------------------------------------- */
 
 export interface DofSceneCanvasProps {
   viewMode: DofViewMode;
   maxScaleM: number;
-  focusDistanceM: number;
+  /** Horizontal ground distance from camera to subject (m). */
+  groundDistanceM: number;
+  /** Effective optical focus distance (slant distance when autoAim is ON). */
+  effectiveFocusDistanceM: number;
   nearLimitM: number;
   farLimitM: number;
   hyperfocalM: number;
@@ -122,21 +689,27 @@ export interface DofSceneCanvasProps {
   fovVerticalDeg: number;
   focalLengthMm: number;
   aperture: number;
+  cameraHeightM: number;
+  subjectPosture: SubjectPostureId;
+  pitchDeg: number;
+  autoAim: boolean;
   showBgRef: boolean;
   bgDistanceM: number;
   bgBlur: BackgroundBlurResult;
   locale: string;
-  onChangeFocusDistance: (meters: number) => void;
+  onChangeGroundDistance: (meters: number) => void;
+  onChangeCameraHeight: (heightM: number) => void;
   onChangeBgDistance: (meters: number) => void;
   onSnapHyperfocal: () => void;
 }
 
-type DragTarget = "subject" | "bg" | null;
+type DragTarget = "subject" | "bg" | "camera" | null;
 
 export default function DofSceneCanvas({
   viewMode,
   maxScaleM,
-  focusDistanceM,
+  groundDistanceM,
+  effectiveFocusDistanceM,
   nearLimitM,
   farLimitM,
   hyperfocalM,
@@ -146,11 +719,16 @@ export default function DofSceneCanvas({
   fovVerticalDeg,
   focalLengthMm,
   aperture,
+  cameraHeightM,
+  subjectPosture,
+  pitchDeg,
+  autoAim,
   showBgRef,
   bgDistanceM,
   bgBlur,
   locale,
-  onChangeFocusDistance,
+  onChangeGroundDistance,
+  onChangeCameraHeight,
   onChangeBgDistance,
   onSnapHyperfocal,
 }: DofSceneCanvasProps) {
@@ -162,16 +740,36 @@ export default function DofSceneCanvas({
   const [dragTarget, setDragTarget] = useState<DragTarget>(null);
 
   const vbW = 600;
-  const vbH = viewMode === "scene" ? 268 : 150;
-  const axisStart = 78;
+  const vbH = viewMode === "scene" ? 280 : 150;
+  const axisStart = 84;
   const axisEnd = 568;
   const axisW = axisEnd - axisStart;
 
   const sceneTop = 36;
-  const groundY = 194;
-  const rulerY = viewMode === "scene" ? 214 : 84;
-  const lensX = 72;
-  const lensY = 114;
+  const groundY = 204;
+  const rulerY = viewMode === "scene" ? 226 : 84;
+  const lensX = 76;
+
+  // Vertical height scale: 0m -> groundY (204), 2.6m -> sceneTop + 16 (52)
+  const heightTopY = sceneTop + 16;
+  const pxPerMeterY = (groundY - heightTopY) / MAX_CAMERA_HEIGHT_M;
+  const heightToY = (hM: number) =>
+    groundY - Math.max(0, Math.min(MAX_CAMERA_HEIGHT_M, hM)) * pxPerMeterY;
+  const yToHeight = (svgY: number) => {
+    const raw = (groundY - svgY) / pxPerMeterY;
+    const clamped = Math.max(
+      MIN_CAMERA_HEIGHT_M,
+      Math.min(MAX_CAMERA_HEIGHT_M, raw),
+    );
+    return Math.round(clamped * 20) / 20; // 0.05m steps
+  };
+
+  const lensY = heightToY(cameraHeightM);
+  const camPosture = matchCameraPosture(cameraHeightM);
+  const subjPreset = getSubjectPosturePreset(subjectPosture);
+  const subjTotalPx = subjPreset.heightM * pxPerMeterY;
+  const subjAimPx = subjPreset.aimHeightM * pxPerMeterY;
+  const subjAimY = groundY - subjAimPx;
 
   const safeMaxScaleM = Math.max(DEFAULT_MAX_FOCUS_M, maxScaleM);
   const rulerTicks = getRulerTicks(safeMaxScaleM);
@@ -181,21 +779,30 @@ export default function DofSceneCanvas({
     return axisStart + focusToSlider(meters, safeMaxScaleM) * axisW;
   };
 
-  const clientXToMeters = (clientX: number): number => {
+  const clientToSvgPoint = (
+    clientX: number,
+    clientY: number,
+  ): { x: number; y: number } => {
     const svg = svgRef.current;
-    if (!svg) return focusDistanceM;
-    let svgX: number;
+    if (!svg) return { x: axisStart, y: lensY };
     const ctm = svg.getScreenCTM();
     if (ctm) {
       const pt = svg.createSVGPoint();
       pt.x = clientX;
-      pt.y = 0;
-      svgX = pt.matrixTransform(ctm.inverse()).x;
-    } else {
-      const rect = svg.getBoundingClientRect();
-      svgX = ((clientX - rect.left) / Math.max(rect.width, 1)) * vbW;
+      pt.y = clientY;
+      const mapped = pt.matrixTransform(ctm.inverse());
+      return { x: mapped.x, y: mapped.y };
     }
-    const norm = Math.max(0, Math.min(1, (svgX - axisStart) / axisW));
+    const rect = svg.getBoundingClientRect();
+    return {
+      x: ((clientX - rect.left) / Math.max(rect.width, 1)) * vbW,
+      y: ((clientY - rect.top) / Math.max(rect.height, 1)) * vbH,
+    };
+  };
+
+  const clientXToMeters = (clientX: number): number => {
+    const { x } = clientToSvgPoint(clientX, 0);
+    const norm = Math.max(0, Math.min(1, (x - axisStart) / axisW));
     return sliderToFocus(norm, safeMaxScaleM);
   };
 
@@ -207,11 +814,13 @@ export default function DofSceneCanvas({
     e.stopPropagation();
     e.currentTarget.setPointerCapture(e.pointerId);
     setDragTarget(target);
-    const meters = clientXToMeters(e.clientX);
-    if (target === "subject") {
-      onChangeFocusDistance(meters);
+    if (target === "camera") {
+      const { y } = clientToSvgPoint(e.clientX, e.clientY);
+      onChangeCameraHeight(yToHeight(y));
+    } else if (target === "subject") {
+      onChangeGroundDistance(clientXToMeters(e.clientX));
     } else {
-      onChangeBgDistance(Math.max(focusDistanceM, meters));
+      onChangeBgDistance(Math.max(groundDistanceM, clientXToMeters(e.clientX)));
     }
   };
 
@@ -221,11 +830,13 @@ export default function DofSceneCanvas({
   ) => {
     if (dragTarget !== target) return;
     e.preventDefault();
-    const meters = clientXToMeters(e.clientX);
-    if (target === "subject") {
-      onChangeFocusDistance(meters);
+    if (target === "camera") {
+      const { y } = clientToSvgPoint(e.clientX, e.clientY);
+      onChangeCameraHeight(yToHeight(y));
+    } else if (target === "subject") {
+      onChangeGroundDistance(clientXToMeters(e.clientX));
     } else {
-      onChangeBgDistance(Math.max(focusDistanceM, meters));
+      onChangeBgDistance(Math.max(groundDistanceM, clientXToMeters(e.clientX)));
     }
   };
 
@@ -238,33 +849,60 @@ export default function DofSceneCanvas({
     }
   };
 
+  const handleCameraKeyDown = (e: React.KeyboardEvent<SVGGElement>) => {
+    const step = e.shiftKey ? 0.2 : 0.05;
+    if (e.key === "ArrowUp" || e.key === "ArrowRight") {
+      e.preventDefault();
+      onChangeCameraHeight(
+        Math.min(
+          MAX_CAMERA_HEIGHT_M,
+          Math.round((cameraHeightM + step) * 20) / 20,
+        ),
+      );
+    } else if (e.key === "ArrowDown" || e.key === "ArrowLeft") {
+      e.preventDefault();
+      onChangeCameraHeight(
+        Math.max(
+          MIN_CAMERA_HEIGHT_M,
+          Math.round((cameraHeightM - step) * 20) / 20,
+        ),
+      );
+    } else if (e.key === "Home") {
+      e.preventDefault();
+      onChangeCameraHeight(MIN_CAMERA_HEIGHT_M);
+    } else if (e.key === "End") {
+      e.preventDefault();
+      onChangeCameraHeight(MAX_CAMERA_HEIGHT_M);
+    }
+  };
+
   const handleSubjectKeyDown = (e: React.KeyboardEvent<SVGGElement>) => {
     const step = e.shiftKey ? 0.06 : 0.015;
-    const curNorm = focusToSlider(focusDistanceM, safeMaxScaleM);
+    const curNorm = focusToSlider(groundDistanceM, safeMaxScaleM);
     if (e.key === "ArrowRight" || e.key === "ArrowUp") {
       e.preventDefault();
-      onChangeFocusDistance(
+      onChangeGroundDistance(
         sliderToFocus(Math.min(1, curNorm + step), safeMaxScaleM),
       );
     } else if (e.key === "ArrowLeft" || e.key === "ArrowDown") {
       e.preventDefault();
-      onChangeFocusDistance(
+      onChangeGroundDistance(
         sliderToFocus(Math.max(0, curNorm - step), safeMaxScaleM),
       );
     } else if (e.key === "Home") {
       e.preventDefault();
-      onChangeFocusDistance(MIN_FOCUS_M);
+      onChangeGroundDistance(MIN_FOCUS_M);
     } else if (e.key === "End") {
       e.preventDefault();
-      onChangeFocusDistance(safeMaxScaleM);
+      onChangeGroundDistance(safeMaxScaleM);
     }
   };
 
   const handleBgKeyDown = (e: React.KeyboardEvent<SVGGElement>) => {
     const step = e.shiftKey ? 0.06 : 0.015;
-    const effectiveBg = Math.max(focusDistanceM, bgDistanceM);
+    const effectiveBg = Math.max(groundDistanceM, bgDistanceM);
     const curNorm = focusToSlider(effectiveBg, safeMaxScaleM);
-    const minNorm = focusToSlider(focusDistanceM, safeMaxScaleM);
+    const minNorm = focusToSlider(groundDistanceM, safeMaxScaleM);
     if (e.key === "ArrowRight" || e.key === "ArrowUp") {
       e.preventDefault();
       onChangeBgDistance(
@@ -274,31 +912,59 @@ export default function DofSceneCanvas({
       e.preventDefault();
       onChangeBgDistance(
         Math.max(
-          focusDistanceM,
+          groundDistanceM,
           sliderToFocus(Math.max(minNorm, curNorm - step), safeMaxScaleM),
         ),
       );
     } else if (e.key === "Home") {
       e.preventDefault();
-      onChangeBgDistance(focusDistanceM);
+      onChangeBgDistance(groundDistanceM);
     } else if (e.key === "End") {
       e.preventDefault();
       onChangeBgDistance(safeMaxScaleM);
     }
   };
 
-  // Mapped X positions
+  // Horizontal positions along the log ruler
   const xNear = toX(nearLimitM);
-  const xFocus = toX(focusDistanceM);
+  const xFocus = toX(groundDistanceM);
   const xFar = isInfinite ? axisEnd : toX(farLimitM);
   const hyperInView = hyperfocalM <= safeMaxScaleM;
   const xHyper = hyperInView ? toX(hyperfocalM) : axisEnd;
-  const effectiveBgM = Math.max(focusDistanceM, bgDistanceM);
+  const effectiveBgM = Math.max(groundDistanceM, bgDistanceM);
   const xBg = toX(effectiveBgM);
 
-  const zoneW = Math.max(2, xFar - xNear);
   const frontW = Math.max(0, xFocus - xNear);
   const rearW = Math.max(0, xFar - xFocus);
+
+  // Visual pitch angle in SVG screen space:
+  // When Auto-Aim is ON, aim directly through subject's eye/aim point on the log axis;
+  // when manual, follow the user's exact pitchDeg slider.
+  const visualPitchRad = autoAim
+    ? Math.atan2(lensY - subjAimY, Math.max(24, xFocus - lensX))
+    : (pitchDeg * Math.PI) / 180;
+  const visualPitchDeg = (visualPitchRad * 180) / Math.PI;
+
+  // Tilted FoV cone & tilted DoF planes (strictly perpendicular to optical axis)
+  const fovPolyPoints =
+    viewMode === "scene"
+      ? buildTiltedFovPolygon(lensX, lensY, visualPitchRad, fovVerticalDeg)
+      : "";
+
+  const nearSeg = getTiltedPlaneSegment(xNear, lensX, lensY, visualPitchRad);
+  const focusSeg = getTiltedPlaneSegment(xFocus, lensX, lensY, visualPitchRad);
+  const farSeg = getTiltedPlaneSegment(
+    isInfinite ? axisEnd + 240 : xFar,
+    lensX,
+    lensY,
+    visualPitchRad,
+  );
+
+  const tiltedZonePoints = `${nearSeg.ax.toFixed(1)},${nearSeg.ay.toFixed(1)} ${farSeg.ax.toFixed(1)},${farSeg.ay.toFixed(1)} ${farSeg.bx.toFixed(1)},${farSeg.by.toFixed(1)} ${nearSeg.bx.toFixed(1)},${nearSeg.by.toFixed(1)}`;
+
+  // Optical axis far endpoint
+  const axisRayEndX = lensX + Math.cos(visualPitchRad) * 900;
+  const axisRayEndY = lensY - Math.sin(visualPitchRad) * 900;
 
   // Anti-overlap label positioning for Dn / Df
   const minDnDfGap = 92;
@@ -312,7 +978,7 @@ export default function DofSceneCanvas({
   }
 
   // Anti-overlap for top row: Subject s pill vs Hyperfocal H button
-  const sPillHalfW = 46;
+  const sPillHalfW = 48;
   const sLabelX = Math.max(
     axisStart + sPillHalfW,
     Math.min(axisEnd - sPillHalfW, xFocus),
@@ -334,18 +1000,6 @@ export default function DofSceneCanvas({
   }
 
   const bgLabelX = Math.max(axisStart + 34, Math.min(axisEnd - 34, xBg));
-
-  const fovConePath =
-    viewMode === "scene"
-      ? buildFovConePath(
-          lensX,
-          lensY,
-          fovVerticalDeg,
-          sceneTop,
-          groundY,
-          axisEnd,
-        )
-      : "";
 
   const bgOpacity =
     bgBlur.level === "sharp" ? 1 : bgBlur.level === "mild" ? 0.76 : 0.56;
@@ -390,7 +1044,7 @@ export default function DofSceneCanvas({
       {/* ================================================================== */}
       {viewMode === "scene" && (
         <g>
-          {/* Subtle scene frame background & ground baseline */}
+          {/* Scene frame background */}
           <rect
             x={axisStart}
             y={sceneTop}
@@ -418,41 +1072,73 @@ export default function DofSceneCanvas({
             );
           })}
 
-          {/* Dynamic Field of View Cone (Desk Blue editorial auxiliary) */}
-          <path
-            d={fovConePath}
-            fill="var(--vk-accent-illustration)"
-            fillOpacity="0.11"
-            stroke="var(--vk-accent-illustration)"
-            strokeWidth="1"
-            strokeDasharray="4 3"
-          />
+          {/* Clipped Optical Geometry: Tilted FoV Cone, Optical Axis & Tilted DoF Band */}
+          <g clipPath={`url(#${sceneClipId})`}>
+            {/* Tilted Vertical FoV Cone (Desk Blue editorial auxiliary) */}
+            <polygon
+              points={fovPolyPoints}
+              fill="var(--vk-accent-illustration)"
+              fillOpacity="0.1"
+              stroke="var(--vk-accent-illustration)"
+              strokeWidth="1"
+              strokeDasharray="4 3"
+            />
 
-          {/* Optical center axis hairline */}
-          <line
-            x1={lensX}
-            y1={lensY}
-            x2={axisEnd}
-            y2={lensY}
-            stroke="var(--vk-accent-illustration)"
-            strokeOpacity="0.45"
-            strokeWidth="0.85"
-            strokeDasharray="3 4"
-          />
+            {/* Tilted Signal Yellow In-Focus Band (strictly perpendicular to optical axis) */}
+            <polygon
+              points={tiltedZonePoints}
+              fill="var(--vk-accent-signal)"
+              fillOpacity="0.25"
+            />
 
-          {/* Dynamic In-Focus Zone (Signal Yellow band: Dn -> Df) */}
-          <rect
-            x={xNear}
-            y={sceneTop}
-            width={zoneW}
-            height={groundY - sceneTop}
-            fill="var(--vk-accent-signal)"
-            fillOpacity="0.24"
-          />
+            {/* Tilted Dn & Df boundary dashed lines */}
+            <line
+              x1={nearSeg.ax}
+              y1={nearSeg.ay}
+              x2={nearSeg.bx}
+              y2={nearSeg.by}
+              stroke="var(--vk-text-primary)"
+              strokeWidth="1"
+              strokeDasharray="3 3"
+            />
+            {!isInfinite && (
+              <line
+                x1={farSeg.ax}
+                y1={farSeg.ay}
+                x2={farSeg.bx}
+                y2={farSeg.by}
+                stroke="var(--vk-text-primary)"
+                strokeWidth="1"
+                strokeDasharray="3 3"
+              />
+            )}
+
+            {/* Tilted Focus Plane solid line */}
+            <line
+              x1={focusSeg.ax}
+              y1={focusSeg.ay}
+              x2={focusSeg.bx}
+              y2={focusSeg.by}
+              stroke="var(--vk-text-primary)"
+              strokeWidth="1.4"
+            />
+
+            {/* Optical center axis dashed line (Desk Blue) */}
+            <line
+              x1={lensX}
+              y1={lensY}
+              x2={axisRayEndX}
+              y2={axisRayEndY}
+              stroke="var(--vk-accent-illustration)"
+              strokeOpacity="0.75"
+              strokeWidth="1.1"
+              strokeDasharray="4 3"
+            />
+          </g>
 
           {/* Ground baseline */}
           <line
-            x1={12}
+            x1={10}
             y1={groundY}
             x2={axisEnd + 10}
             y2={groundY}
@@ -460,120 +1146,97 @@ export default function DofSceneCanvas({
             strokeWidth="1.2"
           />
 
-          {/* Left Anchor: Minimalist Geometric Photographer + Camera + Lens */}
-          <g aria-hidden="true">
-            {/* Standing photographer geometric silhouette (1px ink linework) */}
-            {/* Head */}
-            <circle
-              cx="35"
-              cy="104"
-              r="7.5"
-              fill="var(--vk-bg-base)"
-              stroke="var(--vk-text-primary)"
-              strokeWidth="1.25"
+          {/* Left Camera Height Guide Hairline */}
+          <line
+            x1="14"
+            y1={heightTopY}
+            x2="14"
+            y2={groundY}
+            stroke="var(--vk-border-default)"
+            strokeWidth="1"
+          />
+          <line
+            x1="11"
+            y1={lensY}
+            x2="20"
+            y2={lensY}
+            stroke="var(--vk-text-primary)"
+            strokeWidth="1.2"
+          />
+          <text
+            x="16"
+            y={Math.max(sceneTop + 10, lensY - 6)}
+            fill="var(--vk-text-secondary)"
+            fontSize="8.5"
+            fontFamily="var(--vk-font-mono)"
+          >
+            {`${cameraHeightM.toFixed(2)}m`}
+          </text>
+
+          {/* Left Draggable Anchor: Photographer + Camera (Vertical Height Drag) */}
+          <g
+            className="vk-edc-draggable-y"
+            data-active={dragTarget === "camera"}
+            role="slider"
+            tabIndex={0}
+            aria-orientation="vertical"
+            aria-label={t(locale, "edc.dof.cameraSliderLabel")}
+            aria-valuemin={MIN_CAMERA_HEIGHT_M}
+            aria-valuemax={MAX_CAMERA_HEIGHT_M}
+            aria-valuenow={cameraHeightM}
+            aria-valuetext={`${cameraHeightM.toFixed(2)} m`}
+            onPointerDown={(e) => handlePointerDown("camera", e)}
+            onPointerMove={(e) => handlePointerMove("camera", e)}
+            onPointerUp={handlePointerUp}
+            onPointerCancel={handlePointerUp}
+            onKeyDown={handleCameraKeyDown}
+          >
+            {/* >=44px invisible touch/drag hit target */}
+            <rect
+              x={16}
+              y={sceneTop}
+              width={66}
+              height={groundY - sceneTop}
+              fill="transparent"
             />
-            {/* Torso */}
-            <path
-              d="M 27 115 L 43 115 L 46 148 L 24 148 Z"
-              fill="var(--vk-bg-featured)"
-              stroke="var(--vk-text-primary)"
-              strokeWidth="1.25"
-              strokeLinejoin="miter"
-            />
-            {/* Arms holding camera */}
-            <path
-              d="M 41 119 L 53 122 L 56 116"
+            <rect
+              className="vk-edc-focus-ring"
+              x={20}
+              y={Math.max(sceneTop + 2, lensY - 22)}
+              width={60}
+              height={Math.min(groundY - sceneTop - 4, groundY - Math.max(sceneTop + 2, lensY - 22))}
               fill="none"
-              stroke="var(--vk-text-primary)"
-              strokeWidth="1.25"
             />
-            {/* Legs */}
-            <line
-              x1="31"
-              y1="148"
-              x2="26"
-              y2={groundY}
-              stroke="var(--vk-text-primary)"
-              strokeWidth="1.35"
+            <PhotographerFigure
+              posture={camPosture}
+              lensX={lensX}
+              lensY={lensY}
+              groundY={groundY}
+              pitchDeg={visualPitchDeg}
             />
-            <line
-              x1="39"
-              y1="148"
-              x2="44"
-              y2={groundY}
-              stroke="var(--vk-text-primary)"
-              strokeWidth="1.35"
-            />
-            {/* Camera body */}
-            <rect
-              x="49"
-              y="107"
-              width="15"
-              height="13"
-              fill="var(--vk-bg-base)"
-              stroke="var(--vk-text-primary)"
-              strokeWidth="1.25"
-            />
-            {/* Viewfinder prism */}
-            <rect
-              x="53"
-              y="103"
-              width="7"
-              height="4"
-              fill="var(--vk-text-primary)"
-            />
-            {/* Lens barrel */}
-            <rect
-              x="64"
-              y="109"
-              width="8"
-              height="9"
-              fill="var(--vk-text-primary)"
-            />
-            {/* Optical focal spec label under photographer */}
-            <text
-              x="42"
-              y={groundY - 70}
-              textAnchor="middle"
-              fill="var(--vk-text-secondary)"
-              fontSize="9"
-              fontFamily="var(--vk-font-mono)"
-            >
-              {`${focalLengthMm}mm`}
-            </text>
-            <text
-              x="42"
-              y={groundY - 58}
-              textAnchor="middle"
-              fill="var(--vk-text-secondary)"
-              fontSize="9"
-              fontFamily="var(--vk-font-mono)"
-            >
-              {`f/${aperture >= 10 && Number.isInteger(aperture) ? aperture : aperture.toFixed(1)}`}
-            </text>
           </g>
 
-          {/* Dn & Df boundary vertical dashed lines */}
-          <line
-            x1={xNear}
-            y1={sceneTop}
-            x2={xNear}
-            y2={rulerY + 6}
-            stroke="var(--vk-text-primary)"
-            strokeWidth="1"
-            strokeDasharray="3 3"
-          />
-          {!isInfinite && (
-            <line
-              x1={xFar}
-              y1={sceneTop}
-              x2={xFar}
-              y2={rulerY + 6}
-              stroke="var(--vk-text-primary)"
-              strokeWidth="1"
-              strokeDasharray="3 3"
-            />
-          )}
+          {/* Compact lens spec & pitch badge below left ground */}
+          <text
+            x="44"
+            y={groundY + 15}
+            textAnchor="middle"
+            fill="var(--vk-text-secondary)"
+            fontSize="9"
+            fontFamily="var(--vk-font-mono)"
+          >
+            {`${focalLengthMm}mm f/${aperture >= 10 && Number.isInteger(aperture) ? aperture : aperture.toFixed(1)}`}
+          </text>
+          <text
+            x="44"
+            y={groundY + 27}
+            textAnchor="middle"
+            fill="var(--vk-text-secondary)"
+            fontSize="8.5"
+            fontFamily="var(--vk-font-mono)"
+          >
+            {`${pitchDeg > 0.05 ? "+" : ""}${pitchDeg.toFixed(1)}°`}
+          </text>
 
           {/* Hyperfocal vertical dashed line when inside scale */}
           {hyperInView && (
@@ -600,7 +1263,7 @@ export default function DofSceneCanvas({
                 strokeWidth="2.5"
               />
               <polygon
-                points={`${axisEnd + 9},${lensY} ${axisEnd + 1},${lensY - 5} ${axisEnd + 1},${lensY + 5}`}
+                points={`${axisEnd + 9},${(sceneTop + groundY) / 2} ${axisEnd + 1},${(sceneTop + groundY) / 2 - 5} ${axisEnd + 1},${(sceneTop + groundY) / 2 + 5}`}
                 fill="var(--vk-text-primary)"
               />
               <rect
@@ -635,7 +1298,7 @@ export default function DofSceneCanvas({
               role="slider"
               tabIndex={0}
               aria-label={t(locale, "edc.dof.bgSliderLabel")}
-              aria-valuemin={focusDistanceM}
+              aria-valuemin={groundDistanceM}
               aria-valuemax={safeMaxScaleM}
               aria-valuenow={effectiveBgM}
               aria-valuetext={`${formatDistanceMeters(effectiveBgM)} (${t(locale, `edc.dof.bgStatus.${bgBlur.level}`)})`}
@@ -645,7 +1308,6 @@ export default function DofSceneCanvas({
               onPointerCancel={handlePointerUp}
               onKeyDown={handleBgKeyDown}
             >
-              {/* >=44px invisible touch/drag hit target */}
               <rect
                 x={-24}
                 y={-114}
@@ -653,7 +1315,6 @@ export default function DofSceneCanvas({
                 height={136}
                 fill="transparent"
               />
-              {/* Focus ring highlight for keyboard navigation */}
               <rect
                 className="vk-edc-focus-ring"
                 x={-20}
@@ -662,7 +1323,6 @@ export default function DofSceneCanvas({
                 height={98}
                 fill="none"
               />
-              {/* Background geometric building + tree silhouette */}
               <g
                 filter={
                   bgBlur.svgBlurStdDev > 0
@@ -671,7 +1331,6 @@ export default function DofSceneCanvas({
                 }
                 opacity={bgOpacity}
               >
-                {/* Minimalist geometric building */}
                 <rect
                   x="-15"
                   y="-76"
@@ -713,7 +1372,6 @@ export default function DofSceneCanvas({
                   stroke="var(--vk-text-secondary)"
                   strokeWidth="0.9"
                 />
-                {/* Minimalist geometric tree */}
                 <line
                   x1="10"
                   y1="-22"
@@ -729,7 +1387,6 @@ export default function DofSceneCanvas({
                   strokeWidth="1.1"
                 />
               </g>
-              {/* Ruler alignment tick */}
               <line
                 x1="0"
                 y1="0"
@@ -748,7 +1405,7 @@ export default function DofSceneCanvas({
             </g>
           )}
 
-          {/* Background distance tag (kept unblurred for crisp legibility) */}
+          {/* Background distance tag */}
           {showBgRef && (
             <g pointerEvents="none">
               <rect
@@ -783,8 +1440,8 @@ export default function DofSceneCanvas({
             aria-label={t(locale, "edc.dof.subjectSliderLabel")}
             aria-valuemin={MIN_FOCUS_M}
             aria-valuemax={safeMaxScaleM}
-            aria-valuenow={focusDistanceM}
-            aria-valuetext={formatDistanceMeters(focusDistanceM)}
+            aria-valuenow={groundDistanceM}
+            aria-valuetext={formatDistanceMeters(effectiveFocusDistanceM)}
             onPointerDown={(e) => handlePointerDown("subject", e)}
             onPointerMove={(e) => handlePointerMove("subject", e)}
             onPointerUp={handlePointerUp}
@@ -799,66 +1456,28 @@ export default function DofSceneCanvas({
               height={groundY - sceneTop + 28}
               fill="transparent"
             />
-            {/* Keyboard focus-visible ring */}
             <rect
               className="vk-edc-focus-ring"
-              x={-16}
-              y={-82}
-              width={32}
-              height={84}
+              x={-18}
+              y={-subjTotalPx - 6}
+              width={36}
+              height={subjTotalPx + 8}
               fill="none"
             />
-            {/* Focus plane vertical axis */}
+            <SubjectFigure
+              posture={subjectPosture}
+              totalPxHeight={subjTotalPx}
+              aimPxHeight={subjAimPx}
+            />
+            {/* Ground-to-ruler alignment tick */}
             <line
               x1="0"
-              y1={-(groundY - sceneTop)}
+              y1="2"
               x2="0"
-              y2={rulerY - groundY}
+              y2={rulerY - groundY - 6}
               stroke="var(--vk-text-primary)"
-              strokeWidth="1.5"
+              strokeWidth="1.2"
             />
-            {/* Minimalist geometric human silhouette (1px black ink outline) */}
-            <circle
-              cx="0"
-              cy="-68"
-              r="7"
-              fill="var(--vk-bg-base)"
-              stroke="var(--vk-text-primary)"
-              strokeWidth="1.35"
-            />
-            <path
-              d="M -9 -57 L 9 -57 L 11 -26 L -11 -26 Z"
-              fill="var(--vk-bg-base)"
-              stroke="var(--vk-text-primary)"
-              strokeWidth="1.35"
-              strokeLinejoin="miter"
-            />
-            <line
-              x1="-4.5"
-              y1="-26"
-              x2="-5.5"
-              y2="0"
-              stroke="var(--vk-text-primary)"
-              strokeWidth="1.5"
-            />
-            <line
-              x1="4.5"
-              y1="-26"
-              x2="5.5"
-              y2="0"
-              stroke="var(--vk-text-primary)"
-              strokeWidth="1.5"
-            />
-            {/* Base foot anchor dot */}
-            <circle
-              cx="0"
-              cy="0"
-              r="2.5"
-              fill="var(--vk-accent-signal)"
-              stroke="var(--vk-text-primary)"
-              strokeWidth="1.1"
-            />
-            {/* Bottom ruler drag handle cursor */}
             <polygon
               points={`0,${rulerY - groundY - 6} -5,${rulerY - groundY - 13} 5,${rulerY - groundY - 13}`}
               fill="var(--vk-text-primary)"
@@ -867,7 +1486,6 @@ export default function DofSceneCanvas({
 
           {/* Anti-overlap Dn & Df tags (Row 2 inside scene top) */}
           <g pointerEvents="none">
-            {/* Dn badge + leader */}
             {Math.abs(dnLabelX - xNear) > 2 && (
               <line
                 x1={xNear}
@@ -898,7 +1516,6 @@ export default function DofSceneCanvas({
               {`Dn ${formatDistanceMeters(nearLimitM)}`}
             </text>
 
-            {/* Df badge + leader (only when finite) */}
             {!isInfinite && (
               <>
                 {Math.abs(dfLabelX - xFar) > 2 && (
@@ -941,7 +1558,6 @@ export default function DofSceneCanvas({
       {/* ================================================================== */}
       {viewMode === "scale" && (
         <g>
-          {/* Compact camera icon block on left */}
           <rect
             x="16"
             y={rulerY - 12}
@@ -969,7 +1585,6 @@ export default function DofSceneCanvas({
             {`${focalLengthMm}mm`}
           </text>
 
-          {/* Dn / Df boundaries & anti-overlap labels */}
           <line
             x1={xNear}
             y1={rulerY - 22}
@@ -1032,7 +1647,6 @@ export default function DofSceneCanvas({
             </g>
           )}
 
-          {/* Hyperfocal marker line */}
           {hyperInView && (
             <line
               x1={xHyper}
@@ -1045,7 +1659,6 @@ export default function DofSceneCanvas({
             />
           )}
 
-          {/* Background tick in scale mode */}
           {showBgRef && (
             <g
               className="vk-edc-draggable"
@@ -1054,7 +1667,7 @@ export default function DofSceneCanvas({
               role="slider"
               tabIndex={0}
               aria-label={t(locale, "edc.dof.bgSliderLabel")}
-              aria-valuemin={focusDistanceM}
+              aria-valuemin={groundDistanceM}
               aria-valuemax={safeMaxScaleM}
               aria-valuenow={effectiveBgM}
               aria-valuetext={formatDistanceMeters(effectiveBgM)}
@@ -1097,7 +1710,6 @@ export default function DofSceneCanvas({
       {/* SHARED TOP BAR: SUBJECT FOCUS PILL & CLICKABLE HYPERFOCAL (H)      */}
       {/* ================================================================== */}
       <g>
-        {/* Subject focus pill */}
         <g pointerEvents="none">
           <rect
             x={sLabelX - sPillHalfW}
@@ -1115,11 +1727,10 @@ export default function DofSceneCanvas({
             fontWeight="600"
             fontFamily="var(--vk-font-mono)"
           >
-            {`s = ${formatDistanceMeters(focusDistanceM)}`}
+            {`s = ${formatDistanceMeters(effectiveFocusDistanceM)}`}
           </text>
         </g>
 
-        {/* Clickable Hyperfocal H Snap Button */}
         <g
           className="vk-edc-hyper-btn"
           role="button"
@@ -1169,7 +1780,6 @@ export default function DofSceneCanvas({
       {/* SHARED BOTTOM LOGARITHMIC OPTICAL RULER                            */}
       {/* ================================================================== */}
       <g>
-        {/* Base optical axis */}
         <line
           x1={axisStart}
           y1={rulerY}
@@ -1179,7 +1789,6 @@ export default function DofSceneCanvas({
           strokeWidth="1.5"
         />
 
-        {/* In-focus ruler band (Front + Rear DoF) */}
         <rect
           x={xNear}
           y={rulerY - 6}
@@ -1201,7 +1810,6 @@ export default function DofSceneCanvas({
           strokeWidth="1"
         />
 
-        {/* Scale-mode draggable focus handle on the ruler */}
         {viewMode === "scale" && (
           <g
             className="vk-edc-draggable"
@@ -1212,8 +1820,8 @@ export default function DofSceneCanvas({
             aria-label={t(locale, "edc.dof.subjectSliderLabel")}
             aria-valuemin={MIN_FOCUS_M}
             aria-valuemax={safeMaxScaleM}
-            aria-valuenow={focusDistanceM}
-            aria-valuetext={formatDistanceMeters(focusDistanceM)}
+            aria-valuenow={groundDistanceM}
+            aria-valuetext={formatDistanceMeters(effectiveFocusDistanceM)}
             onPointerDown={(e) => handlePointerDown("subject", e)}
             onPointerMove={(e) => handlePointerMove("subject", e)}
             onPointerUp={handlePointerUp}
@@ -1248,7 +1856,6 @@ export default function DofSceneCanvas({
           </g>
         )}
 
-        {/* Logarithmic ticks & labels */}
         {rulerTicks.map((tick) => {
           const tx = toX(tick);
           return (
@@ -1275,7 +1882,6 @@ export default function DofSceneCanvas({
           );
         })}
 
-        {/* Compact Front / Rear DoF percentage legend */}
         <g transform={`translate(${axisStart}, ${vbH - 12})`}>
           <rect
             x="0"

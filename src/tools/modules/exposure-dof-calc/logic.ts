@@ -691,6 +691,167 @@ export function calculateBackgroundBlur(params: {
 }
 
 /* -------------------------------------------------------------------------- */
+/* 2b. Camera Posture, Subject Posture, Pitch & Framing Perspective           */
+/* -------------------------------------------------------------------------- */
+
+export type CameraPostureId = "low" | "crouch" | "stand" | "high";
+export type SubjectPostureId = "stand" | "sit" | "crouch";
+export type PerspectiveAngleId = "lowAngle" | "eyeLevel" | "highAngle";
+export type ShotScaleId = "closeUp" | "medium" | "fullBody" | "wide";
+
+export interface CameraPosturePreset {
+  id: CameraPostureId;
+  heightM: number;
+}
+
+export interface SubjectPosturePreset {
+  id: SubjectPostureId;
+  heightM: number;
+  /** Eye / upper-chest target height used for auto-aim pitch calculation. */
+  aimHeightM: number;
+}
+
+export const MIN_CAMERA_HEIGHT_M = 0.2;
+export const MAX_CAMERA_HEIGHT_M = 2.6;
+export const MIN_PITCH_DEG = -45;
+export const MAX_PITCH_DEG = 45;
+
+export const CAMERA_POSTURE_PRESETS: readonly CameraPosturePreset[] = [
+  { id: "low", heightM: 0.35 },
+  { id: "crouch", heightM: 1.05 },
+  { id: "stand", heightM: 1.65 },
+  { id: "high", heightM: 2.3 },
+];
+
+export const SUBJECT_POSTURE_PRESETS: readonly SubjectPosturePreset[] = [
+  { id: "stand", heightM: 1.7, aimHeightM: 1.48 },
+  { id: "sit", heightM: 1.2, aimHeightM: 1.02 },
+  { id: "crouch", heightM: 1.0, aimHeightM: 0.84 },
+];
+
+export function matchCameraPosture(heightM: number): CameraPostureId {
+  if (heightM < 0.7) return "low";
+  if (heightM < 1.35) return "crouch";
+  if (heightM < 1.98) return "stand";
+  return "high";
+}
+
+export function getSubjectPosturePreset(
+  id: SubjectPostureId,
+): SubjectPosturePreset {
+  return (
+    SUBJECT_POSTURE_PRESETS.find((p) => p.id === id) ??
+    SUBJECT_POSTURE_PRESETS[0]
+  );
+}
+
+export interface CameraGeometryResult {
+  /** Auto-aim pitch angle in degrees (+ = upward / low-angle, - = downward / high-angle). */
+  autoPitchDeg: number;
+  /** Active pitch angle in degrees (auto or manual). */
+  effectivePitchDeg: number;
+  /** Slant (Euclidean) distance from camera lens to subject aim point in meters. */
+  slantDistanceM: number;
+  /** Effective focus distance passed to thin-lens DoF optics. */
+  effectiveFocusDistanceM: number;
+}
+
+export function calculateCameraGeometry(params: {
+  groundDistanceM: number;
+  cameraHeightM: number;
+  subjectAimHeightM: number;
+  autoAim: boolean;
+  manualPitchDeg: number;
+}): CameraGeometryResult {
+  const d = Math.max(params.groundDistanceM, 0.1);
+  const deltaH = params.subjectAimHeightM - params.cameraHeightM;
+  const rawAutoDeg = (Math.atan2(deltaH, d) * 180) / Math.PI;
+  const autoPitchDeg = Math.max(
+    MIN_PITCH_DEG,
+    Math.min(MAX_PITCH_DEG, rawAutoDeg),
+  );
+  const effectivePitchDeg = params.autoAim
+    ? autoPitchDeg
+    : Math.max(MIN_PITCH_DEG, Math.min(MAX_PITCH_DEG, params.manualPitchDeg));
+
+  const slantDistanceM = Math.hypot(d, deltaH);
+  const effectiveFocusDistanceM = params.autoAim ? slantDistanceM : d;
+
+  return {
+    autoPitchDeg,
+    effectivePitchDeg,
+    slantDistanceM,
+    effectiveFocusDistanceM,
+  };
+}
+
+export interface FramingPerspectiveResult {
+  /** Normalized horizon Y inside viewfinder (0 = top, 0.5 = center, 1 = bottom). */
+  horizonNormY: number;
+  /** Normalized subject head Y inside viewfinder. */
+  subjectTopNormY: number;
+  /** Normalized subject feet Y inside viewfinder. */
+  subjectBottomNormY: number;
+  /** Subject vertical height as a fraction of total viewfinder height. */
+  subjectHeightRatio: number;
+  perspectiveId: PerspectiveAngleId;
+  shotScaleId: ShotScaleId;
+}
+
+export function calculateFramingPerspective(params: {
+  fovVerticalDeg: number;
+  pitchDeg: number;
+  cameraHeightM: number;
+  subjectHeightM: number;
+  groundDistanceM: number;
+}): FramingPerspectiveResult {
+  const halfFovRad =
+    (Math.max(2, Math.min(140, params.fovVerticalDeg)) * Math.PI) / 360;
+  const tanHalfFov = Math.max(Math.tan(halfFovRad), 1e-4);
+  const pitchRad = (params.pitchDeg * Math.PI) / 180;
+  const d = Math.max(params.groundDistanceM, 0.1);
+
+  const projectElevationRad = (elevRad: number): number => {
+    const rel = Math.max(-1.42, Math.min(1.42, elevRad - pitchRad));
+    return 0.5 - Math.tan(rel) / (2 * tanHalfFov);
+  };
+
+  // Horizon is at elevation 0 rad
+  const horizonNormY = projectElevationRad(0);
+  const topElevRad = Math.atan2(params.subjectHeightM - params.cameraHeightM, d);
+  const botElevRad = Math.atan2(-params.cameraHeightM, d);
+
+  const subjectTopNormY = projectElevationRad(topElevRad);
+  const subjectBottomNormY = projectElevationRad(botElevRad);
+  const subjectHeightRatio = Math.max(0, subjectBottomNormY - subjectTopNormY);
+
+  const perspectiveId: PerspectiveAngleId =
+    params.pitchDeg > 6
+      ? "lowAngle"
+      : params.pitchDeg < -6
+        ? "highAngle"
+        : "eyeLevel";
+
+  const shotScaleId: ShotScaleId =
+    subjectHeightRatio >= 1.65
+      ? "closeUp"
+      : subjectHeightRatio >= 0.95
+        ? "medium"
+        : subjectHeightRatio >= 0.42
+          ? "fullBody"
+          : "wide";
+
+  return {
+    horizonNormY,
+    subjectTopNormY,
+    subjectBottomNormY,
+    subjectHeightRatio,
+    perspectiveId,
+    shotScaleId,
+  };
+}
+
+/* -------------------------------------------------------------------------- */
 /* 3. Cross-Format Equivalence (System A <-> System B)                        */
 /* -------------------------------------------------------------------------- */
 

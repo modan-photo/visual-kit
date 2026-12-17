@@ -15,14 +15,22 @@ import { t, tDynamic } from "@/i18n";
 import { getDocsForTool } from "@/core/content-tool-bridge";
 import type { ToolViewProps } from "@tools/types";
 import {
+  CAMERA_POSTURE_PRESETS,
   COMMON_FOCAL_LENGTHS,
   LIGHTING_SCENE_PRESETS,
+  MAX_CAMERA_HEIGHT_M,
+  MAX_PITCH_DEG,
+  MIN_CAMERA_HEIGHT_M,
+  MIN_PITCH_DEG,
   ND_FILTER_PRESETS,
   SENSOR_FORMATS,
+  SUBJECT_POSTURE_PRESETS,
   calculateBackgroundBlur,
+  calculateCameraGeometry,
   calculateDof,
   calculateEquivalence,
   calculateEv100,
+  calculateFramingPerspective,
   calculateNdCompensation,
   calculateTStop,
   findNearestAperture,
@@ -36,13 +44,17 @@ import {
   getIsoStops,
   getSensorFormatById,
   getShutterStops,
+  getSubjectPosturePreset,
+  matchCameraPosture,
   matchLightingSceneId,
   solveReciprocity,
   type ExposureParam,
   type SensorFormat,
   type StepGranularity,
+  type SubjectPostureId,
 } from "./logic";
 import DofSceneCanvas, {
+  MiniViewfinderSvg,
   computeMaxFocusScaleM,
   focusToSlider,
   sliderToFocus,
@@ -375,6 +387,11 @@ export default function ExposureDofCalcView({
   const [focalLengthMm, setFocalLengthMm] = useState<number>(50);
   const [focusDistanceM, setFocusDistanceM] = useState<number>(2.0);
   const [dofViewMode, setDofViewMode] = useState<DofViewMode>("scene");
+  const [cameraHeightM, setCameraHeightM] = useState<number>(1.65);
+  const [subjectPosture, setSubjectPosture] =
+    useState<SubjectPostureId>("stand");
+  const [autoAim, setAutoAim] = useState<boolean>(true);
+  const [manualPitchDeg, setManualPitchDeg] = useState<number>(0);
   const [showBgRef, setShowBgRef] = useState<boolean>(true);
   const [bgDistanceM, setBgDistanceM] = useState<number>(12.0);
   const [advancedOpen, setAdvancedOpen] = useState<boolean>(false);
@@ -429,16 +446,67 @@ export default function ExposureDofCalcView({
     [targetFormatId],
   );
 
+  const activeCamPosture = useMemo(
+    () => matchCameraPosture(cameraHeightM),
+    [cameraHeightM],
+  );
+  const activeSubjectPreset = useMemo(
+    () => getSubjectPosturePreset(subjectPosture),
+    [subjectPosture],
+  );
+
+  const cameraGeo = useMemo(
+    () =>
+      calculateCameraGeometry({
+        groundDistanceM: focusDistanceM,
+        cameraHeightM,
+        subjectAimHeightM: activeSubjectPreset.aimHeightM,
+        autoAim,
+        manualPitchDeg,
+      }),
+    [
+      focusDistanceM,
+      cameraHeightM,
+      activeSubjectPreset.aimHeightM,
+      autoAim,
+      manualPitchDeg,
+    ],
+  );
+
   const dofResult = useMemo(
     () =>
       calculateDof({
         format: formatA,
         focalLengthMm,
         aperture,
-        focusDistanceM,
+        focusDistanceM: cameraGeo.effectiveFocusDistanceM,
         cocMm: customCocMm ?? undefined,
       }),
-    [formatA, focalLengthMm, aperture, focusDistanceM, customCocMm],
+    [
+      formatA,
+      focalLengthMm,
+      aperture,
+      cameraGeo.effectiveFocusDistanceM,
+      customCocMm,
+    ],
+  );
+
+  const framingResult = useMemo(
+    () =>
+      calculateFramingPerspective({
+        fovVerticalDeg: dofResult.fovVerticalDeg,
+        pitchDeg: cameraGeo.effectivePitchDeg,
+        cameraHeightM,
+        subjectHeightM: activeSubjectPreset.heightM,
+        groundDistanceM: focusDistanceM,
+      }),
+    [
+      dofResult.fovVerticalDeg,
+      cameraGeo.effectivePitchDeg,
+      cameraHeightM,
+      activeSubjectPreset.heightM,
+      focusDistanceM,
+    ],
   );
 
   const maxFocusScaleM = useMemo(
@@ -453,7 +521,7 @@ export default function ExposureDofCalcView({
       calculateBackgroundBlur({
         focalLengthMm,
         aperture,
-        focusDistanceM,
+        focusDistanceM: cameraGeo.effectiveFocusDistanceM,
         bgDistanceM: effectiveBgDistanceM,
         cocMm: dofResult.cocMm,
         farLimitM: dofResult.farLimitM,
@@ -462,7 +530,7 @@ export default function ExposureDofCalcView({
     [
       focalLengthMm,
       aperture,
-      focusDistanceM,
+      cameraGeo.effectiveFocusDistanceM,
       effectiveBgDistanceM,
       dofResult.cocMm,
       dofResult.farLimitM,
@@ -577,6 +645,10 @@ export default function ExposureDofCalcView({
     setTargetFormatId("mft-20");
     setFocalLengthMm(50);
     setFocusDistanceM(2.0);
+    setCameraHeightM(1.65);
+    setSubjectPosture("stand");
+    setAutoAim(true);
+    setManualPitchDeg(0);
     setBgDistanceM(12.0);
     setShowBgRef(true);
     setCustomCocMm(null);
@@ -1286,7 +1358,10 @@ export default function ExposureDofCalcView({
                   className="vk-edc-mono"
                   style={{ fontSize: "10px", color: "var(--vk-text-muted)" }}
                 >
-                  {`0.3m — ${maxFocusScaleM >= 1000 ? `${maxFocusScaleM / 1000}km` : `${maxFocusScaleM}m`} (log)`}
+                  {autoAim &&
+                  Math.abs(cameraGeo.slantDistanceM - focusDistanceM) >= 0.02
+                    ? `${t(locale, "edc.dof.slantFocus")} ${formatDistanceMeters(cameraGeo.slantDistanceM)}`
+                    : `0.3m — ${maxFocusScaleM >= 1000 ? `${maxFocusScaleM / 1000}km` : `${maxFocusScaleM}m`} (log)`}
                 </span>
                 <button
                   type="button"
@@ -1296,6 +1371,117 @@ export default function ExposureDofCalcView({
                   {t(locale, "edc.dof.setHyperfocal")}
                 </button>
               </div>
+            </div>
+
+            {/* Camera Posture / Height, Subject Posture & Lens Pitch */}
+            <div className="vk-edc-control">
+              <div className="vk-edc-control-row">
+                <label
+                  htmlFor="edc-dof-cam-height"
+                  className="vk-edc-control-name"
+                >
+                  {t(locale, "edc.dof.cameraHeight")}
+                </label>
+                <span className="vk-edc-value-readout">
+                  {`${cameraHeightM.toFixed(2)} m`}
+                </span>
+              </div>
+              <div className="vk-edc-seg-row" role="group">
+                {CAMERA_POSTURE_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    className="vk-edc-seg-btn"
+                    data-active={activeCamPosture === preset.id}
+                    onClick={() => setCameraHeightM(preset.heightM)}
+                  >
+                    {tDynamic(locale, `edc.dof.camPosture.${preset.id}`, preset.id)}
+                  </button>
+                ))}
+              </div>
+              <input
+                id="edc-dof-cam-height"
+                type="range"
+                className="vk-edc-range"
+                min={MIN_CAMERA_HEIGHT_M}
+                max={MAX_CAMERA_HEIGHT_M}
+                step={0.05}
+                value={cameraHeightM}
+                onChange={(e) => setCameraHeightM(Number(e.target.value))}
+              />
+
+              <div
+                className="vk-edc-control-row"
+                style={{ marginTop: "6px" }}
+              >
+                <span className="vk-edc-control-name">
+                  {t(locale, "edc.dof.subjectPosture")}
+                </span>
+                <span className="vk-edc-mono" style={{ fontSize: "11px", color: "var(--vk-text-secondary)" }}>
+                  {`${activeSubjectPreset.heightM.toFixed(2)} m`}
+                </span>
+              </div>
+              <div className="vk-edc-seg-row" role="group">
+                {SUBJECT_POSTURE_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    className="vk-edc-seg-btn"
+                    data-active={subjectPosture === preset.id}
+                    onClick={() => setSubjectPosture(preset.id)}
+                  >
+                    {tDynamic(locale, `edc.dof.subjPosture.${preset.id}`, preset.id)}
+                  </button>
+                ))}
+              </div>
+
+              <div
+                className="vk-edc-control-row"
+                style={{ marginTop: "6px" }}
+              >
+                <label htmlFor="edc-dof-pitch" className="vk-edc-control-name">
+                  {t(locale, "edc.dof.pitchLabel")}
+                </label>
+                <div className="vk-edc-value-group">
+                  <button
+                    type="button"
+                    className="vk-edc-chip vk-edc-chip-signal"
+                    data-active={autoAim}
+                    aria-pressed={autoAim}
+                    onClick={() => {
+                      if (autoAim) {
+                        setManualPitchDeg(
+                          Math.round(cameraGeo.autoPitchDeg * 10) / 10,
+                        );
+                        setAutoAim(false);
+                      } else {
+                        setAutoAim(true);
+                      }
+                    }}
+                  >
+                    {t(locale, "edc.dof.autoAim")}
+                  </button>
+                  <span
+                    className="vk-edc-value-readout"
+                    style={{ minWidth: "56px" }}
+                  >
+                    {`${cameraGeo.effectivePitchDeg > 0.05 ? "+" : ""}${cameraGeo.effectivePitchDeg.toFixed(1)}°`}
+                  </span>
+                </div>
+              </div>
+              <input
+                id="edc-dof-pitch"
+                type="range"
+                className="vk-edc-range"
+                min={MIN_PITCH_DEG}
+                max={MAX_PITCH_DEG}
+                step={0.5}
+                value={cameraGeo.effectivePitchDeg}
+                onChange={(e) => {
+                  setAutoAim(false);
+                  setManualPitchDeg(Number(e.target.value));
+                }}
+              />
             </div>
 
             {/* Advanced: Custom Circle of Confusion */}
@@ -1415,7 +1601,8 @@ export default function ExposureDofCalcView({
               <DofSceneCanvas
                 viewMode={dofViewMode}
                 maxScaleM={maxFocusScaleM}
-                focusDistanceM={focusDistanceM}
+                groundDistanceM={focusDistanceM}
+                effectiveFocusDistanceM={cameraGeo.effectiveFocusDistanceM}
                 nearLimitM={dofResult.nearLimitM}
                 farLimitM={dofResult.farLimitM}
                 hyperfocalM={dofResult.hyperfocalM}
@@ -1425,11 +1612,16 @@ export default function ExposureDofCalcView({
                 fovVerticalDeg={dofResult.fovVerticalDeg}
                 focalLengthMm={focalLengthMm}
                 aperture={aperture}
+                cameraHeightM={cameraHeightM}
+                subjectPosture={subjectPosture}
+                pitchDeg={cameraGeo.effectivePitchDeg}
+                autoAim={autoAim}
                 showBgRef={showBgRef}
                 bgDistanceM={effectiveBgDistanceM}
                 bgBlur={bgBlurResult}
                 locale={locale}
-                onChangeFocusDistance={handleFocusDistanceChange}
+                onChangeGroundDistance={handleFocusDistanceChange}
+                onChangeCameraHeight={setCameraHeightM}
                 onChangeBgDistance={(m) =>
                   setBgDistanceM(Math.max(focusDistanceM, m))
                 }
@@ -1440,6 +1632,45 @@ export default function ExposureDofCalcView({
                 <span className="vk-edc-drag-hint">
                   {t(locale, "edc.dof.dragHint")}
                 </span>
+
+                {/* Mini Viewfinder & Perspective Framing Readout */}
+                <div className="vk-edc-vf-strip">
+                  <MiniViewfinderSvg
+                    aspectRatio={formatA.widthMm / formatA.heightMm}
+                    framing={framingResult}
+                    subjectPosture={subjectPosture}
+                    locale={locale}
+                  />
+                  <div className="vk-edc-vf-meta">
+                    <div className="vk-edc-vf-head">
+                      <span className="vk-edc-section-label">
+                        {t(locale, "edc.dof.viewfinderTitle")}
+                      </span>
+                      <span className="vk-edc-mono vk-edc-vf-angle">
+                        {`${cameraGeo.effectivePitchDeg > 0.05 ? "+" : ""}${cameraGeo.effectivePitchDeg.toFixed(1)}°`}
+                      </span>
+                    </div>
+                    <div className="vk-edc-vf-tags">
+                      <span className="vk-edc-vf-tag">
+                        {tDynamic(
+                          locale,
+                          `edc.dof.perspective.${framingResult.perspectiveId}`,
+                          framingResult.perspectiveId,
+                        )}
+                      </span>
+                      <span className="vk-edc-vf-tag vk-edc-vf-tag-strong">
+                        {tDynamic(
+                          locale,
+                          `edc.dof.shot.${framingResult.shotScaleId}`,
+                          framingResult.shotScaleId,
+                        )}
+                      </span>
+                    </div>
+                    <span className="vk-edc-mono vk-edc-vf-sub">
+                      {`CAM ${cameraHeightM.toFixed(2)}m · SUBJ ${activeSubjectPreset.heightM.toFixed(2)}m · ${t(locale, "edc.dof.slantFocus")} ${formatDistanceMeters(cameraGeo.effectiveFocusDistanceM)}`}
+                    </span>
+                  </div>
+                </div>
 
                 <div className="vk-edc-bg-bar">
                   <button
@@ -1533,7 +1764,7 @@ export default function ExposureDofCalcView({
                   {`${formatDistanceMeters(dofResult.nearLimitM)} – ${formatDistanceMeters(dofResult.farLimitM)}`}
                 </span>
                 <span className="vk-edc-metric-sub">
-                  {`s = ${formatDistanceMeters(focusDistanceM)}`}
+                  {`s = ${formatDistanceMeters(cameraGeo.effectiveFocusDistanceM)}`}
                 </span>
               </div>
 
