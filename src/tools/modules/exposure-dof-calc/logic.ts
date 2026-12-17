@@ -626,6 +626,70 @@ export function calculateDof(input: DofInput): DofResult {
   };
 }
 
+export type BackgroundBlurLevel = "sharp" | "mild" | "strong";
+
+export interface BackgroundBlurResult {
+  /** Optical blur circle diameter on sensor in mm. */
+  blurCircleMm: number;
+  /** Dimensionless ratio of blur circle to allowable CoC (<= 1 means sharp). */
+  cocRatio: number;
+  /** Categorical separation state for editorial UI readout. */
+  level: BackgroundBlurLevel;
+  /** Suggested SVG feGaussianBlur stdDeviation (0 when sharp). */
+  svgBlurStdDev: number;
+}
+
+/**
+ * Computes thin-lens defocus blur for a background plane at `bgDistanceM`
+ * relative to the current focus plane and Circle of Confusion.
+ */
+export function calculateBackgroundBlur(params: {
+  focalLengthMm: number;
+  aperture: number;
+  focusDistanceM: number;
+  bgDistanceM: number;
+  cocMm: number;
+  farLimitM: number;
+  isInfinite: boolean;
+}): BackgroundBlurResult {
+  const f = Math.max(params.focalLengthMm, 1);
+  const N = Math.max(params.aperture, 0.5);
+  const sMm = Math.max(params.focusDistanceM * 1000, f + 1);
+  const dMm = Math.max(params.bgDistanceM * 1000, sMm);
+  const c = Math.max(params.cocMm, 0.001);
+
+  // Thin-lens blur disc on sensor: b = (f^2 / N) * |d - s| / (d * (s - f))
+  const blurCircleMm =
+    ((f * f) / N) * (Math.abs(dMm - sMm) / (dMm * Math.max(sMm - f, 1)));
+  const cocRatio = blurCircleMm / c;
+
+  if (params.isInfinite || params.bgDistanceM <= params.farLimitM || cocRatio <= 1) {
+    return {
+      blurCircleMm,
+      cocRatio,
+      level: "sharp",
+      svgBlurStdDev: 0,
+    };
+  }
+
+  const excess = cocRatio - 1;
+  if (cocRatio <= 2.5) {
+    return {
+      blurCircleMm,
+      cocRatio,
+      level: "mild",
+      svgBlurStdDev: Math.min(1.6, 0.5 + excess * 0.75),
+    };
+  }
+
+  return {
+    blurCircleMm,
+    cocRatio,
+    level: "strong",
+    svgBlurStdDev: Math.min(4.2, 1.6 + Math.log1p(cocRatio - 2.5) * 1.15),
+  };
+}
+
 /* -------------------------------------------------------------------------- */
 /* 3. Cross-Format Equivalence (System A <-> System B)                        */
 /* -------------------------------------------------------------------------- */

@@ -19,6 +19,7 @@ import {
   LIGHTING_SCENE_PRESETS,
   ND_FILTER_PRESETS,
   SENSOR_FORMATS,
+  calculateBackgroundBlur,
   calculateDof,
   calculateEquivalence,
   calculateEv100,
@@ -41,31 +42,13 @@ import {
   type SensorFormat,
   type StepGranularity,
 } from "./logic";
+import DofSceneCanvas, {
+  focusToSlider,
+  sliderToFocus,
+  type DofViewMode,
+} from "./DofSceneCanvas";
 
 type CalcTab = "reciprocity" | "dof" | "equivalence";
-
-const MIN_FOCUS_M = 0.3;
-const MAX_FOCUS_M = 100;
-const LOG_MIN_FOCUS = Math.log10(MIN_FOCUS_M);
-const LOG_MAX_FOCUS = Math.log10(MAX_FOCUS_M);
-
-function focusToSlider(meters: number): number {
-  const clamped = Math.max(MIN_FOCUS_M, Math.min(MAX_FOCUS_M, meters));
-  return (
-    (Math.log10(clamped) - LOG_MIN_FOCUS) / (LOG_MAX_FOCUS - LOG_MIN_FOCUS)
-  );
-}
-
-function sliderToFocus(norm: number): number {
-  const clamped = Math.max(0, Math.min(1, norm));
-  const raw = Math.pow(
-    10,
-    LOG_MIN_FOCUS + clamped * (LOG_MAX_FOCUS - LOG_MIN_FOCUS),
-  );
-  if (raw < 1) return Math.round(raw * 100) / 100;
-  if (raw < 10) return Math.round(raw * 10) / 10;
-  return Math.round(raw);
-}
 
 /* -------------------------------------------------------------------------- */
 /* SVG Diagram 1: Ambient EV Scale & ND/T-Stop Shift                          */
@@ -239,304 +222,6 @@ function EvScaleSvg({
 }
 
 /* -------------------------------------------------------------------------- */
-/* SVG Diagram 2: Depth of Field Optical Ruler                                */
-/* -------------------------------------------------------------------------- */
-
-function DofRulerSvg({
-  focusDistanceM,
-  nearLimitM,
-  farLimitM,
-  hyperfocalM,
-  isInfinite,
-  frontPercent,
-  rearPercent,
-  locale,
-}: {
-  focusDistanceM: number;
-  nearLimitM: number;
-  farLimitM: number;
-  hyperfocalM: number;
-  isInfinite: boolean;
-  frontPercent: number;
-  rearPercent: number;
-  locale: string;
-}) {
-  const width = 480;
-  const height = 166;
-  const axisStart = 54;
-  const axisEnd = 452;
-  const axisW = axisEnd - axisStart;
-  const axisY = 86;
-
-  // Dynamic upper scale bound so near, focus, far, and hyperfocal remain readable
-  const finiteFar = isInfinite ? focusDistanceM * 2.2 : farLimitM;
-  const maxScaleM = Math.max(
-    focusDistanceM * 2.1,
-    finiteFar * 1.25,
-    Math.min(hyperfocalM * 1.15, focusDistanceM * 6),
-    1.5,
-  );
-
-  const toX = (m: number) => {
-    if (!Number.isFinite(m)) return axisEnd;
-    const ratio = Math.max(0, Math.min(1, m / maxScaleM));
-    return axisStart + ratio * axisW;
-  };
-
-  const xNear = toX(nearLimitM);
-  const xFocus = toX(focusDistanceM);
-  const xFar = isInfinite ? axisEnd : toX(farLimitM);
-  const hyperfocalInView = hyperfocalM <= maxScaleM;
-  const xHyper = toX(hyperfocalM);
-
-  const frontW = Math.max(1, xFocus - xNear);
-  const rearW = Math.max(1, xFar - xFocus);
-
-  return (
-    <svg
-      viewBox={`0 0 ${width} ${height}`}
-      role="img"
-      aria-label={t(locale, "edc.svg.dofRulerLabel")}
-    >
-      {/* Camera icon block on left */}
-      <rect
-        x="12"
-        y={axisY - 12}
-        width="26"
-        height="24"
-        fill="var(--vk-bg-featured)"
-        stroke="var(--vk-text-primary)"
-        strokeWidth="1.5"
-      />
-      <rect
-        x="38"
-        y={axisY - 7}
-        width="8"
-        height="14"
-        fill="var(--vk-text-primary)"
-      />
-      <text
-        x="25"
-        y={axisY + 26}
-        textAnchor="middle"
-        fill="var(--vk-text-secondary)"
-        fontSize="9"
-        fontFamily="var(--vk-font-mono)"
-      >
-        0m
-      </text>
-
-      {/* Optical axis line */}
-      <line
-        x1={axisStart}
-        y1={axisY}
-        x2={axisEnd}
-        y2={axisY}
-        stroke="var(--vk-border-strong)"
-        strokeWidth="1.5"
-      />
-
-      {/* Front DoF zone (Desk Blue auxiliary) */}
-      <rect
-        x={xNear}
-        y={axisY - 14}
-        width={frontW}
-        height={28}
-        fill="var(--vk-accent-illustration)"
-        fillOpacity="0.45"
-        stroke="var(--vk-text-primary)"
-        strokeWidth="1"
-      />
-
-      {/* Rear DoF zone (Signal Yellow core highlight) */}
-      <rect
-        x={xFocus}
-        y={axisY - 14}
-        width={rearW}
-        height={28}
-        fill="var(--vk-accent-signal)"
-        fillOpacity="0.55"
-        stroke="var(--vk-text-primary)"
-        strokeWidth="1"
-      />
-
-      {/* Infinity arrow if far limit is infinite */}
-      {isInfinite && (
-        <g>
-          <polygon
-            points={`${axisEnd + 8},${axisY} ${axisEnd - 2},${axisY - 6} ${axisEnd - 2},${axisY + 6}`}
-            fill="var(--vk-text-primary)"
-          />
-          <text
-            x={axisEnd - 4}
-            y={axisY - 22}
-            textAnchor="end"
-            fill="var(--vk-text-primary)"
-            fontSize="11"
-            fontWeight="600"
-            fontFamily="var(--vk-font-mono)"
-          >
-            Df: ∞
-          </text>
-        </g>
-      )}
-
-      {/* Near Limit marker */}
-      <line
-        x1={xNear}
-        y1={axisY - 20}
-        x2={xNear}
-        y2={axisY + 26}
-        stroke="var(--vk-text-primary)"
-        strokeWidth="1.2"
-      />
-      <text
-        x={Math.max(axisStart + 4, Math.min(xNear, xFocus - 28))}
-        y={axisY + 42}
-        textAnchor="middle"
-        fill="var(--vk-text-primary)"
-        fontSize="10"
-        fontFamily="var(--vk-font-mono)"
-      >
-        {`Dn ${formatDistanceMeters(nearLimitM)}`}
-      </text>
-
-      {/* Focus Plane marker */}
-      <line
-        x1={xFocus}
-        y1={axisY - 34}
-        x2={xFocus}
-        y2={axisY + 20}
-        stroke="var(--vk-text-primary)"
-        strokeWidth="2"
-      />
-      <circle
-        cx={xFocus}
-        cy={axisY}
-        r="3.5"
-        fill="var(--vk-bg-base)"
-        stroke="var(--vk-text-primary)"
-        strokeWidth="2"
-      />
-      <text
-        x={xFocus}
-        y={axisY - 40}
-        textAnchor="middle"
-        fill="var(--vk-text-primary)"
-        fontSize="11"
-        fontWeight="600"
-        fontFamily="var(--vk-font-mono)"
-      >
-        {`s = ${formatDistanceMeters(focusDistanceM)}`}
-      </text>
-
-      {/* Far Limit marker (when finite) */}
-      {!isInfinite && (
-        <>
-          <line
-            x1={xFar}
-            y1={axisY - 20}
-            x2={xFar}
-            y2={axisY + 26}
-            stroke="var(--vk-text-primary)"
-            strokeWidth="1.2"
-          />
-          <text
-            x={Math.min(axisEnd - 24, Math.max(xFar, xFocus + 34))}
-            y={axisY + 42}
-            textAnchor="middle"
-            fill="var(--vk-text-primary)"
-            fontSize="10"
-            fontFamily="var(--vk-font-mono)"
-          >
-            {`Df ${formatDistanceMeters(farLimitM)}`}
-          </text>
-        </>
-      )}
-
-      {/* Hyperfocal anchor */}
-      {hyperfocalInView ? (
-        <g>
-          <line
-            x1={xHyper}
-            y1={axisY - 26}
-            x2={xHyper}
-            y2={axisY + 18}
-            stroke="var(--vk-text-secondary)"
-            strokeWidth="1.2"
-            strokeDasharray="3 2"
-          />
-          <text
-            x={Math.min(axisEnd - 12, xHyper)}
-            y={22}
-            textAnchor="middle"
-            fill="var(--vk-text-secondary)"
-            fontSize="10"
-            fontFamily="var(--vk-font-mono)"
-          >
-            {`H ${formatDistanceMeters(hyperfocalM)}`}
-          </text>
-        </g>
-      ) : (
-        <text
-          x={axisEnd}
-          y={22}
-          textAnchor="end"
-          fill="var(--vk-text-secondary)"
-          fontSize="10"
-          fontFamily="var(--vk-font-mono)"
-        >
-          {`H → ${formatDistanceMeters(hyperfocalM)}`}
-        </text>
-      )}
-
-      {/* Legend / Front-Rear split footer */}
-      <g transform="translate(54, 146)">
-        <rect
-          x="0"
-          y="-8"
-          width="10"
-          height="10"
-          fill="var(--vk-accent-illustration)"
-          fillOpacity="0.6"
-          stroke="var(--vk-text-primary)"
-          strokeWidth="1"
-        />
-        <text
-          x="15"
-          y="0"
-          fill="var(--vk-text-secondary)"
-          fontSize="10"
-          fontFamily="var(--vk-font-mono)"
-        >
-          {`${t(locale, "edc.dof.front")} ${isInfinite ? "<1%" : `${frontPercent.toFixed(0)}%`}`}
-        </text>
-
-        <rect
-          x="130"
-          y="-8"
-          width="10"
-          height="10"
-          fill="var(--vk-accent-signal)"
-          fillOpacity="0.7"
-          stroke="var(--vk-text-primary)"
-          strokeWidth="1"
-        />
-        <text
-          x="145"
-          y="0"
-          fill="var(--vk-text-secondary)"
-          fontSize="10"
-          fontFamily="var(--vk-font-mono)"
-        >
-          {`${t(locale, "edc.dof.rear")} ${isInfinite ? "∞" : `${rearPercent.toFixed(0)}%`}`}
-        </text>
-      </g>
-    </svg>
-  );
-}
-
-/* -------------------------------------------------------------------------- */
 /* SVG Diagram 3: Cross-Format Physical Sensor Overlay                        */
 /* -------------------------------------------------------------------------- */
 
@@ -688,6 +373,9 @@ export default function ExposureDofCalcView({
   const [targetFormatId, setTargetFormatId] = useState<string>("mft-20");
   const [focalLengthMm, setFocalLengthMm] = useState<number>(50);
   const [focusDistanceM, setFocusDistanceM] = useState<number>(2.0);
+  const [dofViewMode, setDofViewMode] = useState<DofViewMode>("scene");
+  const [showBgRef, setShowBgRef] = useState<boolean>(true);
+  const [bgDistanceM, setBgDistanceM] = useState<number>(12.0);
   const [advancedOpen, setAdvancedOpen] = useState<boolean>(false);
   const [customCocMm, setCustomCocMm] = useState<number | null>(null);
 
@@ -751,6 +439,40 @@ export default function ExposureDofCalcView({
       }),
     [formatA, focalLengthMm, aperture, focusDistanceM, customCocMm],
   );
+
+  const effectiveBgDistanceM = Math.max(focusDistanceM, bgDistanceM);
+
+  const bgBlurResult = useMemo(
+    () =>
+      calculateBackgroundBlur({
+        focalLengthMm,
+        aperture,
+        focusDistanceM,
+        bgDistanceM: effectiveBgDistanceM,
+        cocMm: dofResult.cocMm,
+        farLimitM: dofResult.farLimitM,
+        isInfinite: dofResult.isInfinite,
+      }),
+    [
+      focalLengthMm,
+      aperture,
+      focusDistanceM,
+      effectiveBgDistanceM,
+      dofResult.cocMm,
+      dofResult.farLimitM,
+      dofResult.isInfinite,
+    ],
+  );
+
+  const handleFocusDistanceChange = (nextMeters: number) => {
+    setFocusDistanceM(nextMeters);
+    setBgDistanceM((prev) => Math.max(prev, nextMeters));
+  };
+
+  const handleSnapHyperfocal = () => {
+    const snapped = Math.round(dofResult.hyperfocalM * 100) / 100;
+    handleFocusDistanceChange(snapped);
+  };
 
   // Computed Equivalence values
   const eqResult = useMemo(
@@ -848,6 +570,8 @@ export default function ExposureDofCalcView({
     setTargetFormatId("mft-20");
     setFocalLengthMm(50);
     setFocusDistanceM(2.0);
+    setBgDistanceM(12.0);
+    setShowBgRef(true);
     setCustomCocMm(null);
   };
 
@@ -1526,7 +1250,9 @@ export default function ExposureDofCalcView({
                     value={focusDistanceM}
                     onChange={(e) => {
                       const v = Number(e.target.value);
-                      if (Number.isFinite(v) && v > 0) setFocusDistanceM(v);
+                      if (Number.isFinite(v) && v > 0) {
+                        handleFocusDistanceChange(v);
+                      }
                     }}
                   />
                   <span className="vk-edc-mono" style={{ fontSize: "12px" }}>
@@ -1543,7 +1269,9 @@ export default function ExposureDofCalcView({
                 step={0.005}
                 value={focusToSlider(focusDistanceM)}
                 onChange={(e) =>
-                  setFocusDistanceM(sliderToFocus(Number(e.target.value)))
+                  handleFocusDistanceChange(
+                    sliderToFocus(Number(e.target.value)),
+                  )
                 }
               />
               <div className="vk-edc-control-row">
@@ -1556,11 +1284,7 @@ export default function ExposureDofCalcView({
                 <button
                   type="button"
                   className="vk-edc-chip"
-                  onClick={() =>
-                    setFocusDistanceM(
-                      Math.round(dofResult.hyperfocalM * 100) / 100,
-                    )
-                  }
+                  onClick={handleSnapHyperfocal}
                 >
                   {t(locale, "edc.dof.setHyperfocal")}
                 </button>
@@ -1643,19 +1367,46 @@ export default function ExposureDofCalcView({
             )}
           </section>
 
-          {/* Right Column: SVG Optical Ruler & Key Metrics */}
+          {/* Right Column: Interactive SVG Side-View Scene / Ruler & Key Metrics */}
           <section className="vk-edc-panel vk-edc-panel-base">
             <div className="vk-edc-section-head">
               <span className="vk-edc-section-label">
                 {t(locale, "edc.dof.diagramTitle")}
               </span>
-              <span className="vk-edc-mono" style={{ fontSize: "11px" }}>
-                {`CoC ${dofResult.cocMm.toFixed(3)}mm`}
-              </span>
+              <div className="vk-edc-diagram-head-right">
+                <span className="vk-edc-mono" style={{ fontSize: "11px" }}>
+                  {`CoC ${dofResult.cocMm.toFixed(3)}mm`}
+                </span>
+                <div
+                  className="vk-edc-view-switch"
+                  role="group"
+                  aria-label={t(locale, "edc.dof.viewModeLabel")}
+                >
+                  <button
+                    type="button"
+                    className="vk-edc-view-btn"
+                    data-active={dofViewMode === "scene"}
+                    aria-pressed={dofViewMode === "scene"}
+                    onClick={() => setDofViewMode("scene")}
+                  >
+                    {t(locale, "edc.dof.viewScene")}
+                  </button>
+                  <button
+                    type="button"
+                    className="vk-edc-view-btn"
+                    data-active={dofViewMode === "scale"}
+                    aria-pressed={dofViewMode === "scale"}
+                    onClick={() => setDofViewMode("scale")}
+                  >
+                    {t(locale, "edc.dof.viewScale")}
+                  </button>
+                </div>
+              </div>
             </div>
 
             <div className="vk-edc-diagram">
-              <DofRulerSvg
+              <DofSceneCanvas
+                viewMode={dofViewMode}
                 focusDistanceM={focusDistanceM}
                 nearLimitM={dofResult.nearLimitM}
                 farLimitM={dofResult.farLimitM}
@@ -1663,8 +1414,86 @@ export default function ExposureDofCalcView({
                 isInfinite={dofResult.isInfinite}
                 frontPercent={dofResult.frontPercent}
                 rearPercent={dofResult.rearPercent}
+                fovVerticalDeg={dofResult.fovVerticalDeg}
+                focalLengthMm={focalLengthMm}
+                aperture={aperture}
+                showBgRef={showBgRef}
+                bgDistanceM={effectiveBgDistanceM}
+                bgBlur={bgBlurResult}
                 locale={locale}
+                onChangeFocusDistance={handleFocusDistanceChange}
+                onChangeBgDistance={(m) =>
+                  setBgDistanceM(Math.max(focusDistanceM, m))
+                }
+                onSnapHyperfocal={handleSnapHyperfocal}
               />
+
+              <div className="vk-edc-diagram-foot">
+                <span className="vk-edc-drag-hint">
+                  {t(locale, "edc.dof.dragHint")}
+                </span>
+
+                <div className="vk-edc-bg-bar">
+                  <button
+                    type="button"
+                    className="vk-edc-chip"
+                    data-active={showBgRef}
+                    aria-pressed={showBgRef}
+                    onClick={() => setShowBgRef((v) => !v)}
+                  >
+                    {t(locale, "edc.dof.bgToggle")}
+                  </button>
+
+                  {showBgRef && (
+                    <>
+                      <div className="vk-edc-bg-slider-wrap">
+                        <label
+                          htmlFor="edc-dof-bg-distance"
+                          className="vk-edc-bg-label"
+                        >
+                          {t(locale, "edc.dof.bgDistance")}
+                        </label>
+                        <input
+                          id="edc-dof-bg-distance"
+                          type="range"
+                          className="vk-edc-range vk-edc-bg-range"
+                          min={focusToSlider(focusDistanceM)}
+                          max={1}
+                          step={0.005}
+                          value={focusToSlider(effectiveBgDistanceM)}
+                          onChange={(e) =>
+                            setBgDistanceM(
+                              Math.max(
+                                focusDistanceM,
+                                sliderToFocus(Number(e.target.value)),
+                              ),
+                            )
+                          }
+                        />
+                        <span className="vk-edc-mono vk-edc-bg-val">
+                          {formatDistanceMeters(effectiveBgDistanceM)}
+                        </span>
+                      </div>
+
+                      <span
+                        className="vk-edc-bg-status"
+                        data-level={bgBlurResult.level}
+                      >
+                        <span>
+                          {tDynamic(
+                            locale,
+                            `edc.dof.bgStatus.${bgBlurResult.level}`,
+                            bgBlurResult.level,
+                          )}
+                        </span>
+                        <span className="vk-edc-mono">
+                          {`${bgBlurResult.cocRatio.toFixed(1)}× CoC`}
+                        </span>
+                      </span>
+                    </>
+                  )}
+                </div>
+              </div>
             </div>
 
             <div className="vk-edc-metrics">

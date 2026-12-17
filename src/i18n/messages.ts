@@ -961,6 +961,20 @@ const en = {
   "edc.dof.diagFov": "Diag",
   "edc.dof.front": "Front",
   "edc.dof.rear": "Rear",
+  "edc.dof.viewModeLabel": "Depth of field view mode",
+  "edc.dof.viewScene": "Scene",
+  "edc.dof.viewScale": "Scale",
+  "edc.dof.dragHint": "Drag subject or background · Click H to snap hyperfocal",
+  "edc.dof.hyperfocalReached": "HYPERFOCAL · ∞",
+  "edc.dof.snapHyperTitle": "Snap focus distance to hyperfocal ({dist})",
+  "edc.dof.subjectSliderLabel": "Subject focus distance",
+  "edc.dof.bgToggle": "BG Reference",
+  "edc.dof.bgDistance": "Background Distance",
+  "edc.dof.bgSliderLabel": "Background reference distance",
+  "edc.dof.bgStatus.sharp": "In Focus (Sharp)",
+  "edc.dof.bgStatus.mild": "Mild Softening",
+  "edc.dof.bgStatus.strong": "Strong Separation",
+  "edc.dof.bgShort": "BG",
   "edc.dof.diffractionTitle": "DIFFRACTION SOFTENING NOTICE",
   "edc.dof.diffractionBody":
     "Airy disk ({airy} mm) exceeds the selected Circle of Confusion ({coc} mm). Stopping down further trades fine resolution for depth of field.",
@@ -984,6 +998,7 @@ const en = {
 
   "edc.svg.evScaleLabel": "Exposure value scale diagram",
   "edc.svg.dofRulerLabel": "Depth of field optical ruler diagram",
+  "edc.svg.dofSceneLabel": "Interactive side-view depth of field scene and optical ruler",
   "edc.svg.sensorOverlayLabel": "Physical sensor format overlay diagram",
 } as const;
 
@@ -1911,6 +1926,20 @@ const zh: Record<MessageKey, string> = {
   "edc.dof.diagFov": "对角",
   "edc.dof.front": "前景深",
   "edc.dof.rear": "后景深",
+  "edc.dof.viewModeLabel": "景深视图模式",
+  "edc.dof.viewScene": "侧视场景",
+  "edc.dof.viewScale": "光学标尺",
+  "edc.dof.dragHint": "拖拽主体或背景调节距离 · 点击 H 吸附超焦距",
+  "edc.dof.hyperfocalReached": "已达超焦距 · ∞",
+  "edc.dof.snapHyperTitle": "将对焦距离吸附至超焦距（{dist}）",
+  "edc.dof.subjectSliderLabel": "主体对焦距离",
+  "edc.dof.bgToggle": "背景参考",
+  "edc.dof.bgDistance": "背景距离",
+  "edc.dof.bgSliderLabel": "背景参考距离",
+  "edc.dof.bgStatus.sharp": "景深内（清晰）",
+  "edc.dof.bgStatus.mild": "轻度柔化",
+  "edc.dof.bgStatus.strong": "强虚化分离",
+  "edc.dof.bgShort": "背景",
   "edc.dof.diffractionTitle": "小光圈衍射提示",
   "edc.dof.diffractionBody":
     "当前艾里斑直径（{airy} mm）已超过所选弥散圆标准（{coc} mm），继续收缩光圈会因光学衍射导致细节解析度下降。",
@@ -1934,6 +1963,7 @@ const zh: Record<MessageKey, string> = {
 
   "edc.svg.evScaleLabel": "曝光值 EV 标尺示意图",
   "edc.svg.dofRulerLabel": "景深与超焦距光学标尺图",
+  "edc.svg.dofSceneLabel": "交互式侧视拍摄场景与景深光学标尺",
   "edc.svg.sensorOverlayLabel": "跨画幅物理传感器框线叠加图",
 };
 

@@ -420,16 +420,212 @@
 
 /* ---- SVG Diagram Stage ------------------------------------------------- */
 
+.vk-root .vk-edc-diagram-head-right {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.vk-root .vk-edc-view-switch {
+  display: inline-flex;
+  border: 1px solid var(--vk-border-default);
+  background-color: var(--vk-bg-surface);
+}
+
+.vk-root .vk-edc-view-btn {
+  padding: 3px 9px;
+  min-height: 24px;
+  background-color: transparent;
+  color: var(--vk-text-secondary);
+  border: none;
+  border-right: 1px solid var(--vk-border-default);
+  border-radius: var(--vk-radius-none);
+  font-family: var(--vk-font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.vk-root .vk-edc-view-btn:last-child {
+  border-right: none;
+}
+
+.vk-root .vk-edc-view-btn:hover {
+  color: var(--vk-text-primary);
+  background-color: var(--vk-bg-featured);
+}
+
+.vk-root .vk-edc-view-btn[data-active="true"] {
+  background-color: var(--vk-bg-inverse);
+  color: var(--vk-text-inverse);
+}
+
 .vk-root .vk-edc-diagram {
   padding: 12px;
   background-color: var(--vk-bg-base);
   border: 1px solid var(--vk-border-default);
+  min-width: 0;
 }
 
 .vk-root .vk-edc-diagram svg {
   display: block;
   width: 100%;
   height: auto;
+}
+
+.vk-root .vk-edc-dof-svg {
+  user-select: none;
+  -webkit-user-select: none;
+  overflow: visible;
+}
+
+.vk-root .vk-edc-dof-svg[data-dragging="subject"],
+.vk-root .vk-edc-dof-svg[data-dragging="bg"] {
+  cursor: grabbing;
+}
+
+.vk-root .vk-edc-draggable {
+  cursor: grab;
+  touch-action: none;
+  outline: none;
+}
+
+.vk-root .vk-edc-draggable[data-active="true"] {
+  cursor: grabbing;
+}
+
+.vk-root .vk-edc-draggable .vk-edc-focus-ring {
+  stroke: transparent;
+  stroke-width: 1.5;
+  stroke-dasharray: 3 2;
+}
+
+.vk-root .vk-edc-draggable:focus-visible .vk-edc-focus-ring {
+  stroke: var(--vk-text-primary);
+}
+
+.vk-root .vk-edc-hyper-btn {
+  cursor: pointer;
+  outline: none;
+}
+
+.vk-root .vk-edc-hyper-btn:hover rect {
+  fill: var(--vk-accent-signal);
+  stroke: var(--vk-text-primary);
+}
+
+.vk-root .vk-edc-hyper-btn:hover text {
+  fill: var(--vk-accent-signal-ink);
+}
+
+.vk-root .vk-edc-hyper-btn:focus-visible rect {
+  stroke: var(--vk-text-primary);
+  stroke-width: 2;
+}
+
+.vk-root .vk-edc-diagram-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--vk-border-default);
+}
+
+.vk-root .vk-edc-drag-hint {
+  font-family: var(--vk-font-sans);
+  font-size: 11px;
+  color: var(--vk-text-secondary);
+  letter-spacing: 0.01em;
+}
+
+.vk-root .vk-edc-bg-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  background-color: var(--vk-bg-surface);
+  border: 1px solid var(--vk-border-default);
+}
+
+.vk-root .vk-edc-bg-slider-wrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1 1 170px;
+  min-width: 0;
+}
+
+.vk-root .vk-edc-bg-label {
+  font-family: var(--vk-font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--vk-text-secondary);
+  white-space: nowrap;
+}
+
+.vk-root .vk-edc-bg-range {
+  flex: 1 1 80px;
+  min-width: 60px;
+}
+
+.vk-root .vk-edc-bg-val {
+  font-size: 12px;
+  color: var(--vk-text-primary);
+  min-width: 56px;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.vk-root .vk-edc-bg-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  border: 1px solid var(--vk-border-default);
+  background-color: var(--vk-bg-base);
+  font-family: var(--vk-font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--vk-text-primary);
+  white-space: nowrap;
+}
+
+.vk-root .vk-edc-bg-status[data-level="sharp"] {
+  border-left: 3px solid var(--vk-accent-signal);
+}
+
+.vk-root .vk-edc-bg-status[data-level="mild"] {
+  border-left: 3px solid var(--vk-text-secondary);
+}
+
+.vk-root .vk-edc-bg-status[data-level="strong"] {
+  border-left: 3px solid var(--vk-text-primary);
+  background-color: var(--vk-bg-featured);
+}
+
+@container vk-edc (max-width: 480px) {
+  .vk-root .vk-edc-diagram {
+    padding: 8px;
+  }
+
+  .vk-root .vk-edc-bg-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .vk-root .vk-edc-bg-status {
+    justify-content: space-between;
+  }
 }
 
 /* ---- Collapsible / Sub-panels & Callouts ------------------------------- */
