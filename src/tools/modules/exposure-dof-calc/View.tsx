@@ -1,14 +1,18 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   ArrowLeftRight,
   ArrowUpRight,
   ChevronDown,
   ChevronUp,
+  Eye,
+  EyeOff,
   Lock,
+  PanelRightClose,
+  PanelRightOpen,
   RotateCcw,
-  Sliders,
   Unlock,
+  X,
 } from "lucide-react";
 import { useToolEnvironment } from "@/core/tool-environment";
 import { t, tDynamic } from "@/i18n";
@@ -16,7 +20,6 @@ import { getDocsForTool } from "@/core/content-tool-bridge";
 import type { ToolViewProps } from "@tools/types";
 import {
   CAMERA_POSTURE_PRESETS,
-  COMMON_FOCAL_LENGTHS,
   LIGHTING_SCENE_PRESETS,
   MAX_CAMERA_HEIGHT_M,
   MAX_PITCH_DEG,
@@ -62,6 +65,36 @@ import DofSceneCanvas, {
 } from "./DofSceneCanvas";
 
 type CalcTab = "reciprocity" | "dof" | "equivalence";
+
+const DOF_PANEL_STORAGE_KEY = "vk-edc-dof-panel-collapsed";
+const COMPACT_FOCAL_PRESETS = [24, 35, 50, 85, 135, 200] as const;
+
+function readSavedPanelCollapsed(): boolean {
+  try {
+    return window.localStorage.getItem(DOF_PANEL_STORAGE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function getShortFormatCode(fmt: SensorFormat): string {
+  switch (fmt.id) {
+    case "mf-44x33":
+      return "MF 44×33";
+    case "ff-35mm":
+      return "FF 36×24";
+    case "apsc-15":
+      return "APS-C 1.5×";
+    case "apsc-16":
+      return "APS-C 1.6×";
+    case "mft-20":
+      return "MFT 2×";
+    case "inch-1":
+      return '1" 2.7×';
+    default:
+      return `${fmt.widthMm}×${fmt.heightMm}`;
+  }
+}
 
 /* -------------------------------------------------------------------------- */
 /* SVG Diagram 1: Ambient EV Scale & ND/T-Stop Shift                          */
@@ -394,8 +427,26 @@ export default function ExposureDofCalcView({
   const [manualPitchDeg, setManualPitchDeg] = useState<number>(0);
   const [showBgRef, setShowBgRef] = useState<boolean>(true);
   const [bgDistanceM, setBgDistanceM] = useState<number>(12.0);
-  const [advancedOpen, setAdvancedOpen] = useState<boolean>(false);
   const [customCocMm, setCustomCocMm] = useState<number | null>(null);
+
+  // DoF Studio visual-first layout & 3-tier panel state
+  const [dofPanelCollapsed, setDofPanelCollapsed] = useState<boolean>(() =>
+    readSavedPanelCollapsed(),
+  );
+  const [vfOpen, setVfOpen] = useState<boolean>(true);
+  const [stagingOpen, setStagingOpen] = useState<boolean>(true);
+  const [setupOpen, setSetupOpen] = useState<boolean>(false);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(
+        DOF_PANEL_STORAGE_KEY,
+        dofPanelCollapsed ? "1" : "0",
+      );
+    } catch {
+      // ignore storage errors in restricted micro-frontend hosts
+    }
+  }, [dofPanelCollapsed]);
 
   // Scale arrays for current granularity
   const apertureStops = useMemo(
@@ -633,16 +684,9 @@ export default function ExposureDofCalcView({
     }
   };
 
-  const handleResetAll = () => {
-    setClampWarning(null);
-    setEvLocked(false);
+  const handleResetDofParams = () => {
     setAperture(2.8);
-    setShutterSeconds(1 / 125);
-    setIso(100);
-    setNdStops(0);
-    setTStopOffsetEv(0);
     setFormatId("ff-35mm");
-    setTargetFormatId("mft-20");
     setFocalLengthMm(50);
     setFocusDistanceM(2.0);
     setCameraHeightM(1.65);
@@ -652,6 +696,17 @@ export default function ExposureDofCalcView({
     setBgDistanceM(12.0);
     setShowBgRef(true);
     setCustomCocMm(null);
+  };
+
+  const handleResetAll = () => {
+    setClampWarning(null);
+    setEvLocked(false);
+    setShutterSeconds(1 / 125);
+    setIso(100);
+    setNdStops(0);
+    setTStopOffsetEv(0);
+    setTargetFormatId("mft-20");
+    handleResetDofParams();
   };
 
   const handleSwapFormats = () => {
@@ -1182,394 +1237,38 @@ export default function ExposureDofCalcView({
       )}
 
       {/* ================================================================== */}
-      {/* TAB 2: DOF & HYPERFOCAL                                            */}
+      {/* TAB 2: DOF & HYPERFOCAL (VISUAL-FIRST STUDIO WORKBENCH)            */}
       {/* ================================================================== */}
       {activeTab === "dof" && (
-        <div className="vk-edc-grid">
-          {/* Left Column: Optical Parameters */}
-          <section className="vk-edc-panel">
-            <div className="vk-edc-section-head">
-              <span className="vk-edc-section-label">
-                {t(locale, "edc.dof.controlsTitle")}
-              </span>
-              <span className="vk-edc-mono" style={{ fontSize: "11px" }}>
-                {`${formatA.widthMm}×${formatA.heightMm}mm · ${formatA.cropFactor.toFixed(2)}×`}
-              </span>
-            </div>
-
-            {/* Sensor Format */}
-            <div className="vk-edc-control">
-              <label htmlFor="edc-dof-format" className="vk-edc-control-name">
-                {t(locale, "edc.param.format")}
-              </label>
-              <select
-                id="edc-dof-format"
-                className="vk-edc-select"
-                value={formatId}
-                onChange={(e) => {
-                  setFormatId(e.target.value);
-                  setCustomCocMm(null);
-                }}
-              >
-                {SENSOR_FORMATS.map((fmt) => (
-                  <option key={fmt.id} value={fmt.id}>
-                    {`${tDynamic(locale, `edc.format.${fmt.id}`, fmt.id)} (${fmt.widthMm}×${fmt.heightMm}mm · ${fmt.cropFactor.toFixed(2)}×)`}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            {/* Focal Length */}
-            <div className="vk-edc-control">
-              <div className="vk-edc-control-row">
-                <label htmlFor="edc-dof-focal" className="vk-edc-control-name">
-                  {t(locale, "edc.param.focalLength")}
-                </label>
-                <span className="vk-edc-value-readout">
-                  {`${focalLengthMm} mm`}
+        <div
+          className="vk-edc-dof-studio"
+          data-panel-collapsed={dofPanelCollapsed}
+        >
+          {/* MAIN VISUAL STAGE (>=70% width on desktop, 100% when collapsed) */}
+          <section className="vk-edc-dof-stage">
+            {/* Compact Stage Micro-Toolbar */}
+            <div className="vk-edc-stage-bar">
+              <div className="vk-edc-stage-bar-left">
+                <span className="vk-edc-section-label">
+                  {t(locale, "edc.dof.diagramTitle")}
                 </span>
-              </div>
-              <input
-                id="edc-dof-focal"
-                type="range"
-                className="vk-edc-range"
-                min={10}
-                max={400}
-                step={1}
-                value={focalLengthMm}
-                onChange={(e) => setFocalLengthMm(Number(e.target.value))}
-              />
-              <div className="vk-edc-chips">
-                {COMMON_FOCAL_LENGTHS.map((fl) => (
-                  <button
-                    key={fl}
-                    type="button"
-                    className="vk-edc-chip vk-edc-mono"
-                    data-active={focalLengthMm === fl}
-                    onClick={() => setFocalLengthMm(fl)}
-                  >
-                    {`${fl}mm`}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {/* Aperture (Shared) */}
-            <div className="vk-edc-control">
-              <div className="vk-edc-control-row">
-                <label
-                  htmlFor="edc-dof-aperture"
-                  className="vk-edc-control-name"
-                >
-                  {t(locale, "edc.param.aperture")}
-                </label>
-                <div className="vk-edc-value-group">
-                  <button
-                    type="button"
-                    className="vk-edc-step-btn"
-                    aria-label={t(locale, "edc.rec.decreaseAperture")}
-                    disabled={apertureIdx <= 0}
-                    onClick={() =>
-                      setAperture(apertureStops[Math.max(0, apertureIdx - 1)])
-                    }
-                  >
-                    −
-                  </button>
-                  <span className="vk-edc-value-readout">
-                    {formatAperture(aperture)}
-                  </span>
-                  <button
-                    type="button"
-                    className="vk-edc-step-btn"
-                    aria-label={t(locale, "edc.rec.increaseAperture")}
-                    disabled={apertureIdx >= apertureStops.length - 1}
-                    onClick={() =>
-                      setAperture(
-                        apertureStops[
-                          Math.min(apertureStops.length - 1, apertureIdx + 1)
-                        ],
-                      )
-                    }
-                  >
-                    +
-                  </button>
-                </div>
-              </div>
-              <input
-                id="edc-dof-aperture"
-                type="range"
-                className="vk-edc-range"
-                min={0}
-                max={apertureStops.length - 1}
-                step={1}
-                value={apertureIdx}
-                onChange={(e) =>
-                  setAperture(apertureStops[Number(e.target.value)])
-                }
-              />
-            </div>
-
-            {/* Focus Distance (Logarithmic 0.3m ~ 100m) */}
-            <div className="vk-edc-control">
-              <div className="vk-edc-control-row">
-                <label
-                  htmlFor="edc-dof-distance"
-                  className="vk-edc-control-name"
-                >
-                  {t(locale, "edc.param.focusDistance")}
-                </label>
-                <div className="vk-edc-value-group">
-                  <input
-                    type="number"
-                    aria-label={t(locale, "edc.param.focusDistance")}
-                    className="vk-edc-input vk-edc-input-mono"
-                    min={0.1}
-                    max={Math.max(500, maxFocusScaleM)}
-                    step={0.1}
-                    value={focusDistanceM}
-                    onChange={(e) => {
-                      const v = Number(e.target.value);
-                      if (Number.isFinite(v) && v > 0) {
-                        handleFocusDistanceChange(v);
-                      }
-                    }}
-                  />
-                  <span className="vk-edc-mono" style={{ fontSize: "12px" }}>
-                    m
-                  </span>
-                </div>
-              </div>
-              <input
-                id="edc-dof-distance"
-                type="range"
-                className="vk-edc-range"
-                min={0}
-                max={1}
-                step={0.005}
-                value={focusToSlider(focusDistanceM, maxFocusScaleM)}
-                onChange={(e) =>
-                  handleFocusDistanceChange(
-                    sliderToFocus(Number(e.target.value), maxFocusScaleM),
-                  )
-                }
-              />
-              <div className="vk-edc-control-row">
-                <span
-                  className="vk-edc-mono"
-                  style={{ fontSize: "10px", color: "var(--vk-text-muted)" }}
-                >
-                  {autoAim &&
-                  Math.abs(cameraGeo.slantDistanceM - focusDistanceM) >= 0.02
-                    ? `${t(locale, "edc.dof.slantFocus")} ${formatDistanceMeters(cameraGeo.slantDistanceM)}`
-                    : `0.3m — ${maxFocusScaleM >= 1000 ? `${maxFocusScaleM / 1000}km` : `${maxFocusScaleM}m`} (log)`}
+                <span className="vk-edc-mono vk-edc-stage-meta">
+                  {`${getShortFormatCode(formatA)} · CoC ${dofResult.cocMm.toFixed(3)}mm`}
                 </span>
-                <button
-                  type="button"
-                  className="vk-edc-chip"
-                  onClick={handleSnapHyperfocal}
-                >
-                  {t(locale, "edc.dof.setHyperfocal")}
-                </button>
-              </div>
-            </div>
-
-            {/* Camera Posture / Height, Subject Posture & Lens Pitch */}
-            <div className="vk-edc-control">
-              <div className="vk-edc-control-row">
-                <label
-                  htmlFor="edc-dof-cam-height"
-                  className="vk-edc-control-name"
-                >
-                  {t(locale, "edc.dof.cameraHeight")}
-                </label>
-                <span className="vk-edc-value-readout">
-                  {`${cameraHeightM.toFixed(2)} m`}
-                </span>
-              </div>
-              <div className="vk-edc-seg-row" role="group">
-                {CAMERA_POSTURE_PRESETS.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    className="vk-edc-seg-btn"
-                    data-active={activeCamPosture === preset.id}
-                    onClick={() => setCameraHeightM(preset.heightM)}
-                  >
-                    {tDynamic(locale, `edc.dof.camPosture.${preset.id}`, preset.id)}
-                  </button>
-                ))}
-              </div>
-              <input
-                id="edc-dof-cam-height"
-                type="range"
-                className="vk-edc-range"
-                min={MIN_CAMERA_HEIGHT_M}
-                max={MAX_CAMERA_HEIGHT_M}
-                step={0.05}
-                value={cameraHeightM}
-                onChange={(e) => setCameraHeightM(Number(e.target.value))}
-              />
-
-              <div
-                className="vk-edc-control-row"
-                style={{ marginTop: "6px" }}
-              >
-                <span className="vk-edc-control-name">
-                  {t(locale, "edc.dof.subjectPosture")}
-                </span>
-                <span className="vk-edc-mono" style={{ fontSize: "11px", color: "var(--vk-text-secondary)" }}>
-                  {`${activeSubjectPreset.heightM.toFixed(2)} m`}
-                </span>
-              </div>
-              <div className="vk-edc-seg-row" role="group">
-                {SUBJECT_POSTURE_PRESETS.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    className="vk-edc-seg-btn"
-                    data-active={subjectPosture === preset.id}
-                    onClick={() => setSubjectPosture(preset.id)}
-                  >
-                    {tDynamic(locale, `edc.dof.subjPosture.${preset.id}`, preset.id)}
-                  </button>
-                ))}
-              </div>
-
-              <div
-                className="vk-edc-control-row"
-                style={{ marginTop: "6px" }}
-              >
-                <label htmlFor="edc-dof-pitch" className="vk-edc-control-name">
-                  {t(locale, "edc.dof.pitchLabel")}
-                </label>
-                <div className="vk-edc-value-group">
-                  <button
-                    type="button"
-                    className="vk-edc-chip vk-edc-chip-signal"
-                    data-active={autoAim}
-                    aria-pressed={autoAim}
-                    onClick={() => {
-                      if (autoAim) {
-                        setManualPitchDeg(
-                          Math.round(cameraGeo.autoPitchDeg * 10) / 10,
-                        );
-                        setAutoAim(false);
-                      } else {
-                        setAutoAim(true);
-                      }
-                    }}
-                  >
-                    {t(locale, "edc.dof.autoAim")}
-                  </button>
+                {dofResult.diffractionLimited && (
                   <span
-                    className="vk-edc-value-readout"
-                    style={{ minWidth: "56px" }}
+                    className="vk-edc-diff-pill"
+                    title={t(locale, "edc.dof.diffractionBody", {
+                      airy: dofResult.airyDiskMm.toFixed(3),
+                      coc: dofResult.cocMm.toFixed(3),
+                    })}
                   >
-                    {`${cameraGeo.effectivePitchDeg > 0.05 ? "+" : ""}${cameraGeo.effectivePitchDeg.toFixed(1)}°`}
+                    {t(locale, "edc.dof.diffractionBadge")}
                   </span>
-                </div>
+                )}
               </div>
-              <input
-                id="edc-dof-pitch"
-                type="range"
-                className="vk-edc-range"
-                min={MIN_PITCH_DEG}
-                max={MAX_PITCH_DEG}
-                step={0.5}
-                value={cameraGeo.effectivePitchDeg}
-                onChange={(e) => {
-                  setAutoAim(false);
-                  setManualPitchDeg(Number(e.target.value));
-                }}
-              />
-            </div>
 
-            {/* Advanced: Custom Circle of Confusion */}
-            <button
-              type="button"
-              className="vk-edc-disclosure-btn"
-              aria-expanded={advancedOpen}
-              onClick={() => setAdvancedOpen((v) => !v)}
-            >
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "6px",
-                }}
-              >
-                <Sliders size={12} strokeWidth={1.75} aria-hidden="true" />
-                {t(locale, "edc.dof.advancedCoc")}
-              </span>
-              {advancedOpen ? (
-                <ChevronUp size={14} strokeWidth={1.75} aria-hidden="true" />
-              ) : (
-                <ChevronDown size={14} strokeWidth={1.75} aria-hidden="true" />
-              )}
-            </button>
-
-            {advancedOpen && (
-              <div className="vk-edc-control">
-                <div className="vk-edc-control-row">
-                  <label
-                    htmlFor="edc-coc-input"
-                    className="vk-edc-control-name"
-                  >
-                    {t(locale, "edc.dof.cocLabel")}
-                  </label>
-                  <div className="vk-edc-value-group">
-                    <input
-                      id="edc-coc-input"
-                      type="number"
-                      className="vk-edc-input vk-edc-input-mono"
-                      min={0.005}
-                      max={0.1}
-                      step={0.001}
-                      value={dofResult.cocMm}
-                      onChange={(e) => {
-                        const v = Number(e.target.value);
-                        if (Number.isFinite(v) && v >= 0.003) setCustomCocMm(v);
-                      }}
-                    />
-                    <span className="vk-edc-mono" style={{ fontSize: "12px" }}>
-                      mm
-                    </span>
-                  </div>
-                </div>
-                <div className="vk-edc-control-row">
-                  <span
-                    className="vk-edc-mono"
-                    style={{
-                      fontSize: "11px",
-                      color: "var(--vk-text-secondary)",
-                    }}
-                  >
-                    {`${t(locale, "edc.dof.cocDefault")}: ${formatA.defaultCocMm.toFixed(3)} mm`}
-                  </span>
-                  {customCocMm !== null && (
-                    <button
-                      type="button"
-                      className="vk-edc-chip"
-                      onClick={() => setCustomCocMm(null)}
-                    >
-                      {t(locale, "edc.reset")}
-                    </button>
-                  )}
-                </div>
-              </div>
-            )}
-          </section>
-
-          {/* Right Column: Interactive SVG Side-View Scene / Ruler & Key Metrics */}
-          <section className="vk-edc-panel vk-edc-panel-base">
-            <div className="vk-edc-section-head">
-              <span className="vk-edc-section-label">
-                {t(locale, "edc.dof.diagramTitle")}
-              </span>
-              <div className="vk-edc-diagram-head-right">
-                <span className="vk-edc-mono" style={{ fontSize: "11px" }}>
-                  {`CoC ${dofResult.cocMm.toFixed(3)}mm`}
-                </span>
+              <div className="vk-edc-stage-bar-right">
                 <div
                   className="vk-edc-view-switch"
                   role="group"
@@ -1594,10 +1293,59 @@ export default function ExposureDofCalcView({
                     {t(locale, "edc.dof.viewScale")}
                   </button>
                 </div>
+
+                <button
+                  type="button"
+                  className="vk-edc-stage-btn"
+                  data-active={vfOpen}
+                  aria-pressed={vfOpen}
+                  aria-label={
+                    vfOpen
+                      ? t(locale, "edc.dof.vfHide")
+                      : t(locale, "edc.dof.vfShow")
+                  }
+                  onClick={() => setVfOpen((v) => !v)}
+                >
+                  {vfOpen ? (
+                    <Eye size={12} strokeWidth={1.75} aria-hidden="true" />
+                  ) : (
+                    <EyeOff size={12} strokeWidth={1.75} aria-hidden="true" />
+                  )}
+                  <span>{t(locale, "edc.dof.vfToggle")}</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="vk-edc-stage-btn vk-edc-panel-toggle-btn"
+                  data-active={!dofPanelCollapsed}
+                  aria-expanded={!dofPanelCollapsed}
+                  aria-label={
+                    dofPanelCollapsed
+                      ? t(locale, "edc.dof.panelShow")
+                      : t(locale, "edc.dof.panelHide")
+                  }
+                  onClick={() => setDofPanelCollapsed((v) => !v)}
+                >
+                  {dofPanelCollapsed ? (
+                    <PanelRightOpen
+                      size={13}
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                  ) : (
+                    <PanelRightClose
+                      size={13}
+                      strokeWidth={1.75}
+                      aria-hidden="true"
+                    />
+                  )}
+                  <span>{t(locale, "edc.dof.panelToggle")}</span>
+                </button>
               </div>
             </div>
 
-            <div className="vk-edc-diagram">
+            {/* Main SVG Canvas Viewport + Docked PiP Mini Viewfinder */}
+            <div className="vk-edc-stage-viewport">
               <DofSceneCanvas
                 viewMode={dofViewMode}
                 maxScaleM={maxFocusScaleM}
@@ -1628,74 +1376,712 @@ export default function ExposureDofCalcView({
                 onSnapHyperfocal={handleSnapHyperfocal}
               />
 
-              <div className="vk-edc-diagram-foot">
-                <span className="vk-edc-drag-hint">
-                  {t(locale, "edc.dof.dragHint")}
-                </span>
-
-                {/* Mini Viewfinder & Perspective Framing Readout */}
-                <div className="vk-edc-vf-strip">
+              {/* Docked Picture-in-Picture Mini Viewfinder */}
+              {vfOpen && (
+                <div className="vk-edc-pip-vf">
+                  <div className="vk-edc-pip-head">
+                    <span className="vk-edc-mono vk-edc-pip-title">
+                      {tDynamic(
+                        locale,
+                        `edc.dof.shot.${framingResult.shotScaleId}`,
+                        framingResult.shotScaleId,
+                      )}
+                    </span>
+                    <button
+                      type="button"
+                      className="vk-edc-pip-close"
+                      aria-label={t(locale, "edc.dof.vfHide")}
+                      onClick={() => setVfOpen(false)}
+                    >
+                      <X size={11} strokeWidth={1.75} aria-hidden="true" />
+                    </button>
+                  </div>
                   <MiniViewfinderSvg
                     aspectRatio={formatA.widthMm / formatA.heightMm}
                     framing={framingResult}
                     subjectPosture={subjectPosture}
                     locale={locale}
                   />
-                  <div className="vk-edc-vf-meta">
-                    <div className="vk-edc-vf-head">
-                      <span className="vk-edc-section-label">
-                        {t(locale, "edc.dof.viewfinderTitle")}
-                      </span>
-                      <span className="vk-edc-mono vk-edc-vf-angle">
-                        {`${cameraGeo.effectivePitchDeg > 0.05 ? "+" : ""}${cameraGeo.effectivePitchDeg.toFixed(1)}°`}
-                      </span>
-                    </div>
-                    <div className="vk-edc-vf-tags">
-                      <span className="vk-edc-vf-tag">
-                        {tDynamic(
-                          locale,
-                          `edc.dof.perspective.${framingResult.perspectiveId}`,
-                          framingResult.perspectiveId,
-                        )}
-                      </span>
-                      <span className="vk-edc-vf-tag vk-edc-vf-tag-strong">
-                        {tDynamic(
-                          locale,
-                          `edc.dof.shot.${framingResult.shotScaleId}`,
-                          framingResult.shotScaleId,
-                        )}
-                      </span>
-                    </div>
-                    <span className="vk-edc-mono vk-edc-vf-sub">
-                      {`CAM ${cameraHeightM.toFixed(2)}m · SUBJ ${activeSubjectPreset.heightM.toFixed(2)}m · ${t(locale, "edc.dof.slantFocus")} ${formatDistanceMeters(cameraGeo.effectiveFocusDistanceM)}`}
+                  <div className="vk-edc-pip-foot">
+                    <span className="vk-edc-pip-persp">
+                      {tDynamic(
+                        locale,
+                        `edc.dof.perspective.${framingResult.perspectiveId}`,
+                        framingResult.perspectiveId,
+                      )}
+                    </span>
+                    <span className="vk-edc-mono vk-edc-pip-angle">
+                      {`${cameraGeo.effectivePitchDeg > 0.05 ? "+" : ""}${cameraGeo.effectivePitchDeg.toFixed(1)}°`}
                     </span>
                   </div>
                 </div>
+              )}
 
-                <div className="vk-edc-bg-bar">
-                  <button
-                    type="button"
-                    className="vk-edc-chip"
-                    data-active={showBgRef}
-                    aria-pressed={showBgRef}
-                    onClick={() => setShowBgRef((v) => !v)}
+              {/* Subtle Bottom-Left Direct Manipulation Hint */}
+              <div className="vk-edc-stage-hint-row">
+                <span className="vk-edc-stage-hint">
+                  {t(locale, "edc.dof.stageHint")}
+                </span>
+                {showBgRef && (
+                  <span
+                    className="vk-edc-stage-bg-pill"
+                    data-level={bgBlurResult.level}
                   >
-                    {t(locale, "edc.dof.bgToggle")}
-                  </button>
+                    <span>
+                      {tDynamic(
+                        locale,
+                        `edc.dof.bgStatus.${bgBlurResult.level}`,
+                        bgBlurResult.level,
+                      )}
+                    </span>
+                    <span className="vk-edc-mono">
+                      {`${bgBlurResult.cocRatio.toFixed(1)}×`}
+                    </span>
+                  </span>
+                )}
+              </div>
+            </div>
 
-                  {showBgRef && (
-                    <>
-                      <div className="vk-edc-bg-slider-wrap">
+            {/* Single-Row Optical Telemetry Strip (5 Core Readouts) */}
+            <div className="vk-edc-telemetry">
+              <div className="vk-edc-tel-cell">
+                <span className="vk-edc-tel-label">
+                  {t(locale, "edc.dof.telDof")}
+                </span>
+                <span className="vk-edc-tel-val">
+                  {formatDistanceMeters(dofResult.totalDofM)}
+                </span>
+                <span className="vk-edc-tel-sub">
+                  {dofResult.isInfinite
+                    ? `${t(locale, "edc.dof.front")} ${formatDistanceMeters(dofResult.frontDofM)}`
+                    : `${dofResult.frontPercent.toFixed(0)}% / ${dofResult.rearPercent.toFixed(0)}%`}
+                </span>
+              </div>
+
+              <div className="vk-edc-tel-cell">
+                <span className="vk-edc-tel-label">
+                  {t(locale, "edc.dof.telNear")}
+                </span>
+                <span className="vk-edc-tel-val">
+                  {formatDistanceMeters(dofResult.nearLimitM)}
+                </span>
+                <span className="vk-edc-tel-sub">
+                  {`s ${formatDistanceMeters(cameraGeo.effectiveFocusDistanceM)}`}
+                </span>
+              </div>
+
+              <div className="vk-edc-tel-cell">
+                <span className="vk-edc-tel-label">
+                  {t(locale, "edc.dof.telFar")}
+                </span>
+                <span className="vk-edc-tel-val">
+                  {formatDistanceMeters(dofResult.farLimitM)}
+                </span>
+                <span className="vk-edc-tel-sub">
+                  {dofResult.isInfinite
+                    ? t(locale, "edc.dof.hyperfocalReached")
+                    : `Δ +${formatDistanceMeters(dofResult.rearDofM)}`}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                className="vk-edc-tel-cell vk-edc-tel-btn"
+                title={t(locale, "edc.dof.snapHyperTitle", {
+                  dist: formatDistanceMeters(dofResult.hyperfocalM),
+                })}
+                onClick={handleSnapHyperfocal}
+              >
+                <span className="vk-edc-tel-label">
+                  {t(locale, "edc.dof.telHyper")}
+                </span>
+                <span className="vk-edc-tel-val">
+                  {formatDistanceMeters(dofResult.hyperfocalM)}
+                </span>
+                <span className="vk-edc-tel-sub">
+                  {`${formatDistanceMeters(dofResult.hyperfocalM / 2)} – ∞`}
+                </span>
+              </button>
+
+              <div className="vk-edc-tel-cell">
+                <span className="vk-edc-tel-label">
+                  {t(locale, "edc.dof.telFovPitch")}
+                </span>
+                <span className="vk-edc-tel-val">
+                  {`${dofResult.fovHorizontalDeg.toFixed(0)}°×${dofResult.fovVerticalDeg.toFixed(0)}°`}
+                </span>
+                <span className="vk-edc-tel-sub">
+                  {`${cameraGeo.effectivePitchDeg > 0.05 ? "+" : ""}${cameraGeo.effectivePitchDeg.toFixed(1)}° · ≈${Math.round(dofResult.equivalent35mmFocal)}mm`}
+                </span>
+              </div>
+            </div>
+          </section>
+
+          {/* COMPACT RIGHT PARAMETER SIDEBAR (3-Tier Hierarchical) */}
+          {!dofPanelCollapsed && (
+            <aside className="vk-edc-dof-sidebar vk-scrollbar-hidden">
+              <div className="vk-edc-sidebar-head">
+                <span className="vk-edc-section-label">
+                  {t(locale, "edc.dof.paramsTitle")}
+                </span>
+                <button
+                  type="button"
+                  className="vk-edc-micro-btn"
+                  onClick={handleResetDofParams}
+                >
+                  <RotateCcw size={11} strokeWidth={1.75} aria-hidden="true" />
+                  <span>{t(locale, "edc.reset")}</span>
+                </button>
+              </div>
+
+              {/* TIER 1: CORE OPTICS (Always Expanded) */}
+              <div className="vk-edc-tier">
+                <div className="vk-edc-tier-head-static">
+                  <span className="vk-edc-tier-title">
+                    {t(locale, "edc.dof.tierCore")}
+                  </span>
+                </div>
+
+                {/* 1.1 Aperture */}
+                <div
+                  className="vk-edc-param-row"
+                  data-modified={Math.abs(aperture - 2.8) > 0.01}
+                >
+                  <div
+                    className="vk-edc-param-head"
+                    title={t(locale, "edc.dof.dblClickReset")}
+                    onDoubleClick={() => setAperture(2.8)}
+                  >
+                    <label
+                      htmlFor="edc-dof-aperture"
+                      className="vk-edc-param-label"
+                    >
+                      {t(locale, "edc.param.aperture")}
+                    </label>
+                    <div className="vk-edc-param-right">
+                      <button
+                        type="button"
+                        className="vk-edc-mini-step"
+                        aria-label={t(locale, "edc.rec.decreaseAperture")}
+                        disabled={apertureIdx <= 0}
+                        onClick={() =>
+                          setAperture(
+                            apertureStops[Math.max(0, apertureIdx - 1)],
+                          )
+                        }
+                      >
+                        −
+                      </button>
+                      <span className="vk-edc-param-val">
+                        {formatAperture(aperture)}
+                      </span>
+                      <button
+                        type="button"
+                        className="vk-edc-mini-step"
+                        aria-label={t(locale, "edc.rec.increaseAperture")}
+                        disabled={apertureIdx >= apertureStops.length - 1}
+                        onClick={() =>
+                          setAperture(
+                            apertureStops[
+                              Math.min(apertureStops.length - 1, apertureIdx + 1)
+                            ],
+                          )
+                        }
+                      >
+                        +
+                      </button>
+                    </div>
+                  </div>
+                  <input
+                    id="edc-dof-aperture"
+                    type="range"
+                    className="vk-edc-range-thin"
+                    min={0}
+                    max={apertureStops.length - 1}
+                    step={1}
+                    value={apertureIdx}
+                    onChange={(e) =>
+                      setAperture(apertureStops[Number(e.target.value)])
+                    }
+                  />
+                </div>
+
+                {/* 1.2 Focal Length */}
+                <div
+                  className="vk-edc-param-row"
+                  data-modified={focalLengthMm !== 50}
+                >
+                  <div
+                    className="vk-edc-param-head"
+                    title={t(locale, "edc.dof.dblClickReset")}
+                    onDoubleClick={() => setFocalLengthMm(50)}
+                  >
+                    <label
+                      htmlFor="edc-dof-focal"
+                      className="vk-edc-param-label"
+                    >
+                      {t(locale, "edc.param.focalLength")}
+                    </label>
+                    <span className="vk-edc-param-val">{`${focalLengthMm} mm`}</span>
+                  </div>
+                  <input
+                    id="edc-dof-focal"
+                    type="range"
+                    className="vk-edc-range-thin"
+                    min={10}
+                    max={400}
+                    step={1}
+                    value={focalLengthMm}
+                    onChange={(e) => setFocalLengthMm(Number(e.target.value))}
+                  />
+                  <div className="vk-edc-seg-row vk-edc-focal-row">
+                    {COMPACT_FOCAL_PRESETS.map((fl) => (
+                      <button
+                        key={fl}
+                        type="button"
+                        className="vk-edc-seg-btn vk-edc-mono"
+                        data-active={focalLengthMm === fl}
+                        onClick={() => setFocalLengthMm(fl)}
+                      >
+                        {fl}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {/* 1.3 Subject Distance + H Snap */}
+                <div
+                  className="vk-edc-param-row"
+                  data-modified={Math.abs(focusDistanceM - 2.0) > 0.01}
+                >
+                  <div
+                    className="vk-edc-param-head"
+                    title={t(locale, "edc.dof.dblClickReset")}
+                    onDoubleClick={() => handleFocusDistanceChange(2.0)}
+                  >
+                    <label
+                      htmlFor="edc-dof-distance"
+                      className="vk-edc-param-label"
+                    >
+                      {t(locale, "edc.param.focusDistance")}
+                    </label>
+                    <div className="vk-edc-param-right">
+                      <input
+                        type="number"
+                        aria-label={t(locale, "edc.param.focusDistance")}
+                        className="vk-edc-input vk-edc-input-compact"
+                        min={0.1}
+                        max={Math.max(500, maxFocusScaleM)}
+                        step={0.1}
+                        value={focusDistanceM}
+                        onChange={(e) => {
+                          const v = Number(e.target.value);
+                          if (Number.isFinite(v) && v > 0) {
+                            handleFocusDistanceChange(v);
+                          }
+                        }}
+                      />
+                      <span
+                        className="vk-edc-mono"
+                        style={{
+                          fontSize: "11px",
+                          color: "var(--vk-text-secondary)",
+                        }}
+                      >
+                        m
+                      </span>
+                      <button
+                        type="button"
+                        className="vk-edc-h-snap-btn"
+                        title={t(locale, "edc.dof.snapHyperTitle", {
+                          dist: formatDistanceMeters(dofResult.hyperfocalM),
+                        })}
+                        onClick={handleSnapHyperfocal}
+                      >
+                        H
+                      </button>
+                    </div>
+                  </div>
+                  <input
+                    id="edc-dof-distance"
+                    type="range"
+                    className="vk-edc-range-thin"
+                    min={0}
+                    max={1}
+                    step={0.005}
+                    value={focusToSlider(focusDistanceM, maxFocusScaleM)}
+                    onChange={(e) =>
+                      handleFocusDistanceChange(
+                        sliderToFocus(Number(e.target.value), maxFocusScaleM),
+                      )
+                    }
+                  />
+                </div>
+              </div>
+
+              {/* TIER 2: STAGING & PITCH (Compactly Expanded, Collapsible) */}
+              <div className="vk-edc-tier">
+                <button
+                  type="button"
+                  className="vk-edc-tier-head"
+                  aria-expanded={stagingOpen}
+                  onClick={() => setStagingOpen((v) => !v)}
+                >
+                  <span className="vk-edc-tier-title">
+                    {t(locale, "edc.dof.tierStaging")}
+                  </span>
+                  <span className="vk-edc-tier-right">
+                    {!stagingOpen && (
+                      <span className="vk-edc-mono vk-edc-tier-summary">
+                        {`${cameraHeightM.toFixed(2)}m · ${cameraGeo.effectivePitchDeg > 0.05 ? "+" : ""}${cameraGeo.effectivePitchDeg.toFixed(0)}°`}
+                      </span>
+                    )}
+                    {stagingOpen ? (
+                      <ChevronUp
+                        size={13}
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <ChevronDown
+                        size={13}
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                    )}
+                  </span>
+                </button>
+
+                {stagingOpen && (
+                  <div className="vk-edc-tier-body">
+                    {/* Camera Posture */}
+                    <div
+                      className="vk-edc-param-row"
+                      data-modified={Math.abs(cameraHeightM - 1.65) > 0.01}
+                    >
+                      <div
+                        className="vk-edc-param-head"
+                        title={t(locale, "edc.dof.dblClickReset")}
+                        onDoubleClick={() => setCameraHeightM(1.65)}
+                      >
+                        <span className="vk-edc-param-label">
+                          {t(locale, "edc.dof.cameraHeight")}
+                        </span>
+                        <span className="vk-edc-param-val">
+                          {`${cameraHeightM.toFixed(2)} m`}
+                        </span>
+                      </div>
+                      <div className="vk-edc-seg-row" role="group">
+                        {CAMERA_POSTURE_PRESETS.map((preset) => (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            className="vk-edc-seg-btn"
+                            data-active={activeCamPosture === preset.id}
+                            onClick={() => setCameraHeightM(preset.heightM)}
+                          >
+                            {tDynamic(
+                              locale,
+                              `edc.dof.camPosture.${preset.id}`,
+                              preset.id,
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Subject Posture */}
+                    <div
+                      className="vk-edc-param-row"
+                      data-modified={subjectPosture !== "stand"}
+                    >
+                      <div
+                        className="vk-edc-param-head"
+                        title={t(locale, "edc.dof.dblClickReset")}
+                        onDoubleClick={() => setSubjectPosture("stand")}
+                      >
+                        <span className="vk-edc-param-label">
+                          {t(locale, "edc.dof.subjectPosture")}
+                        </span>
+                        <span className="vk-edc-param-val">
+                          {`${activeSubjectPreset.heightM.toFixed(2)} m`}
+                        </span>
+                      </div>
+                      <div className="vk-edc-seg-row" role="group">
+                        {SUBJECT_POSTURE_PRESETS.map((preset) => (
+                          <button
+                            key={preset.id}
+                            type="button"
+                            className="vk-edc-seg-btn"
+                            data-active={subjectPosture === preset.id}
+                            onClick={() => setSubjectPosture(preset.id)}
+                          >
+                            {tDynamic(
+                              locale,
+                              `edc.dof.subjPosture.${preset.id}`,
+                              preset.id,
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Lens Pitch + Inline Auto-Aim */}
+                    <div
+                      className="vk-edc-param-row"
+                      data-modified={!autoAim}
+                    >
+                      <div
+                        className="vk-edc-param-head"
+                        title={t(locale, "edc.dof.dblClickReset")}
+                        onDoubleClick={() => {
+                          setAutoAim(true);
+                          setManualPitchDeg(0);
+                        }}
+                      >
+                        <label
+                          htmlFor="edc-dof-pitch"
+                          className="vk-edc-param-label"
+                        >
+                          {t(locale, "edc.dof.pitchLabel")}
+                        </label>
+                        <div className="vk-edc-param-right">
+                          <button
+                            type="button"
+                            className="vk-edc-micro-chip"
+                            data-active={autoAim}
+                            aria-pressed={autoAim}
+                            onClick={() => {
+                              if (autoAim) {
+                                setManualPitchDeg(
+                                  Math.round(cameraGeo.autoPitchDeg * 10) / 10,
+                                );
+                                setAutoAim(false);
+                              } else {
+                                setAutoAim(true);
+                              }
+                            }}
+                          >
+                            {t(locale, "edc.dof.autoAim")}
+                          </button>
+                          <span className="vk-edc-param-val">
+                            {`${cameraGeo.effectivePitchDeg > 0.05 ? "+" : ""}${cameraGeo.effectivePitchDeg.toFixed(1)}°`}
+                          </span>
+                        </div>
+                      </div>
+                      <input
+                        id="edc-dof-pitch"
+                        type="range"
+                        className="vk-edc-range-thin"
+                        data-auto={autoAim}
+                        min={MIN_PITCH_DEG}
+                        max={MAX_PITCH_DEG}
+                        step={0.5}
+                        value={cameraGeo.effectivePitchDeg}
+                        onChange={(e) => {
+                          setAutoAim(false);
+                          setManualPitchDeg(Number(e.target.value));
+                        }}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* TIER 3: CAMERA SETUP & SCENE (Collapsed by Default + Summary) */}
+              <div className="vk-edc-tier">
+                <button
+                  type="button"
+                  className="vk-edc-tier-head"
+                  aria-expanded={setupOpen}
+                  onClick={() => setSetupOpen((v) => !v)}
+                >
+                  <span className="vk-edc-tier-title">
+                    {t(locale, "edc.dof.tierSetup")}
+                  </span>
+                  <span className="vk-edc-tier-right">
+                    <span className="vk-edc-mono vk-edc-tier-summary">
+                      {`${getShortFormatCode(formatA)} · ${showBgRef ? `BG ${formatDistanceMeters(effectiveBgDistanceM)}` : t(locale, "edc.dof.bgOff")}`}
+                    </span>
+                    {setupOpen ? (
+                      <ChevronUp
+                        size={13}
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                    ) : (
+                      <ChevronDown
+                        size={13}
+                        strokeWidth={1.75}
+                        aria-hidden="true"
+                      />
+                    )}
+                  </span>
+                </button>
+
+                {setupOpen && (
+                  <div className="vk-edc-tier-body">
+                    {/* Sensor Format */}
+                    <div
+                      className="vk-edc-param-row"
+                      data-modified={formatId !== "ff-35mm"}
+                    >
+                      <div
+                        className="vk-edc-param-head"
+                        title={t(locale, "edc.dof.dblClickReset")}
+                        onDoubleClick={() => {
+                          setFormatId("ff-35mm");
+                          setCustomCocMm(null);
+                        }}
+                      >
+                        <label
+                          htmlFor="edc-dof-format"
+                          className="vk-edc-param-label"
+                        >
+                          {t(locale, "edc.param.format")}
+                        </label>
+                        <span className="vk-edc-param-val">
+                          {`${formatA.cropFactor.toFixed(2)}×`}
+                        </span>
+                      </div>
+                      <select
+                        id="edc-dof-format"
+                        className="vk-edc-select vk-edc-select-compact"
+                        value={formatId}
+                        onChange={(e) => {
+                          setFormatId(e.target.value);
+                          setCustomCocMm(null);
+                        }}
+                      >
+                        {SENSOR_FORMATS.map((fmt) => (
+                          <option key={fmt.id} value={fmt.id}>
+                            {`${tDynamic(locale, `edc.format.${fmt.id}`, fmt.id)} (${fmt.cropFactor.toFixed(2)}×)`}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    {/* Custom Circle of Confusion */}
+                    <div
+                      className="vk-edc-param-row"
+                      data-modified={customCocMm !== null}
+                    >
+                      <div
+                        className="vk-edc-param-head"
+                        title={t(locale, "edc.dof.dblClickReset")}
+                        onDoubleClick={() => setCustomCocMm(null)}
+                      >
+                        <label
+                          htmlFor="edc-coc-input"
+                          className="vk-edc-param-label"
+                        >
+                          {t(locale, "edc.dof.cocLabel")}
+                        </label>
+                        <div className="vk-edc-param-right">
+                          <input
+                            id="edc-coc-input"
+                            type="number"
+                            className="vk-edc-input vk-edc-input-compact"
+                            min={0.005}
+                            max={0.1}
+                            step={0.001}
+                            value={dofResult.cocMm}
+                            onChange={(e) => {
+                              const v = Number(e.target.value);
+                              if (Number.isFinite(v) && v >= 0.003)
+                                setCustomCocMm(v);
+                            }}
+                          />
+                          <span
+                            className="vk-edc-mono"
+                            style={{
+                              fontSize: "11px",
+                              color: "var(--vk-text-secondary)",
+                            }}
+                          >
+                            mm
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Precision Camera Height Slider */}
+                    <div
+                      className="vk-edc-param-row"
+                      data-modified={Math.abs(cameraHeightM - 1.65) > 0.01}
+                    >
+                      <div
+                        className="vk-edc-param-head"
+                        title={t(locale, "edc.dof.dblClickReset")}
+                        onDoubleClick={() => setCameraHeightM(1.65)}
+                      >
+                        <label
+                          htmlFor="edc-dof-cam-height"
+                          className="vk-edc-param-label"
+                        >
+                          {t(locale, "edc.dof.cameraHeight")}
+                        </label>
+                        <span className="vk-edc-param-val">
+                          {`${cameraHeightM.toFixed(2)} m`}
+                        </span>
+                      </div>
+                      <input
+                        id="edc-dof-cam-height"
+                        type="range"
+                        className="vk-edc-range-thin"
+                        min={MIN_CAMERA_HEIGHT_M}
+                        max={MAX_CAMERA_HEIGHT_M}
+                        step={0.05}
+                        value={cameraHeightM}
+                        onChange={(e) =>
+                          setCameraHeightM(Number(e.target.value))
+                        }
+                      />
+                    </div>
+
+                    {/* Background Reference Distance */}
+                    <div
+                      className="vk-edc-param-row"
+                      data-modified={
+                        !showBgRef || Math.abs(bgDistanceM - 12.0) > 0.05
+                      }
+                    >
+                      <div
+                        className="vk-edc-param-head"
+                        title={t(locale, "edc.dof.dblClickReset")}
+                        onDoubleClick={() => {
+                          setShowBgRef(true);
+                          setBgDistanceM(12.0);
+                        }}
+                      >
                         <label
                           htmlFor="edc-dof-bg-distance"
-                          className="vk-edc-bg-label"
+                          className="vk-edc-param-label"
                         >
                           {t(locale, "edc.dof.bgDistance")}
                         </label>
+                        <div className="vk-edc-param-right">
+                          <button
+                            type="button"
+                            className="vk-edc-micro-chip"
+                            data-active={showBgRef}
+                            aria-pressed={showBgRef}
+                            onClick={() => setShowBgRef((v) => !v)}
+                          >
+                            {showBgRef ? "ON" : "OFF"}
+                          </button>
+                          {showBgRef && (
+                            <span className="vk-edc-param-val">
+                              {formatDistanceMeters(effectiveBgDistanceM)}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+                      {showBgRef && (
                         <input
                           id="edc-dof-bg-distance"
                           type="range"
-                          className="vk-edc-range vk-edc-bg-range"
+                          className="vk-edc-range-thin"
                           min={focusToSlider(focusDistanceM, maxFocusScaleM)}
                           max={1}
                           step={0.005}
@@ -1715,98 +2101,40 @@ export default function ExposureDofCalcView({
                             )
                           }
                         />
-                        <span className="vk-edc-mono vk-edc-bg-val">
-                          {formatDistanceMeters(effectiveBgDistanceM)}
+                      )}
+                    </div>
+
+                    {/* View Mode (Scene / Scale) */}
+                    <div className="vk-edc-param-row">
+                      <div className="vk-edc-param-head">
+                        <span className="vk-edc-param-label">
+                          {t(locale, "edc.dof.viewModeShort")}
                         </span>
                       </div>
-
-                      <span
-                        className="vk-edc-bg-status"
-                        data-level={bgBlurResult.level}
-                      >
-                        <span>
-                          {tDynamic(
-                            locale,
-                            `edc.dof.bgStatus.${bgBlurResult.level}`,
-                            bgBlurResult.level,
-                          )}
-                        </span>
-                        <span className="vk-edc-mono">
-                          {`${bgBlurResult.cocRatio.toFixed(1)}× CoC`}
-                        </span>
-                      </span>
-                    </>
-                  )}
-                </div>
+                      <div className="vk-edc-seg-row" role="group">
+                        <button
+                          type="button"
+                          className="vk-edc-seg-btn"
+                          data-active={dofViewMode === "scene"}
+                          onClick={() => setDofViewMode("scene")}
+                        >
+                          {t(locale, "edc.dof.viewScene")}
+                        </button>
+                        <button
+                          type="button"
+                          className="vk-edc-seg-btn"
+                          data-active={dofViewMode === "scale"}
+                          onClick={() => setDofViewMode("scale")}
+                        >
+                          {t(locale, "edc.dof.viewScale")}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
-            </div>
-
-            <div className="vk-edc-metrics">
-              <div className="vk-edc-metric">
-                <span className="vk-edc-metric-label">
-                  {t(locale, "edc.dof.totalDof")}
-                </span>
-                <span className="vk-edc-metric-value">
-                  {formatDistanceMeters(dofResult.totalDofM)}
-                </span>
-                <span className="vk-edc-metric-sub">
-                  {dofResult.isInfinite
-                    ? `${t(locale, "edc.dof.front")} ${formatDistanceMeters(dofResult.frontDofM)} · ∞`
-                    : `${dofResult.frontPercent.toFixed(0)}% / ${dofResult.rearPercent.toFixed(0)}%`}
-                </span>
-              </div>
-
-              <div className="vk-edc-metric">
-                <span className="vk-edc-metric-label">
-                  {t(locale, "edc.dof.sharpRange")}
-                </span>
-                <span className="vk-edc-metric-value">
-                  {`${formatDistanceMeters(dofResult.nearLimitM)} – ${formatDistanceMeters(dofResult.farLimitM)}`}
-                </span>
-                <span className="vk-edc-metric-sub">
-                  {`s = ${formatDistanceMeters(cameraGeo.effectiveFocusDistanceM)}`}
-                </span>
-              </div>
-
-              <div className="vk-edc-metric">
-                <span className="vk-edc-metric-label">
-                  {t(locale, "edc.dof.hyperfocal")}
-                </span>
-                <span className="vk-edc-metric-value">
-                  {formatDistanceMeters(dofResult.hyperfocalM)}
-                </span>
-                <span className="vk-edc-metric-sub">
-                  {`${t(locale, "edc.dof.hyperNear")}: ${formatDistanceMeters(dofResult.hyperfocalM / 2)} – ∞`}
-                </span>
-              </div>
-
-              <div className="vk-edc-metric">
-                <span className="vk-edc-metric-label">
-                  {t(locale, "edc.dof.fovLabel")}
-                </span>
-                <span className="vk-edc-metric-value">
-                  {`${dofResult.fovHorizontalDeg.toFixed(1)}° × ${dofResult.fovVerticalDeg.toFixed(1)}°`}
-                </span>
-                <span className="vk-edc-metric-sub">
-                  {`${t(locale, "edc.dof.diagFov")} ${dofResult.fovDiagonalDeg.toFixed(1)}° · 35mm≈${Math.round(dofResult.equivalent35mmFocal)}mm`}
-                </span>
-              </div>
-            </div>
-
-            {dofResult.diffractionLimited && (
-              <div className="vk-edc-callout vk-edc-callout-warn">
-                <span className="vk-edc-callout-title">
-                  {t(locale, "edc.dof.diffractionTitle")}
-                </span>
-                <p className="vk-edc-callout-body">
-                  {t(locale, "edc.dof.diffractionBody", {
-                    airy: dofResult.airyDiskMm.toFixed(3),
-                    coc: dofResult.cocMm.toFixed(3),
-                  })}
-                </p>
-              </div>
-            )}
-          </section>
+            </aside>
+          )}
         </div>
       )}
 
