@@ -35,15 +35,6 @@ interface ToolsPageProps {
 
 const TOOL_SLOTS = [
   {
-    id: "before-after-slider",
-    titleKey: "tools.slot.before-after-slider.title" as const,
-    descKey: "tools.slot.before-after-slider.desc" as const,
-    topicKey: "tools.slot.before-after-slider.topic" as const,
-    type: "ui-helper" as const,
-    status: "planned" as const,
-    relatedTopicId: "SOP-P2P-001",
-  },
-  {
     id: "recipe-verifier",
     titleKey: "tools.slot.recipe-verifier.title" as const,
     descKey: "tools.slot.recipe-verifier.desc" as const,

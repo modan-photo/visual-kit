@@ -16,7 +16,7 @@ summary: "Modan Visual 工具箱全局选型指南、四大分类任务路由与
 | **`ai-workflow`** | 从参数化提示词模板库挑选模板，填槽微调构图/风格/约束变量，实时对比改动并复制纯净 Prompt 给生图或修图模型 | **Prompt Studio** (`prompt-studio`) | `beta` |
 | **`ai-workflow`** | 定制可复用的 Agent Skill 包，挂载 `content/` 知识切片、开关 Python 校验脚本、执行美学冲突 Lint 并导出 `.zip` / System Prompt / IDE Rules | **Skill Studio** (`skill-studio`) | `beta` |
 | **`ui-helper`** | 计算曝光倒易律（光圈/快门/ISO 等效 EV）、跨画幅等效焦距、超焦距景深与星空 NPF 安全快门 | *Exposure Reciprocity, DoF & Equivalence Calculator* (`exposure-dof-calc`) | `planned` |
-| **`ui-helper`** | 在 18% 标准中性灰背板上进行前后对比拉帘精审与画幅裁切验证 | *Before / After Neutral-Gray Proofing Compare Slider* (`before-after-slider`) | `planned` |
+| **`ui-helper`** | 在 18% 标准中性灰背板上进行双图前后对比（卷帘/并排/闪烁/差异）、同时对比背景切换与 1:1 同步缩放检视 | **Before / After Neutral-Gray Proofing Compare** (`before-after-slider`) | `beta` |
 | **`ai-workflow`** | 将 Prompt / Skill 的 AI 产出与参考静帧和检查清单对照，推动资产从 `draft` 晋级为 `verified` | *Agent Output & Recipe Verifier* (`recipe-verifier`) | `planned` |
 
 ## 2. 高频易混工具边界表

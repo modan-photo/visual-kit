@@ -30,6 +30,22 @@ export const TOOL_REGISTRY: ToolManifest[] = [
     component: lazy(() => import("./modules/exposure-dof-calc/View")),
   },
   {
+    id: "before-after-slider",
+    category: "ui-helper",
+    titleKey: "tools.before-after-slider.title",
+    summaryKey: "tools.before-after-slider.summary",
+    status: "beta",
+    supportsEmbed: true,
+    fullViewport: true,
+    relatedDocIds: [
+      "SOP-P2P-001",
+      "TH-COL-001",
+      "TH-TON-002",
+      "TH-PSY-001",
+    ],
+    component: lazy(() => import("./modules/before-after-slider/View")),
+  },
+  {
     id: "webgl-previewer",
     category: "shader-algo",
     titleKey: "tools.webgl-previewer.title",
