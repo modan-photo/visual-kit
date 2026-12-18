@@ -1,6 +1,6 @@
 /* ==========================================================================
    Modan Visual Design Tokens (visual-kit .vk-root namespace)
-   Editorial Broadsheet on Pure White & Achromatic Neutrals — ./DESIGN.md
+   Gallery Pure White Editorial — ./DESIGN.md
    Scoped exclusively under .vk-root to prevent polluting global :root or body
    in micro-frontend host environments.
    Zero shadows globally. 0% saturation neutral surfaces prevent color cast.
@@ -8,24 +8,32 @@
 
 .vk-root,
 .vk-root[data-vk-theme="light"] {
-  /* 4-Level Zero-Shadow Achromatic Paper Surfaces (0% Saturation, R=G=B) */
+  /* 4-Level Zero-Shadow Gallery Pure White Surfaces (0% Saturation, R=G=B) */
   --vk-bg-base: #ffffff;
-  --vk-bg-surface: #f8f8f8;
+  --vk-bg-surface: #fafafa;
   --vk-bg-featured: #f4f4f4;
   --vk-bg-recessed: #ebebeb;
-  --vk-bg-inverse: #000000;
-  --vk-studio-bar-bg: #000000;
+  --vk-bg-inverse: #181818;
+  --vk-studio-bar-bg: #181818;
   --vk-studio-bar-ink: #ffffff;
   --vk-code-bg: #f4f4f4;
   --vk-scrim: rgba(0, 0, 0, 0.42);
 
-  /* Ink & Hairline Rules */
-  --vk-text-primary: #000000;
-  --vk-text-secondary: #6e6e6e;
-  --vk-text-muted: #b3b3b3;
+  /* Soft Deep Ink & Low-Noise Hairline Rules */
+  --vk-text-primary: #181818;
+  --vk-text-secondary: #595959;
+  --vk-text-muted: #8c8c8c;
   --vk-text-inverse: #ffffff;
-  --vk-border-default: #e0e0e0;
-  --vk-border-strong: #211d1c;
+  --vk-border-default: #e6e6e6;
+  --vk-border-subtle: rgba(0, 0, 0, 0.06);
+  --vk-border-strong: #181818;
+
+  /* Backward-Compatible Legacy Aliases */
+  --vk-newsprint-cream: var(--vk-bg-base);
+  --vk-broadsheet-white: var(--vk-bg-base);
+  --vk-margin-white: var(--vk-bg-surface);
+  --vk-rule-gray: var(--vk-border-default);
+  --vk-folio-black: var(--vk-text-primary);
 
   /* Scarcity Accents & Proofing Canvas */
   --vk-signal-yellow: #ffc500;
@@ -60,14 +68,16 @@
   --vk-text-heading-xl: 32px;
   --vk-text-display: 40px;
 
-  /* Line Heights & Tracking */
+  /* Line Heights & Reading Measure */
   --vk-leading-display: 1;
   --vk-leading-heading-xl: 1.15;
   --vk-leading-heading: 1.2;
   --vk-leading-heading-sm: 1.25;
   --vk-leading-subheading: 1.3;
   --vk-leading-body: 1.38;
-  --vk-leading-prose: 1.65;
+  --vk-prose-max-width: 68ch;
+  --vk-prose-line-height: 1.72;
+  --vk-leading-prose: var(--vk-prose-line-height);
   --vk-leading-caption: 1.2;
 
   --vk-tracking-display: -0.02em;
@@ -75,7 +85,7 @@
   --vk-tracking-caption: 0.06em;
   --vk-tracking-nav: 0.075em;
 
-  /* 4px Compact Spacing Scale */
+  /* 4px Spacing Scale */
   --vk-space-1: 4px;
   --vk-space-2: 8px;
   --vk-space-3: 12px;
@@ -85,14 +95,15 @@
   --vk-space-8: 32px;
   --vk-space-10: 40px;
   --vk-space-20: 80px;
+  --vk-space-26: 104px;
   --vk-space-54: 216px;
 
-  /* Layout & Shape Constants */
+  /* Dual-Rhythm Layout Constants (Standalone Gallery Breathing Default) */
   --vk-page-max-width: 1200px;
-  --vk-section-gap: var(--vk-space-20);
-  --vk-card-padding: var(--vk-space-4);
-  --vk-element-gap: var(--vk-space-2);
-  --vk-grid-gutter: var(--vk-space-4);
+  --vk-section-gap: 104px;
+  --vk-card-padding: 24px;
+  --vk-element-gap: 12px;
+  --vk-grid-gutter: 24px;
   --vk-container-px: var(--vk-space-6);
   --vk-utility-bar-h: 44px;
   --vk-safe-top: env(safe-area-inset-top, 0px);
@@ -117,23 +128,24 @@
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Dark Mode Override (0% Saturation Achromatic Neutral Base) */
+/* Dark Mode Override (0% Saturation Neutral Darkroom Gallery) */
 .vk-root[data-vk-theme="dark"] {
   --vk-bg-base: #121212;
-  --vk-bg-surface: #1a1a1a;
+  --vk-bg-surface: #181818;
   --vk-bg-featured: #202020;
   --vk-bg-recessed: #262626;
   --vk-bg-inverse: #f2f2f2;
   --vk-studio-bar-bg: #000000;
   --vk-studio-bar-ink: #ffffff;
-  --vk-code-bg: #1a1a1a;
+  --vk-code-bg: #181818;
   --vk-scrim: rgba(0, 0, 0, 0.72);
 
   --vk-text-primary: #f2f2f2;
-  --vk-text-secondary: #9e9e9e;
-  --vk-text-muted: #6e6e6e;
+  --vk-text-secondary: #9a9a9a;
+  --vk-text-muted: #666666;
   --vk-text-inverse: #121212;
-  --vk-border-default: #2e2e2e;
+  --vk-border-default: #282828;
+  --vk-border-subtle: rgba(255, 255, 255, 0.07);
   --vk-border-strong: #4a4a4a;
 
   --vk-accent-signal: #ffc500;
@@ -151,10 +163,12 @@
 
 .vk-root[data-vk-mode="standalone"] {
   --vk-page-max-width: 1200px;
-  --vk-section-gap: var(--vk-space-20);
-  --vk-card-padding: var(--vk-space-4);
-  --vk-element-gap: var(--vk-space-2);
-  --vk-grid-gutter: var(--vk-space-4);
+  --vk-section-gap: 104px;
+  --vk-card-padding: 24px;
+  --vk-element-gap: 12px;
+  --vk-grid-gutter: 24px;
+  --vk-prose-max-width: 68ch;
+  --vk-prose-line-height: 1.72;
   --vk-container-px: var(--vk-space-6);
   --vk-utility-bar-h: 44px;
   --vk-safe-top: env(safe-area-inset-top, 0px);
@@ -166,10 +180,12 @@
 /* Embedded Micro-Frontend Mode Override (Host Sidebars 320px-480px) */
 .vk-root[data-vk-mode="embedded"] {
   --vk-page-max-width: 100%;
-  --vk-section-gap: var(--vk-space-8);
-  --vk-card-padding: var(--vk-space-3);
-  --vk-element-gap: 6px;
+  --vk-section-gap: 32px;
+  --vk-card-padding: 12px;
+  --vk-element-gap: 8px;
   --vk-grid-gutter: var(--vk-space-3);
+  --vk-prose-max-width: 100%;
+  --vk-prose-line-height: 1.55;
   --vk-container-px: var(--vk-space-4);
   --vk-utility-bar-h: 40px;
 
@@ -189,6 +205,9 @@
 
   .vk-root[data-vk-mode="standalone"] {
     --vk-section-gap: var(--vk-space-10);
+    --vk-card-padding: var(--vk-space-4);
+    --vk-element-gap: var(--vk-space-2);
+    --vk-grid-gutter: var(--vk-space-4);
     --vk-container-px: var(--vk-space-4);
     --vk-utility-bar-h: 46px;
   }

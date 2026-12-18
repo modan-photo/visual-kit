@@ -8,7 +8,6 @@ import {
 } from "../config/modules";
 import { getToolsForDoc } from "../core/content-tool-bridge";
 import { tDynamic } from "../i18n";
-import { formatSubModuleLabel } from "../lib/markdown";
 import type { RouteState } from "../lib/router";
 import { TOOL_REGISTRY } from "../tools/registry";
 import type { ContentDocItem, ContentIndex } from "../types/content";
@@ -132,48 +131,25 @@ export function OverviewPage({
     onNavigate({ tab: "kb", moduleKey: doc.module, topicId: doc.id });
 
   return (
-    <div className="vk-container py-6 md:py-8">
+    <div className="vk-container py-8 md:py-12">
       {/* ====================================================================
-          SECTION 1: 3-Column Broadsheet Editorial Grid
+          SECTION 1: 3-Column Gallery Editorial Grid
           Left (Lead) | Middle (Secondary Stack + Spotlight) | Right (MODAN STUDIO)
          ==================================================================== */}
       <section
-        aria-label={isEn ? "Front page broadsheet grid" : "大报头版三栏网格"}
-        className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)_300px] lg:gap-0"
+        aria-label={isEn ? "Front page gallery grid" : "头版三栏策展网格"}
+        className="grid grid-cols-1 gap-8 md:grid-cols-2 lg:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)_300px] lg:gap-0"
       >
         {/* LEFT COLUMN: Lead Article / Case Card (Frameless on --vk-bg-base) */}
-        <div className="min-w-0 lg:pr-5">
+        <div className="min-w-0 lg:pr-7">
           {leadDoc ? (
-            <article className="flex flex-col gap-2">
+            <article className="flex flex-col gap-3">
               <button
                 type="button"
                 onClick={() => openDoc(leadDoc)}
-                className="vk-editorial-card gap-2"
+                className="vk-editorial-card gap-3"
               >
-                <span className="vk-eyebrow">
-                  {getModuleEyebrow(leadDoc.module)}
-                  {leadDoc.sub_module
-                    ? ` · ${formatSubModuleLabel(leadDoc.sub_module)}`
-                    : ""}
-                </span>
-
-                <h1 className="vk-title-lg vk-editorial-card-title">
-                  {leadDoc.title}
-                </h1>
-
-                {leadDoc.summary && (
-                  <p className="vk-deck line-clamp-3">{leadDoc.summary}</p>
-                )}
-
-                <div className="vk-meta flex flex-wrap items-center gap-2 font-mono">
-                  <span>{leadDoc.id}</span>
-                  <span aria-hidden="true">·</span>
-                  <span>
-                    {leadDoc.tags.slice(0, 3).join(" / ") || leadDoc.status}
-                  </span>
-                </div>
-
-                <div className="mt-2 w-full">
+                <div className="w-full">
                   <EditorialPlate
                     doc={leadDoc}
                     assetBaseUrl={assetBaseUrl}
@@ -182,11 +158,25 @@ export function OverviewPage({
                     hasLinkedRecipes={leadDoc.linked_recipes.length > 0}
                   />
                 </div>
+
+                <span className="vk-eyebrow mt-1">
+                  {getModuleEyebrow(leadDoc.module)}
+                </span>
+
+                <h1 className="vk-title-lg vk-editorial-card-title">
+                  {leadDoc.title}
+                </h1>
+
+                {leadDoc.summary ? (
+                  <p className="vk-deck line-clamp-2">{leadDoc.summary}</p>
+                ) : (
+                  <span className="vk-meta font-mono">{leadDoc.id}</span>
+                )}
               </button>
 
               <div
-                className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t pt-3"
-                style={{ borderColor: "var(--vk-border-default)" }}
+                className="mt-2 flex items-center justify-between gap-2 border-t pt-3"
+                style={{ borderColor: "var(--vk-border-subtle)" }}
               >
                 <button
                   type="button"
@@ -196,9 +186,7 @@ export function OverviewPage({
                   <span>{isEn ? "READ FULL NOTE" : "阅读全文拆解"}</span>
                   <ArrowRight size={13} strokeWidth={1.6} aria-hidden="true" />
                 </button>
-                <span className="vk-meta font-mono">
-                  {isEn ? "LEAD EDITION" : "头版精选"}
-                </span>
+                <span className="vk-meta font-mono">{leadDoc.id}</span>
               </div>
             </article>
           ) : (
@@ -213,23 +201,23 @@ export function OverviewPage({
 
         {/* MIDDLE COLUMN: Secondary Stacked Articles + Creator / Topic Spotlight */}
         <div
-          className="flex min-w-0 flex-col border-t pt-6 md:border-t-0 md:border-l md:pt-0 md:pl-5 lg:px-5"
+          className="flex min-w-0 flex-col border-t pt-8 md:border-t-0 md:border-l md:pt-0 md:pl-7 lg:px-7"
           style={{ borderColor: "var(--vk-border-default)" }}
         >
           {secondaryDocs.map((doc, idx) => (
             <article
               key={doc.id}
-              className={idx > 0 ? "mt-5 border-t pt-5" : ""}
+              className={idx > 0 ? "mt-7 border-t pt-7" : ""}
               style={
                 idx > 0
-                  ? { borderColor: "var(--vk-border-default)" }
+                  ? { borderColor: "var(--vk-border-subtle)" }
                   : undefined
               }
             >
               <button
                 type="button"
                 onClick={() => openDoc(doc)}
-                className="vk-editorial-card gap-2"
+                className="vk-editorial-card gap-2.5"
               >
                 <EditorialPlate
                   doc={doc}
@@ -247,15 +235,9 @@ export function OverviewPage({
                   {doc.title}
                 </h2>
 
-                <div className="vk-meta flex items-center gap-2 font-mono">
-                  <span>{doc.id}</span>
-                  {doc.sub_module && (
-                    <>
-                      <span aria-hidden="true">·</span>
-                      <span>{formatSubModuleLabel(doc.sub_module)}</span>
-                    </>
-                  )}
-                </div>
+                <p className="vk-meta line-clamp-1">
+                  {doc.summary || doc.id}
+                </p>
               </button>
             </article>
           ))}
@@ -263,13 +245,13 @@ export function OverviewPage({
           {/* Master / Topic Spotlight Card (Centered Circular Emblem) */}
           {spotlightDoc && (
             <article
-              className="mt-5 border-t pt-5 text-center"
-              style={{ borderColor: "var(--vk-border-default)" }}
+              className="mt-7 border-t pt-7 text-center"
+              style={{ borderColor: "var(--vk-border-subtle)" }}
             >
               <button
                 type="button"
                 onClick={() => openDoc(spotlightDoc)}
-                className="vk-editorial-card items-center gap-2 text-center"
+                className="vk-editorial-card items-center gap-2.5 text-center"
               >
                 <div
                   className="flex h-14 w-14 items-center justify-center rounded-full font-mono text-[11px] font-medium"
@@ -300,7 +282,7 @@ export function OverviewPage({
                 </h3>
 
                 <span className="vk-meta font-mono">
-                  {getModuleEyebrow(spotlightDoc.module)} · {spotlightDoc.id}
+                  {spotlightDoc.id}
                 </span>
               </button>
             </article>
@@ -310,7 +292,7 @@ export function OverviewPage({
         {/* RIGHT COLUMN: MODAN STUDIO Persistent Workbench Sidebar Card */}
         <aside
           aria-label={isEn ? "Modan Studio workbench sidebar" : "Modan Studio 常驻工具栏"}
-          className="min-w-0 border-t pt-6 md:col-span-2 lg:col-span-1 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-5"
+          className="min-w-0 border-t pt-8 md:col-span-2 lg:col-span-1 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-7"
           style={{ borderColor: "var(--vk-border-default)" }}
         >
           <div className="flex flex-col">
@@ -354,8 +336,8 @@ export function OverviewPage({
 
               {/* Registered Tools (Dynamic from src/tools/registry.ts) */}
               <div
-                className="border-t pt-3"
-                style={{ borderColor: "var(--vk-border-default)" }}
+                className="border-t pt-4"
+                style={{ borderColor: "var(--vk-border-subtle)" }}
               >
                 <div className="mb-2 flex items-center justify-between">
                   <span className="vk-eyebrow">
@@ -369,13 +351,13 @@ export function OverviewPage({
                 {TOOL_REGISTRY.length > 0 ? (
                   <ul
                     className="divide-y"
-                    style={{ borderColor: "var(--vk-border-default)" }}
+                    style={{ borderColor: "var(--vk-border-subtle)" }}
                   >
                     {TOOL_REGISTRY.map((tool) => (
                       <li
                         key={tool.id}
-                        className="py-2"
-                        style={{ borderColor: "var(--vk-border-default)" }}
+                        className="py-2.5"
+                        style={{ borderColor: "var(--vk-border-subtle)" }}
                       >
                         <button
                           type="button"
@@ -414,8 +396,8 @@ export function OverviewPage({
                       {toolCandidateDocs.map((doc) => (
                         <li
                           key={doc.id}
-                          className="border-t py-2"
-                          style={{ borderColor: "var(--vk-border-default)" }}
+                          className="border-t py-2.5"
+                          style={{ borderColor: "var(--vk-border-subtle)" }}
                         >
                           <button
                             type="button"
@@ -439,8 +421,8 @@ export function OverviewPage({
               {/* Standardized Recipes Quick List */}
               {index.recipes.length > 0 && (
                 <div
-                  className="border-t pt-3"
-                  style={{ borderColor: "var(--vk-border-default)" }}
+                  className="border-t pt-4"
+                  style={{ borderColor: "var(--vk-border-subtle)" }}
                 >
                   <div className="mb-2 flex items-center justify-between">
                     <span className="vk-eyebrow">
@@ -458,8 +440,8 @@ export function OverviewPage({
                     {index.recipes.slice(0, 3).map((recipe) => (
                       <li
                         key={recipe.preset_id}
-                        className="border-t py-2"
-                        style={{ borderColor: "var(--vk-border-default)" }}
+                        className="border-t py-2.5"
+                        style={{ borderColor: "var(--vk-border-subtle)" }}
                       >
                         <button
                           type="button"
@@ -499,11 +481,11 @@ export function OverviewPage({
           className="border-t"
           style={{
             marginTop: "var(--vk-section-gap)",
-            paddingTop: "var(--vk-space-6)",
+            paddingTop: "var(--vk-space-8)",
             borderColor: "var(--vk-border-default)",
           }}
         >
-          <div className="mb-5 flex items-baseline justify-between gap-4">
+          <div className="mb-6 flex items-baseline justify-between gap-4">
             <h2 id="vk-hero-feature-heading" className="vk-eyebrow">
               {isEn
                 ? "FEATURED VISUAL STUDIES & TECHNICAL NOTES"
@@ -519,21 +501,21 @@ export function OverviewPage({
             </button>
           </div>
 
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 lg:gap-7">
             {featureDocs.map((doc, idx) => (
               <article
                 key={doc.id}
-                className={`flex min-w-0 flex-col ${idx > 0 ? "border-t pt-5 sm:border-t-0 sm:pt-0" : ""}`}
+                className={`flex min-w-0 flex-col ${idx > 0 ? "border-t pt-6 sm:border-t-0 sm:pt-0" : ""}`}
                 style={
                   idx > 0
-                    ? { borderColor: "var(--vk-border-default)" }
+                    ? { borderColor: "var(--vk-border-subtle)" }
                     : undefined
                 }
               >
                 <button
                   type="button"
                   onClick={() => openDoc(doc)}
-                  className="vk-editorial-card gap-2"
+                  className="vk-editorial-card gap-2.5"
                 >
                   <EditorialPlate
                     doc={doc}
@@ -552,12 +534,9 @@ export function OverviewPage({
                     {doc.title}
                   </h3>
 
-                  <span className="vk-meta font-mono">
-                    {doc.id}
-                    {doc.sub_module
-                      ? ` · ${formatSubModuleLabel(doc.sub_module)}`
-                      : ""}
-                  </span>
+                  <p className="vk-meta line-clamp-1">
+                    {doc.summary || doc.id}
+                  </p>
                 </button>
               </article>
             ))}
@@ -566,18 +545,18 @@ export function OverviewPage({
       )}
 
       {/* ====================================================================
-          SECTION 3: 7-Module Broadsheet Directory Strip
+          SECTION 3: 7-Module Gallery Directory Strip
          ==================================================================== */}
       <section
         aria-labelledby="vk-directory-strip-heading"
         className="border-t"
         style={{
           marginTop: "var(--vk-section-gap)",
-          paddingTop: "var(--vk-space-6)",
+          paddingTop: "var(--vk-space-8)",
           borderColor: "var(--vk-border-default)",
         }}
       >
-        <div className="mb-5 flex items-baseline justify-between gap-4">
+        <div className="mb-6 flex items-baseline justify-between gap-4">
           <h2 id="vk-directory-strip-heading" className="vk-eyebrow">
             {isEn ? "SECTIONS DIRECTORY (01–07)" : "全刊七大版块索引（01–07）"}
           </h2>
@@ -588,7 +567,7 @@ export function OverviewPage({
           </span>
         </div>
 
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 lg:gap-7">
           {CONTENT_NAV_MODULES.map((mod, idx) => {
             const count = moduleCountMap.get(mod.key) ?? 0;
             const modMeta = index.modules.find((m) => m.key === mod.key);
@@ -597,8 +576,8 @@ export function OverviewPage({
                 key={mod.key}
                 type="button"
                 onClick={() => onNavigate(mod.route)}
-                className="vk-editorial-card gap-1.5 border-t pt-3"
-                style={{ borderColor: "var(--vk-border-default)" }}
+                className="vk-editorial-card gap-2 border-t pt-4"
+                style={{ borderColor: "var(--vk-border-subtle)" }}
               >
                 <div className="flex w-full items-baseline justify-between gap-2">
                   <span className="vk-eyebrow font-mono">
@@ -619,7 +598,7 @@ export function OverviewPage({
                   {isEn ? mod.labelEn : mod.labelZh}
                 </span>
                 {modMeta?.description && (
-                  <p className="vk-meta line-clamp-2 text-left">
+                  <p className="vk-meta line-clamp-1 text-left">
                     {modMeta.description}
                   </p>
                 )}

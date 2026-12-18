@@ -580,7 +580,13 @@ export function KnowledgeBasePage({
         </div>
       )}
 
-      <div className="vk-container py-5 md:py-8">
+      <div
+        className={
+          isEmbedded
+            ? "vk-container py-5"
+            : "vk-container py-6 md:py-12"
+        }
+      >
       {/* Embedded Mode Collapsible Directory Drawer */}
       {isEmbedded && (
         <div
@@ -613,26 +619,27 @@ export function KnowledgeBasePage({
         className={
           isEmbedded
             ? "grid grid-cols-1 items-start gap-6"
-            : "grid grid-cols-1 items-start gap-8 lg:grid-cols-[264px_minmax(0,1fr)]"
+            : "grid grid-cols-1 items-start gap-10 lg:grid-cols-[248px_minmax(0,1fr)] lg:gap-14"
         }
       >
-        {/* Left Hairline Directory Column (Standalone Desktop >= 1024px) */}
+        {/* Left Frameless Hairline Directory Column (Standalone Desktop >= 1024px) */}
         {!isEmbedded && (
           <aside
             aria-label={isEn ? "Archive navigation" : "知识库目录导航"}
-            className="vk-kb-sidebar hidden lg:flex lg:border-r lg:pr-6"
+            className="vk-kb-sidebar hidden lg:flex lg:border-r lg:pr-7"
             style={{
-              borderColor: "var(--vk-border-default)",
+              borderColor: "var(--vk-border-subtle)",
             }}
           >
             {sidebarContent}
           </aside>
         )}
 
-        {/* Right Editorial Reading Column */}
+        {/* Right Editorial Reading Column (68ch Gallery Measure + Natural Right Whitespace) */}
         <section
           aria-label={isEn ? "Article reading pane" : "文档阅读区"}
-          className="mx-auto w-full min-w-0 max-w-[720px]"
+          className="w-full min-w-0"
+          style={{ maxWidth: "var(--vk-prose-max-width)" }}
         >
           {missingTopicId && (
             <div className="py-10">
@@ -688,10 +695,10 @@ export function KnowledgeBasePage({
 
           {activeDoc && (
             <article>
-              {/* Broadsheet Editorial Article Header */}
+              {/* Gallery Editorial Article Header */}
               <header
-                className="border-b pb-5"
-                style={{ borderColor: "var(--vk-border-default)" }}
+                className="border-b pb-6"
+                style={{ borderColor: "var(--vk-border-subtle)" }}
               >
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
                   <span className="vk-eyebrow">{activeEyebrow}</span>
@@ -906,7 +913,7 @@ export function KnowledgeBasePage({
               </header>
 
               {/* Editorial Serif Markdown Body (stable min-height prevents footer jump) */}
-              <div className="mt-6 min-h-[52vh]">
+              <div className={isEmbedded ? "mt-5 min-h-[40vh]" : "mt-8 min-h-[52vh]"}>
                 {docLoading ? (
                   <div className="space-y-4 py-4" aria-busy="true">
                     <div
@@ -1087,10 +1094,10 @@ export function KnowledgeBasePage({
                 )}
               </div>
 
-              {/* Broadsheet Colophon Source Line */}
+              {/* Gallery Colophon Source Line */}
               <footer
-                className="mt-10 flex flex-wrap items-center justify-between gap-2 border-t pt-4 font-mono"
-                style={{ borderColor: "var(--vk-border-default)" }}
+                className="mt-12 flex flex-wrap items-center justify-between gap-2 border-t pt-4 font-mono"
+                style={{ borderColor: "var(--vk-border-subtle)" }}
               >
                 <span className="vk-meta min-w-0 break-all">
                   source: content/{activeDoc.path}

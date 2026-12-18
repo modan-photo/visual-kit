@@ -12,26 +12,26 @@
 
 ## 1. Visual Theme & Atmosphere（视觉主题与氛围）
 
-### 设计理念：纯白零偏色高质量大报 / 策展型视觉期刊（Editorial Broadsheet on Pure White & Achromatic Neutrals）
+### 设计理念：美术馆纯白策展期刊（Gallery Pure White Editorial）
 
-**Modan Visual** 以当代高质量印刷大报与策展型摄影期刊为视觉隐喻：界面本身不是花哨的 SaaS 仪表盘，而是一份每一栏都经过严格编排的摄影美学与调色工程刊物——克制、致密、信息密度高而不杂乱，让读者在浏览理论、拆解电影拉片、检索配方与启动工具时，始终感受到出版物般的秩序与权威。
+**Modan Visual** 以当代美术馆策展画册与纯白专业摄影期刊为视觉隐喻：界面本身不是拥挤的 SaaS 仪表盘或暖黄旧报，而是一份绝对纯净、零色偏、高留白、低噪点栏线的视觉艺术出版物——让摄影样片、色彩科学图表与严谨衬线排版成为画布上唯一的主角。
 
-- **纯白与 0% 饱和度中性灰的印刷编辑美学**：主画面由纯黑油墨（`#000000`）、纯白主底与多层次 0% 饱和度纯中性灰表面（`#ffffff` / `#f8f8f8` / `#f4f4f4` / `#ebebeb`）、`1px` 中性栏线（`#e0e0e0`）构成；全站仅保留一枚**信号黄（`#ffc500`）**作为稀缺强视觉锚点。
-- **紧凑结构与零阴影秩序**：摒弃卡片悬浮阴影与多余装饰，依靠 4 级纯白/中性灰纸面层级、出版物式三栏/四栏网格与 `1px` 细线构筑清晰的阅读动线。
-- **全站零偏色与 18% 灰专业校色**：亮/暗双模式所有背景与表面色严格保持 0% 饱和度（`R = G = B`），彻底去除任何偏黄或偏冷干扰；进入摄影样片精审、前后对比视图或 WebGL 调色画布时，叠加 18% 灰标准观片背板（`--vk-canvas-proof`），确保色温、白平衡与胶片色彩还原的客观准确。
+- **美术馆纯白与柔和深墨的零偏色美学**：主画布采用纯白（`#ffffff`），搭配极克制的 4 级 0% 饱和度中性灰纸面层级（`#ffffff` / `#fafafa` / `#f4f4f4` / `#ebebeb`）、柔和深墨文字（`#181818` 替代刺眼纯黑）与退居幕后的极轻栏线（`#e6e6e6` 与 `rgba(0, 0, 0, 0.06)`）；全站仅保留一枚**信号黄（`#ffc500`）**作为稀缺强视觉锚点。
+- **双节奏留白与零阴影秩序**：摒弃卡片悬浮阴影与多余框线装饰，通过 `standalone` 画廊级呼吸刻度（区块间距 `104px`、卡片内边距 `24px`、长文行宽 `68ch` / 行高 `1.72`）与 `embedded` 紧凑刻度（区块间距 `32px`、卡片内边距 `12px`、行高 `1.55`）的清晰二分，兼顾宽屏展陈沉浸感与窄侧栏高频工具效率。
+- **全站零偏色与 18% 灰专业校色**：亮/暗双模式所有背景与表面色严格保持 0% 饱和度（`R = G = B`），彻底去除暖黄或偏冷干扰；进入摄影样片精审、前后对比视图或 WebGL 调色画布时，叠加 18% 灰标准观片背板（`--vk-canvas-proof`），确保色温、白平衡与胶片色彩还原的客观准确。
 
 ### 气质关键词
 
-`纯白零偏色` · `大报编辑部` · `纯黑油墨` · `一色一钮` · `零阴影栏线` · `严格排版二分`
+`美术馆纯白` · `策展期刊` · `柔和深墨` · `高留白低噪线` · `一色一钮` · `严格排版二分`
 
-### 双运行模式适配
+### 双运行模式与双节奏留白策略
 
-**Modan Visual** 通过 `.vk-root[data-vk-mode="..."]` 原生支持两种形态，共享同一套纸面色阶、印刷字体二分与零阴影栏线原则：
+**Modan Visual** 通过 `.vk-root[data-vk-mode="..."]` 原生支持两种形态，共享同一套纯白中性色阶、印刷字体二分与零阴影栏线原则，并采用差异化的「双节奏留白策略」：
 
-| 运行模式 | 属性标记 | 典型场景 | 布局与空间策略 |
+| 运行模式 | 属性标记 | 典型场景 | 布局与留白策略 |
 | :--- | :--- | :--- | :--- |
-| **独立期刊模式** | `data-vk-mode="standalone"` | 知识库阅读、案例拉片大报首页、配方库与独立工具工作台 | `max-width: 1200px` 居中大报骨架：粘性顶栏 → 居中刊头 → 竖线分隔主导航 → 3 列编辑主网格 → 4 列视觉专题行（区块间距 `80px`） |
-| **微前端嵌入模式** | `data-vk-mode="embedded"` | 宿主调色/修图应用侧边栏面板（`320px–480px`） | 隐藏期刊报头与宽幅多栏，转为单栏紧凑大报流式列表与顶部精简工具条（区块间距收紧至 `32px`），确保窄栏阅读与一键回传预设流畅 |
+| **独立期刊模式** | `data-vk-mode="standalone"` | 知识库阅读、案例拉片头版、配方库与独立工具工作台 | `max-width: 1200px` 画廊策展骨架：纯白粘性顶栏 → 留白舒展的锁定高度报头 → 竖线分隔主导航 → 3 列主编辑网格 → 4 列专题行；**阅读/浏览区采用画廊级呼吸刻度**（`section-gap: 104px`、`card-padding: 24px`、`element-gap: 12px`、`prose-max-width: 68ch`、`prose-line-height: 1.72`），工具工作台保持装裱留白 |
+| **微前端嵌入模式** | `data-vk-mode="embedded"` | 宿主调色/修图应用侧边栏面板（`320px–480px`） | 隐藏期刊报头与宽幅多栏，转为单栏紧凑流式列表与顶部精简工具条；**显式收紧留白刻度**（`section-gap: 32px`、`card-padding: 12px`、`element-gap: 8px`、`prose-line-height: 1.55`），严禁将宽屏大留白泄露至窄侧栏 |
 
 ---
 
@@ -40,41 +40,44 @@
 > **作用域铁律（微前端安全红线）**：
 > 所有 CSS Custom Properties **必须严格收敛在 `.vk-root` 及 `.vk-root[data-vk-theme="light" | "dark"]` 作用域内**（并配合 Shadow DOM 隔离），**严禁向宿主全局 `:root`、`html` 或 `body` 写入任何变量或样式重置**。
 
-### 2.1 亮色模式（`[data-vk-theme="light"]`，默认 — 纯白 + 0% 饱和度中性灰层级）
+### 2.1 亮色模式（`[data-vk-theme="light"]`，默认 — 美术馆纯白 Gallery Pure White）
 
 | 语义角色 | 色值 | Token 映射 | 用途说明 |
 | :--- | :---: | :--- | :--- |
-| **Pure White Canvas（纯白主画布）** | `#ffffff` | `--vk-bg-base` | 页面主画布（Level 0），零色偏、最利于摄影样片与色卡还原 |
-| **Subtle Neutral Surface（极浅中性灰）** | `#f8f8f8` | `--vk-bg-surface` | 顶部工具栏、独立卡片或浮层表面微弱区分（Level 1，0% 饱和度） |
-| **Featured Neutral（浅中性灰精选面）** | `#f4f4f4` | `--vk-bg-featured` | 次级高亮/精选表面（Level 2），专用于右侧常驻 `MODAN STUDIO` 工具栏卡片、参数块与专栏底色 |
-| **Recessed Gray（退后中性灰）** | `#ebebeb` | `--vk-bg-recessed` | 退后型辅助面板、圆形大师头像底色、行内代码底衬（Level 3） |
-| **Folio Black（版面黑墨）** | `#000000` | `--vk-text-primary` | 主标题、正文、分类导航、图标、实心强调栏（如 `MODAN STUDIO` 顶条） |
-| **Charcoal（深炭黑）** | `#211d1c` | `--vk-border-strong` | 按钮描边与装饰性深色外框 |
-| **Rule Gray（中性栏线灰）** | `#e0e0e0` | `--vk-border-default` | 所有 `1px` 分栏线、区块分割线与输入框边框 |
-| **Caption Gray（图注灰）** | `#6e6e6e` | `--vk-text-secondary` | 摘要（Deck）、元数据、阅读时长、作者与参数标注 |
-| **Mute Gray（弱化灰）** | `#b3b3b3` | `--vk-text-muted` | 三级提示文本、禁用态、弱导航辅助 |
-| **Signal Yellow（信号黄）** | `#ffc500` | `--vk-accent-signal` / `--vk-signal-yellow` | **全站唯一强彩色**：仅限顶栏唯一主操作按钮、常驻工具侧栏标识、工具/配方关联角标及编辑插画填充；严禁泛滥 |
-| **Desk Blue（编辑蓝）** | `#64d5ff` | `--vk-accent-illustration` / `--vk-desk-blue` | **仅限**平面编辑原理插画内部点缀，严禁用于任何 UI 控件、按钮或链接 |
-| **Proofing Canvas（检视中性灰）** | `#808080` | `--vk-canvas-proof` | 摄影校色/预览画布专用 0% 饱和度中性灰（18% 灰标准观片基准） |
+| **主画布（Level 0）** | `#ffffff` | `--vk-bg-base` | 美术馆纯白，零色偏、最利于摄影样片与色卡还原 |
+| **次级表面（Level 1）** | `#fafafa` | `--vk-bg-surface` | 轻卡片、输入框与工具面板底色（0% 饱和度） |
+| **精选/侧栏（Level 2）** | `#f4f4f4` | `--vk-bg-featured` | 右侧常驻 `MODAN STUDIO` 工具卡、参数块与高亮区块底色 |
+| **退后表面（Level 3）** | `#ebebeb` | `--vk-bg-recessed` | 弱化辅助块、圆形头像占位底色、行内代码底衬 |
+| **主油墨文字** | `#181818` | `--vk-text-primary` | 柔和深墨（替代刺眼纯黑 `#000000`），用于主标题、正文、分类导航与图标 |
+| **次级文字/摘要** | `#595959` | `--vk-text-secondary` | 摘要（Deck）、图注、元数据、作者与参数标注 |
+| **弱化文字** | `#8c8c8c` | `--vk-text-muted` | 三级提示文本、禁用态、弱导航辅助 |
+| **常规栏线（降噪）** | `#e6e6e6` | `--vk-border-default` | 退居幕后的极轻结构线，用于主栏位与大区块分隔 |
+| **极轻内部分隔线** | `rgba(0, 0, 0, 0.06)` | `--vk-border-subtle` | 列表项、目录树与卡片内弱分割线 |
+| **强调描边** | `#181818` | `--vk-border-strong` | 按钮描边、聚焦外框与激活指示条 |
+| **信号黄（唯一强调）** | `#ffc500` | `--vk-accent-signal` / `--vk-signal-yellow` | **全站唯一强彩色**：仅限顶栏唯一主操作按钮、常驻工具侧栏标识、工具/配方关联角标及编辑插画填充；严禁泛滥 |
+| **编辑蓝（插画专用）** | `#64d5ff` | `--vk-accent-illustration` / `--vk-desk-blue` | **仅限**平面编辑原理插画内部点缀，严禁用于任何 UI 控件、按钮或链接 |
+| **防偏色观片灰** | `#808080` | `--vk-canvas-proof` | 摄影校色/预览画布专用 18% 纯中性灰基准（保持不变） |
 
-### 2.2 暗色模式（`[data-vk-theme="dark"]`，适配 WebGL 调色预览与暗色宿主嵌入）
+### 2.2 暗色模式（`[data-vk-theme="dark"]`，纯中性暗房画廊感）
 
-暗色模式延续单色印刷期刊逻辑，全部表面与文字均采用 0% 饱和度纯中性灰，彻底去除微暖偏移：
+暗色模式保持绝对中性的暗房画廊质感，全部表面与文字均采用 0% 饱和度纯中性灰，并维持高对比反转按钮（`--vk-bg-inverse: #f2f2f2` / `--vk-text-inverse: #121212`）：
 
 | 语义角色 | 色值 | Token 映射 | 用途说明 |
 | :--- | :---: | :--- | :--- |
-| **Dark Folio Base（暗房主画布）** | `#121212` | `--vk-bg-base` | 页面主画布（Level 0，0% 饱和度中性暗灰） |
-| **Dark Surface（暗色卡片面）** | `#1a1a1a` | `--vk-bg-surface` | 顶部工具栏、独立卡片与浮层表面（Level 1） |
-| **Dark Featured（暗色精选面）** | `#202020` | `--vk-bg-featured` | 右侧常驻 `MODAN STUDIO` 工具栏与大师专栏底色（Level 2，0% 饱和度） |
-| **Dark Recessed（退后辅助面）** | `#262626` | `--vk-bg-recessed` | 退后型辅助面板、头像底衬、代码块（Level 3） |
-| **Ink Light（纯白灰主文字）** | `#f2f2f2` | `--vk-text-primary` | 主标题、正文、分类导航与主要图标（0% 饱和度，无偏黄） |
-| **Caption Dark（暗色图注灰）** | `#9e9e9e` | `--vk-text-secondary` | 摘要、元数据、阅读时长与参数标注 |
-| **Mute Dark（暗色弱化灰）** | `#6e6e6e` | `--vk-text-muted` | 三级辅助文本、禁用态 |
-| **Rule Dark（暗色栏线）** | `#2e2e2e` | `--vk-border-default` | 所有 `1px` 分栏线、分割线与输入框边框 |
-| **Strong Border Dark（强调框线）** | `#4a4a4a` | `--vk-border-strong` | 按钮描边与聚焦轮廓 |
-| **Signal Yellow（信号黄）** | `#ffc500` | `--vk-accent-signal` | 与亮色模式保持一致，始终搭配 `#000000` 纯黑文字/图标以确保最高可读性 |
-| **Desk Blue（编辑蓝）** | `#64d5ff` | `--vk-accent-illustration` | 仅限原理插画内部点缀 |
-| **Proofing Canvas（检视中性灰）** | `#777777` | `--vk-canvas-proof` | 暗色模式 0% 饱和度中性灰校色底衬 |
+| **暗房主画布（Level 0）** | `#121212` | `--vk-bg-base` | 页面主画布（0% 饱和度中性暗灰） |
+| **暗色次级面（Level 1）** | `#181818` | `--vk-bg-surface` | 轻卡片、输入框与工具面板表面 |
+| **暗色精选面（Level 2）** | `#202020` | `--vk-bg-featured` | 右侧常驻 `MODAN STUDIO` 工具栏与高亮区块底色（去暖纯中性） |
+| **暗色退后面（Level 3）** | `#262626` | `--vk-bg-recessed` | 退后型辅助面板、头像底衬、行内代码 |
+| **主文字** | `#f2f2f2` | `--vk-text-primary` | 主标题、正文、分类导航与主要图标 |
+| **次级文字** | `#9a9a9a` | `--vk-text-secondary` | 摘要、元数据、阅读时长与参数标注 |
+| **弱化文字** | `#666666` | `--vk-text-muted` | 三级辅助文本、禁用态 |
+| **常规栏线** | `#282828` | `--vk-border-default` | 主栏位与大区块结构线 |
+| **极轻内部分隔线** | `rgba(255, 255, 255, 0.07)` | `--vk-border-subtle` | 列表项、目录树与卡片内弱分割线 |
+| **强调框线** | `#4a4a4a` | `--vk-border-strong` | 按钮描边与聚焦轮廓 |
+| **高对比反转面/字** | `#f2f2f2` / `#121212` | `--vk-bg-inverse` / `--vk-text-inverse` | 暗色模式实心按钮与激活标签高对比反转 |
+| **信号黄（唯一强调）** | `#ffc500` | `--vk-accent-signal` | 与亮色模式保持一致，始终搭配 `#000000` 纯黑文字/图标以确保最高可读性 |
+| **编辑蓝（插画专用）** | `#64d5ff` | `--vk-accent-illustration` | 仅限原理插画内部点缀 |
+| **防偏色观片灰** | `#777777` | `--vk-canvas-proof` | 暗色模式 18% 纯中性灰校色底衬 |
 
 ### 2.3 低噪点功能状态色（仅限校验与回传反馈）
 
@@ -97,9 +100,9 @@
 **全站彻底拒绝 `box-shadow` 与 `drop-shadow`**。一切空间层级与信息分组仅通过以下两种印刷手段建立：
 
 1. **4 级 0% 饱和度中性灰表面色阶切换**：
-   - 亮色：`Level 0 (#ffffff)` → `Level 1 (#f8f8f8)` → `Level 2 (#f4f4f4)` → `Level 3 (#ebebeb)`
-   - 暗色：`Level 0 (#121212)` → `Level 1 (#1a1a1a)` → `Level 2 (#202020)` → `Level 3 (#262626)`
-2. **`1px` 印刷栏线**：使用 `1px solid var(--vk-border-default)` 划分列间竖线、卡片横线与区块顶底边界；浮层弹窗仅用 `1px solid var(--vk-border-strong)` + 纯中性半透明遮罩分离前景。
+   - 亮色：`Level 0 (#ffffff)` → `Level 1 (#fafafa)` → `Level 2 (#f4f4f4)` → `Level 3 (#ebebeb)`
+   - 暗色：`Level 0 (#121212)` → `Level 1 (#181818)` → `Level 2 (#202020)` → `Level 3 (#262626)`
+2. **双层低噪印刷栏线**：主栏位与大区块使用 `1px solid var(--vk-border-default)`（亮色 `#e6e6e6` / 暗色 `#282828`），卡片内部与列表分隔使用 `1px solid var(--vk-border-subtle)`（亮色 `rgba(0, 0, 0, 0.06)` / 暗色 `rgba(255, 255, 255, 0.07)`）；浮层弹窗仅用 `1px solid var(--vk-border-strong)` + 纯中性半透明遮罩分离前景。
 
 ---
 
@@ -135,7 +138,7 @@
    - **正文与 UI Chrome（`16px–18px` 及无衬线控件）**：统一采用 `+0.01em` 微正字距；
    - **眉标与大写导览（`13px` Eyebrow / Primary Nav）**：采用 `+0.05em ~ +0.075em` 宽字距配 `text-transform: uppercase`。
 2. **左对齐铁律**：所有文章、案例、SOP 与卡片标题**必须左对齐**（仅报头 `MODAN VISUAL` 与大师专栏圆形头像卡除外），保持严格大报栏线垂直基准。
-3. **长文阅读行高微调**：在列表/卡片摘要中严格使用 `1.38` 紧凑大报行高；进入 `.vk-prose` 独立长文阅读区时，允许针对中文长段落适度舒展至 `1.65`，兼顾印刷质感与长篇阅读舒适度。
+3. **杂志级长文阅读刻度**：在列表/卡片摘要中使用 `1.38` 紧凑编辑行高；进入 `.vk-prose` 独立长文阅读区时，`standalone` 模式采用 `max-width: var(--vk-prose-max-width)`（`68ch`）、`line-height: var(--vk-prose-line-height)`（`1.72`）、段落间距 `1.25em`、`h2` 上边距 `44px–48px`；`embedded` 窄栏模式收敛至行高 `1.55`，兼顾画廊阅读呼吸感与窄栏效率。
 
 ---
 
@@ -158,15 +161,21 @@
 | `20` | `80px` | `--vk-space-20` | `standalone` 模式标准 `section-gap`（大报各专题横带之间的留白） |
 | `54` | `216px` | `--vk-space-54` | 宽屏特辑页首部/尾部戏剧化留白上限（按需使用，不用于常规流） |
 
-### 4.2 布局常量（Layout Constants）
+### 4.2 布局常量与双节奏留白策略（Layout Constants & Dual-Rhythm Whitespace）
+
+- **`standalone` 宽屏阅读/浏览区**：采用画廊级呼吸刻度，给摄影样片与单栏长文留出从容展陈空间；
+- **工具工作台**：保持装裱留白，聚焦交互画布与参数面板；
+- **`embedded` 微前端嵌入态（`320px–480px`）**：显式覆盖为紧凑刻度，禁止把宽屏大留白泄露至宿主窄侧栏。
 
 | 常量 | Standalone 默认值 | Embedded 紧凑值 | CSS Token |
 | :--- | :---: | :---: | :--- |
 | 页面最大宽度 | `1200px` | `100%` | `--vk-page-max-width` |
-| 大分区垂直间距 | `80px` | `32px` | `--vk-section-gap` |
-| 卡片内边距 | `16px` | `12px` | `--vk-card-padding` |
-| 卡片内元素间距 | `8px` | `6px` | `--vk-element-gap` |
-| 网格列槽宽 | `16px` / `20px` | `12px` | `--vk-grid-gutter` |
+| 大分区垂直间距 | `104px` | `32px` | `--vk-section-gap` |
+| 卡片内边距 | `24px` | `12px` | `--vk-card-padding` |
+| 卡片内元素间距 | `12px` | `8px` | `--vk-element-gap` |
+| 正文单栏最大行宽 | `68ch` | `100%` | `--vk-prose-max-width` |
+| 正文阅读行高 | `1.72` | `1.55` | `--vk-prose-line-height` |
+| 网格列槽宽 | `24px` / `28px` | `12px` | `--vk-grid-gutter` |
 | 粘性工具栏高度 | `44px` | `40px` | `--vk-utility-bar-h` |
 
 ### 4.3 圆角约束（Border Radius Ceiling）
@@ -183,7 +192,7 @@
 
 ### 5.1 Utility Bar（顶部粘性工具栏）
 
-- **表面与边界**：`position: sticky; top: 0; z-index: 40;`，背景 `var(--vk-bg-surface)`（亮色 `#f8f8f8` / 暗色 `#1a1a1a`），底边 `1px solid var(--vk-border-default)`，**零阴影**，高度 `44px`（嵌入态 `40px`）。
+- **表面与边界**：`position: sticky; top: 0; z-index: 40;`，背景 `var(--vk-bg-base)`（亮色纯白 `#ffffff` / 暗色 `#121212`），底边 `1px solid var(--vk-border-default)`，**零阴影**，高度 `44px`（嵌入态 `40px`）。
 - **字体**：严格使用 UI 无衬线体 `var(--vk-font-sans)`、`13px`、`font-weight: 700`、`letter-spacing: 0.01em`。
 - **结构排布**：
   - **左侧轻入口**：无底色纯文本快捷链（`FRONT PAGE` / `ARCHIVE`，避免与主导航 `RECIPES` 及右侧信号黄 `STUDIO` 按钮重复），`#000000` 文字（暗色 `#f2f2f2`），Hover 下划线 `1px`。
@@ -348,31 +357,34 @@
 ```yaml
 brand: "Modan Visual"
 namespace: "visual-kit / .vk-root / --vk-*"
-metaphor: "Editorial Broadsheet on Pure White & Achromatic Neutrals"
-monochrome_rule: "Pure black ink + 0% saturation white/neutral gray surface steps + 1px #e0e0e0 hairlines + ONE Signal Yellow (#ffc500)."
+metaphor: "Gallery Pure White Editorial"
+monochrome_rule: "Soft deep ink (#181818) + pure white & 0% saturation neutral gray surfaces + low-noise hairlines (#e6e6e6 / rgba(0,0,0,0.06)) + ONE Signal Yellow (#ffc500)."
 
 light_surfaces:
-  level_0_base:     "#ffffff" # Pure White (page canvas, zero color cast)
-  level_1_surface:  "#f8f8f8" # Subtle Neutral Gray (utility bar, elevated panels)
-  level_2_featured: "#f4f4f4" # Light Neutral Gray (MODAN STUDIO sidebar, spotlight)
-  level_3_recessed: "#ebebeb" # Recessed Neutral Gray (recessed panels, circular avatars)
+  level_0_base:     "#ffffff" # Gallery Pure White (page canvas, zero color cast)
+  level_1_surface:  "#fafafa" # Light cards, inputs, tool panels
+  level_2_featured: "#f4f4f4" # MODAN STUDIO sidebar, highlighted blocks
+  level_3_recessed: "#ebebeb" # Recessed helper blocks, circular avatars
   proofing_canvas:  "#808080" # 0% saturation 18% neutral gray for photo/WebGL proofing
 
 light_ink_and_rules:
-  text_primary:     "#000000" # Folio Black
-  border_strong:    "#211d1c" # Charcoal
-  border_default:   "#e0e0e0" # Rule Gray (all 1px dividers)
-  text_secondary:   "#6e6e6e" # Caption Gray (decks, metadata)
-  text_muted:       "#b3b3b3" # Mute Gray (tertiary hints)
+  text_primary:     "#181818" # Soft Deep Ink
+  border_strong:    "#181818" # Button strokes & active indicator bars
+  border_default:   "#e6e6e6" # Low-noise structural hairlines
+  border_subtle:    "rgba(0, 0, 0, 0.06)" # Subtle inner list/card hairlines
+  text_secondary:   "#595959" # Decks, captions, metadata
+  text_muted:       "#8c8c8c" # Tertiary hints, disabled states
 
 accents:
   signal_yellow:    "#ffc500" # ONLY UI accent (1 utility CTA, studio icon, 24px tool badge, illustration)
   desk_blue:        "#64d5ff" # Illustration-only accent (NEVER UI controls)
 
 dark_mode_core:
-  base: "#121212", surface: "#1a1a1a", featured: "#202020", recessed: "#262626"
-  text_primary: "#f2f2f2", text_secondary: "#9e9e9e", text_muted: "#6e6e6e"
-  border_default: "#2e2e2e", signal_yellow: "#ffc500", proofing_canvas: "#777777"
+  base: "#121212", surface: "#181818", featured: "#202020", recessed: "#262626"
+  text_primary: "#f2f2f2", text_secondary: "#9a9a9a", text_muted: "#666666"
+  border_default: "#282828", border_subtle: "rgba(255, 255, 255, 0.07)"
+  bg_inverse: "#f2f2f2", text_inverse: "#121212"
+  signal_yellow: "#ffc500", proofing_canvas: "#777777"
 ```
 
 ### 8.2 Example Component Prompts（`Modan Visual` 组件提示词模板）
@@ -427,24 +439,32 @@ dark_mode_core:
 /* src/styles/tokens.css */
 .vk-root,
 .vk-root[data-vk-theme="light"] {
-  /* 4-Level Zero-Shadow Achromatic Surfaces (0% Saturation, R=G=B) */
+  /* 4-Level Zero-Shadow Gallery Pure White Surfaces (0% Saturation, R=G=B) */
   --vk-bg-base: #ffffff;
-  --vk-bg-surface: #f8f8f8;
+  --vk-bg-surface: #fafafa;
   --vk-bg-featured: #f4f4f4;
   --vk-bg-recessed: #ebebeb;
-  --vk-bg-inverse: #000000;
-  --vk-studio-bar-bg: #000000;
+  --vk-bg-inverse: #181818;
+  --vk-studio-bar-bg: #181818;
   --vk-studio-bar-ink: #ffffff;
   --vk-code-bg: #f4f4f4;
   --vk-scrim: rgba(0, 0, 0, 0.42);
 
-  /* Semantic Ink & Rules */
-  --vk-text-primary: #000000;
-  --vk-text-secondary: #6e6e6e;
-  --vk-text-muted: #b3b3b3;
+  /* Semantic Ink & Low-Noise Rules */
+  --vk-text-primary: #181818;
+  --vk-text-secondary: #595959;
+  --vk-text-muted: #8c8c8c;
   --vk-text-inverse: #ffffff;
-  --vk-border-default: #e0e0e0;
-  --vk-border-strong: #211d1c;
+  --vk-border-default: #e6e6e6;
+  --vk-border-subtle: rgba(0, 0, 0, 0.06);
+  --vk-border-strong: #181818;
+
+  /* Backward-Compatible Legacy Aliases */
+  --vk-newsprint-cream: var(--vk-bg-base);
+  --vk-broadsheet-white: var(--vk-bg-base);
+  --vk-margin-white: var(--vk-bg-surface);
+  --vk-rule-gray: var(--vk-border-default);
+  --vk-folio-black: var(--vk-text-primary);
 
   /* Scarcity Accents & Proofing Canvas */
   --vk-signal-yellow: #ffc500;
@@ -484,7 +504,9 @@ dark_mode_core:
   --vk-leading-heading-sm: 1.25;
   --vk-leading-subheading: 1.3;
   --vk-leading-body: 1.38;
-  --vk-leading-prose: 1.65;
+  --vk-prose-max-width: 68ch;
+  --vk-prose-line-height: 1.72;
+  --vk-leading-prose: var(--vk-prose-line-height);
   --vk-leading-caption: 1.2;
 
   --vk-tracking-display: -0.02em;
@@ -492,7 +514,7 @@ dark_mode_core:
   --vk-tracking-caption: 0.06em;
   --vk-tracking-nav: 0.075em;
 
-  /* 4px Compact Spacing Scale */
+  /* 4px Spacing Scale */
   --vk-space-1: 4px;
   --vk-space-2: 8px;
   --vk-space-3: 12px;
@@ -502,14 +524,15 @@ dark_mode_core:
   --vk-space-8: 32px;
   --vk-space-10: 40px;
   --vk-space-20: 80px;
+  --vk-space-26: 104px;
   --vk-space-54: 216px;
 
-  /* Layout & Shape Constants */
+  /* Standalone Gallery Breathing Constants */
   --vk-page-max-width: 1200px;
-  --vk-section-gap: var(--vk-space-20);
-  --vk-card-padding: var(--vk-space-4);
-  --vk-element-gap: var(--vk-space-2);
-  --vk-grid-gutter: var(--vk-space-4);
+  --vk-section-gap: 104px;
+  --vk-card-padding: 24px;
+  --vk-element-gap: 12px;
+  --vk-grid-gutter: 24px;
   --vk-utility-bar-h: 44px;
 
   --vk-radius-none: 0px;
@@ -520,10 +543,10 @@ dark_mode_core:
   color-scheme: light;
 }
 
-/* Dark Mode Override (0% Saturation Achromatic Neutral Base) */
+/* Dark Mode Override (0% Saturation Neutral Darkroom Gallery) */
 .vk-root[data-vk-theme="dark"] {
   --vk-bg-base: #121212;
-  --vk-bg-surface: #1a1a1a;
+  --vk-bg-surface: #181818;
   --vk-bg-featured: #202020;
   --vk-bg-recessed: #262626;
   --vk-bg-inverse: #f2f2f2;
@@ -531,10 +554,11 @@ dark_mode_core:
   --vk-studio-bar-ink: #ffffff;
 
   --vk-text-primary: #f2f2f2;
-  --vk-text-secondary: #9e9e9e;
-  --vk-text-muted: #6e6e6e;
+  --vk-text-secondary: #9a9a9a;
+  --vk-text-muted: #666666;
   --vk-text-inverse: #121212;
-  --vk-border-default: #2e2e2e;
+  --vk-border-default: #282828;
+  --vk-border-subtle: rgba(255, 255, 255, 0.07);
   --vk-border-strong: #4a4a4a;
 
   --vk-accent-signal: #ffc500;
@@ -553,9 +577,11 @@ dark_mode_core:
 /* Embedded Micro-Frontend Mode Override (Narrow Host Sidebars 320px–480px) */
 .vk-root[data-vk-mode="embedded"] {
   --vk-page-max-width: 100%;
-  --vk-section-gap: var(--vk-space-8);
-  --vk-card-padding: var(--vk-space-3);
-  --vk-element-gap: 6px;
+  --vk-section-gap: 32px;
+  --vk-card-padding: 12px;
+  --vk-element-gap: 8px;
+  --vk-prose-max-width: 100%;
+  --vk-prose-line-height: 1.55;
   --vk-grid-gutter: var(--vk-space-3);
   --vk-utility-bar-h: 40px;
 

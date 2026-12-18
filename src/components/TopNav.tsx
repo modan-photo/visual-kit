@@ -257,7 +257,7 @@ export function TopNav({
 
   return (
     <>
-      {/* 1. Sticky Utility Bar (UI Chrome: --vk-bg-surface, Sans 13px/700, SOLE Signal Yellow CTA) */}
+      {/* 1. Sticky Utility Bar (UI Chrome: Pure White --vk-bg-base, Sans 13px/700, SOLE Signal Yellow CTA) */}
       <div className="vk-utility-bar">
         <div className="vk-container vk-utility-bar-inner flex items-center justify-between gap-2 md:gap-3">
           {/* Left quick utility links */}

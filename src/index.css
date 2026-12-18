@@ -22,6 +22,7 @@
   --color-vk-caption: var(--vk-text-secondary);
   --color-vk-muted: var(--vk-text-muted);
   --color-vk-rule: var(--vk-border-default);
+  --color-vk-rule-subtle: var(--vk-border-subtle);
   --color-vk-charcoal: var(--vk-border-strong);
 
   --color-vk-signal: var(--vk-accent-signal);
@@ -52,8 +53,8 @@
 }
 
 /* ==========================================================================
-   Modan Visual Broadsheet Primitives (Strictly Scoped Under .vk-root)
-   Zero shadows globally. 1px #e0e0e0 hairlines. Strict Serif / Sans split.
+   Modan Visual Gallery Editorial Primitives (Strictly Scoped Under .vk-root)
+   Zero shadows globally. Low-noise 1px hairlines. Strict Serif / Sans split.
    ========================================================================== */
 
 .vk-root {
@@ -130,7 +131,7 @@
 }
 
 /* ==========================================================================
-   1. Sticky Utility Bar (UI Chrome — Sans 13px / 700, #f8f8f8, 1px bottom)
+   1. Sticky Utility Bar (UI Chrome — Sans 13px / 700, Pure White, 1px bottom)
    ========================================================================== */
 
 .vk-root .vk-utility-bar {
@@ -138,7 +139,7 @@
   top: 0;
   z-index: 40;
   min-height: var(--vk-utility-bar-h);
-  background-color: var(--vk-bg-surface);
+  background-color: var(--vk-bg-base);
   border-bottom: 1px solid var(--vk-border-default);
   font-family: var(--vk-font-sans);
   font-size: var(--vk-text-caption);
@@ -294,7 +295,7 @@
 
 .vk-root .vk-masthead {
   background-color: var(--vk-bg-base);
-  height: 100px;
+  height: 128px;
 }
 
 .vk-root .vk-masthead-grid {
@@ -362,7 +363,7 @@
   height: 40px;
   background-color: var(--vk-bg-base);
   border-top: 1px solid var(--vk-border-default);
-  border-bottom: 1px solid var(--vk-text-primary);
+  border-bottom: 1px solid var(--vk-border-default);
 }
 
 .vk-root .vk-section-nav-scroll-wrap {
@@ -879,7 +880,7 @@
   gap: var(--vk-space-2);
   height: 28px;
   padding-bottom: var(--vk-space-2);
-  border-bottom: 1px solid var(--vk-text-primary);
+  border-bottom: 1px solid var(--vk-border-subtle);
 }
 
 .vk-root .vk-kb-search-wrap {
@@ -932,7 +933,7 @@
 }
 
 .vk-root .vk-kb-mod-group {
-  border-top: 1px solid var(--vk-border-default);
+  border-top: 1px solid var(--vk-border-subtle);
   padding-top: 8px;
   padding-bottom: 8px;
   user-select: none;
@@ -969,7 +970,7 @@
   margin-top: 6px;
   margin-left: 6px;
   padding-left: 10px;
-  border-left: 1px solid var(--vk-border-default);
+  border-left: 1px solid var(--vk-border-subtle);
 }
 
 .vk-root .vk-kb-sub-group+.vk-kb-sub-group {
@@ -1014,12 +1015,12 @@
 }
 
 .vk-root .vk-kb-doc-btn:hover {
-  background-color: var(--vk-bg-surface);
+  background-color: transparent;
   color: var(--vk-text-primary);
 }
 
 .vk-root .vk-kb-doc-btn[data-active="true"] {
-  background-color: var(--vk-bg-featured);
+  background-color: transparent;
   border-left-color: var(--vk-text-primary);
   color: var(--vk-text-primary);
 }
@@ -1281,7 +1282,7 @@
   font-family: var(--vk-font-serif);
   font-size: var(--vk-text-body);
   font-weight: 400;
-  line-height: var(--vk-leading-prose);
+  line-height: var(--vk-prose-line-height);
   letter-spacing: var(--vk-tracking-body);
   overflow-wrap: break-word;
 }
@@ -1314,10 +1315,10 @@
   font-weight: 400;
   line-height: var(--vk-leading-heading);
   letter-spacing: var(--vk-tracking-display);
-  margin-top: var(--vk-space-8);
-  margin-bottom: var(--vk-space-3);
+  margin-top: 46px;
+  margin-bottom: var(--vk-space-4);
   padding-bottom: var(--vk-space-2);
-  border-bottom: 1px solid var(--vk-border-default);
+  border-bottom: 1px solid var(--vk-border-subtle);
 }
 
 .vk-root .vk-prose h3 {
@@ -1325,7 +1326,7 @@
   font-weight: 400;
   line-height: var(--vk-leading-heading-sm);
   letter-spacing: var(--vk-tracking-display);
-  margin-top: var(--vk-space-6);
+  margin-top: 32px;
   margin-bottom: var(--vk-space-2);
 }
 
@@ -1334,13 +1335,13 @@
   font-weight: 700;
   line-height: var(--vk-leading-subheading);
   letter-spacing: var(--vk-tracking-body);
-  margin-top: var(--vk-space-5);
+  margin-top: var(--vk-space-6);
   margin-bottom: var(--vk-space-2);
 }
 
 .vk-root .vk-prose p {
   margin-top: 0;
-  margin-bottom: var(--vk-space-4);
+  margin-bottom: 1.25em;
   color: var(--vk-text-primary);
 }
 
@@ -1353,8 +1354,22 @@
 .vk-root .vk-prose ul,
 .vk-root .vk-prose ol {
   margin-top: 0;
-  margin-bottom: var(--vk-space-4);
+  margin-bottom: 1.25em;
   padding-left: 22px;
+}
+
+.vk-root[data-vk-mode="embedded"] .vk-prose h2 {
+  margin-top: 28px;
+}
+
+.vk-root[data-vk-mode="embedded"] .vk-prose h3 {
+  margin-top: 20px;
+}
+
+.vk-root[data-vk-mode="embedded"] .vk-prose p,
+.vk-root[data-vk-mode="embedded"] .vk-prose ul,
+.vk-root[data-vk-mode="embedded"] .vk-prose ol {
+  margin-bottom: 0.9em;
 }
 
 .vk-root .vk-prose ul {
@@ -1476,8 +1491,8 @@
 
 .vk-root .vk-prose hr {
   border: 0;
-  border-top: 1px solid var(--vk-border-default);
-  margin: var(--vk-space-8) 0;
+  border-top: 1px solid var(--vk-border-subtle);
+  margin: var(--vk-space-10) 0;
 }
 
 .vk-root .vk-prose img {
